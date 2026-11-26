@@ -10,9 +10,10 @@ runtime manifests are accepted. Do not reuse the German sign artwork for those
 countries.
 
 The index is validated by `national-set-schema-v1.json`. The existing German
-assets remain in `originals/` and `png/` for compatibility with the shared
-catalog and both mobile clients. Foreign sets are physically separated so a
-country-specific source cannot be mistaken for a German equivalent.
+assets live in `national/DE/` alongside the FR, NL, BE and CH sets.
+Each country stores SVGs under `originals/` and PNGs under `png/`.
+Generated Inspector and YouSpeed snapshots also provide verified copies at
+legacy German paths for existing releases and packed references.
 
 Reviewed on 2026-09-16 against the user-supplied [German sign plate since
 2017](https://de.wikipedia.org/wiki/Bildtafel_der_Verkehrszeichen_in_der_Bundesrepublik_Deutschland_seit_2017)
@@ -44,17 +45,17 @@ Reference catalogs and pictogram aliases do not define additional model outputs.
 
 ## Files and verification
 
-- `originals/`: original Commons SVG bytes, without artwork edits.
-- `png/`: 8-bit PNG renditions fitted inside 256 × 256 pixels, preserving aspect
+- `national/<country>/originals/`: original Commons SVG bytes, without artwork edits.
+- `national/<country>/png/`: 8-bit PNG renditions fitted inside 256 × 256 pixels, preserving aspect
   ratio and transparency. Both mobile apps use these same bytes.
-- `contours/`: separate white source contours with a dark backing edge for the
+- `national/DE/contours/`: separate white source contours with a dark backing edge for the
   MobiData cue. These contain no sign artwork. Both apps draw the same bytes
   behind an unchanged German pictogram, at 1.125 times its square image frame.
   A 16 px transparent margin surrounds the 256 px reference square. The contour
   leaves a gap outside the sign and ignores interior lettering/cutouts.
   Regenerate with `python3 scripts/tsr/generate_mobidata_contours.py` (Pillow and
   NumPy); `--check` verifies every pinned input and deterministic output.
-  `contours/manifest.json` records both hashes. This decoration does not change
+  `national/DE/contours/manifest.json` records both hashes. This decoration does not change
   artwork eligibility, recognition, map authority or the speed-reference policy.
   The cue requires the exact source ID `mobidata-bw-vzk`. Primary limits also
   require current bundle authority and an inventory sign/town/reset origin;
@@ -64,13 +65,13 @@ Reference catalogs and pictogram aliases do not define additional model outputs.
   converted vectors are normalized to their artwork bounds and carry the
   `data-normalized="artwork-bounds"` marker. Their pre-normalization hashes are
   retained as `source_original_sha256` in the Swiss manifests.
-- `manifest.json`: original URLs and upload timestamps, Commons page revisions,
+- `national/DE/manifest.json`: original URLs and upload timestamps, Commons page revisions,
   authors, public-domain basis, original SHA-1/SHA-256, PNG SHA-256, dimensions,
   sizes, commercial-use decision, licence-source URL, per-file provenance, and
   the conversion command. German manifest paths are relative to this
   directory; national manifests use paths rooted at `shared/tsr/sign-pictograms`.
   Catalog image paths instead are relative to `shared/`.
-- `selection.json`: explicit sign-code-to-Commons-title selection, derived from
+- `national/DE/selection.json`: explicit sign-code-to-Commons-title selection, derived from
   the plate. It is not a fuzzy filename search or automatic semantic mapping.
 - `national/<country>/`: country-specific expanded artwork manifests, source indexes,
   selections, SVGs and transparent PNGs. The foreign SVGs are licensed Commons
@@ -219,6 +220,12 @@ reference examples. Edit the catalog and artwork here before updating the
 consumer pins. The examples illustrate sign families with unknown printed
 values or variants. Keep `display_eligible` and `sign_code` independent of
 those examples.
+
+Core also owns `national/DE/survey-class-artwork-v1.json`, including the
+pinned SVG/PNG pair for Survey’s synthetic 25 km/h illustration. The pair uses
+the face and 2 from Zeichen 274-20 and the 5 from Zeichen 274-5. It is listed
+as synthetic in the Survey mapping. The national inventory manifest records
+official artwork.
 
 Survey uses the files directly from its pinned Core checkout. Inspector and
 YouSpeed preserve their existing offline build paths using generated snapshots.

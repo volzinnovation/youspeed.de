@@ -12,7 +12,7 @@ import re
 TSR = Path(__file__).resolve().parent
 CROSSWALK = TSR / "sign-pictograms/source-crosswalk-v1.json"
 COUNTRIES = frozenset({"BE", "CH", "DE", "FR", "NL"})
-ASSET = re.compile(r"tsr/sign-pictograms/(?:png|national/(?:BE|CH|FR|NL)/png)/[a-z0-9][a-z0-9.,_-]*\.png")
+ASSET = re.compile(r"tsr/sign-pictograms/national/(?:BE|CH|DE|FR|NL)/png/[a-z0-9][a-z0-9.,_-]*\.png")
 
 
 @dataclass(frozen=True)
@@ -76,6 +76,8 @@ def display_artwork(country):
 
 
 def available_artwork(path):
+    if isinstance(path, str) and path.startswith("tsr/sign-pictograms/png/"):
+        path = path.replace("tsr/sign-pictograms/png/", "tsr/sign-pictograms/national/DE/png/", 1)
     if isinstance(path, str) and ASSET.fullmatch(path) and (TSR.parent / path).is_file():
         return path
     return None
@@ -84,8 +86,7 @@ def available_artwork(path):
 def pictogram_path(country, stem):
     if country not in COUNTRIES or not stem:
         return None
-    directory = "png" if country == "DE" else f"national/{country}/png"
-    return available_artwork(f"tsr/sign-pictograms/{directory}/{stem}.png")
+    return available_artwork(f"tsr/sign-pictograms/national/{country}/png/{stem}.png")
 
 
 @cache

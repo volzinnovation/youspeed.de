@@ -166,7 +166,7 @@
     {
       "class_id": "arrow_left_down",
       "sign_code": "DE:222-10",
-      "image_path": "tsr/sign-pictograms/png/de-222-10.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-222-10.png",
       "label": {
         "de": "Links vorbeifahren",
         "en": "Pass on the left",
@@ -184,7 +184,7 @@
     {
       "class_id": "arrow_right",
       "sign_code": "DE:211",
-      "image_path": "tsr/sign-pictograms/png/de-211.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-211.png",
       "label": {
         "de": "Hier rechts",
         "en": "Turn right here",
@@ -202,7 +202,7 @@
     {
       "class_id": "arrow_right_down",
       "sign_code": "DE:222",
-      "image_path": "tsr/sign-pictograms/png/de-222.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-222.png",
       "label": {
         "de": "Rechts vorbeifahren",
         "en": "Pass on the right",
@@ -220,7 +220,7 @@
     {
       "class_id": "arrow_through",
       "sign_code": "DE:209-30",
-      "image_path": "tsr/sign-pictograms/png/de-209-30.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-209-30.png",
       "label": {
         "de": "Geradeaus",
         "en": "Ahead only",
@@ -238,7 +238,7 @@
     {
       "class_id": "arrow_turn_left",
       "sign_code": "DE:209-10",
-      "image_path": "tsr/sign-pictograms/png/de-209-10.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-209-10.png",
       "label": {
         "de": "Links abbiegen",
         "en": "Turn left ahead",
@@ -257,7 +257,7 @@
     {
       "class_id": "arrow_turn_left_right",
       "sign_code": "DE:214-30",
-      "image_path": "tsr/sign-pictograms/png/de-214-30.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-214-30.png",
       "label": {
         "de": "Links oder rechts",
         "en": "Turn left or right",
@@ -275,7 +275,7 @@
     {
       "class_id": "arrow_turn_left_through",
       "sign_code": "DE:214-10",
-      "image_path": "tsr/sign-pictograms/png/de-214-10.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-214-10.png",
       "label": {
         "de": "Geradeaus oder links",
         "en": "Ahead or left",
@@ -293,7 +293,7 @@
     {
       "class_id": "arrow_turn_right",
       "sign_code": "DE:209",
-      "image_path": "tsr/sign-pictograms/png/de-209.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-209.png",
       "label": {
         "de": "Rechts abbiegen",
         "en": "Turn right ahead",
@@ -312,7 +312,7 @@
     {
       "class_id": "arrow_turn_right_through",
       "sign_code": "DE:214",
-      "image_path": "tsr/sign-pictograms/png/de-214.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-214.png",
       "label": {
         "de": "Geradeaus oder rechts",
         "en": "Ahead or right",
@@ -408,7 +408,7 @@
     {
       "class_id": "bicycle:priority",
       "sign_code": "DE:244.1",
-      "image_path": "tsr/sign-pictograms/png/de-244.1.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-244.1.png",
       "label": {
         "de": "Fahrradstraße",
         "en": "Cycle street",
@@ -427,7 +427,7 @@
     {
       "class_id": "bicycle:start",
       "sign_code": "DE:237",
-      "image_path": "tsr/sign-pictograms/png/de-237.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-237.png",
       "label": {
         "de": "Radweg",
         "en": "Cycle path",
@@ -445,7 +445,7 @@
     {
       "class_id": "bus:start",
       "sign_code": "DE:245",
-      "image_path": "tsr/sign-pictograms/png/de-245.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-245.png",
       "label": {
         "de": "Bussonderfahrstreifen",
         "en": "Bus lane",
@@ -476,7 +476,7 @@
     {
       "class_id": "give_way",
       "sign_code": "DE:205",
-      "image_path": "tsr/sign-pictograms/png/de-205.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-205.png",
       "label": {
         "de": "Vorfahrt gewähren",
         "en": "Give way",
@@ -494,7 +494,7 @@
     {
       "class_id": "hazard",
       "sign_code": "DE:101",
-      "image_path": "tsr/sign-pictograms/png/de-101.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-101.png",
       "label": {
         "de": "Gefahrstelle",
         "en": "Danger",
@@ -538,7 +538,7 @@
     {
       "class_id": "hazard:bicycle",
       "sign_code": "DE:138",
-      "image_path": "tsr/sign-pictograms/png/de-138-10.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-138-10.png",
       "label": {
         "de": "Radverkehr",
         "en": "Cyclists",
@@ -557,7 +557,7 @@
     {
       "class_id": "hazard:bothways",
       "sign_code": "DE:125",
-      "image_path": "tsr/sign-pictograms/png/de-125.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-125.png",
       "label": {
         "de": "Gegenverkehr",
         "en": "Two-way traffic",
@@ -575,7 +575,7 @@
     {
       "class_id": "hazard:bumps",
       "sign_code": "DE:112",
-      "image_path": "tsr/sign-pictograms/png/de-112.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-112.png",
       "label": {
         "de": "Unebene Fahrbahn",
         "en": "Uneven road",
@@ -593,7 +593,7 @@
     {
       "class_id": "hazard:crossing",
       "sign_code": "DE:102",
-      "image_path": "tsr/sign-pictograms/png/de-102.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-102.png",
       "label": {
         "de": "Kreuzung oder Einmündung",
         "en": "Junction",
@@ -611,7 +611,7 @@
     {
       "class_id": "hazard:gravel",
       "sign_code": "DE:101-52",
-      "image_path": "tsr/sign-pictograms/png/de-101-52.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-101-52.png",
       "label": {
         "de": "Splitt oder Schotter",
         "en": "Loose gravel",
@@ -642,7 +642,7 @@
     {
       "class_id": "hazard:ice",
       "sign_code": "DE:101-51",
-      "image_path": "tsr/sign-pictograms/png/de-101-51.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-101-51.png",
       "label": {
         "de": "Schnee- oder Eisglätte",
         "en": "Snow or ice",
@@ -673,7 +673,7 @@
     {
       "class_id": "hazard:intersection",
       "sign_code": "DE:301",
-      "image_path": "tsr/sign-pictograms/png/de-301.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-301.png",
       "label": {
         "de": "Vorfahrt an der nächsten Kreuzung",
         "en": "Priority at next junction",
@@ -691,7 +691,7 @@
     {
       "class_id": "hazard:left_turn",
       "sign_code": "DE:103-10",
-      "image_path": "tsr/sign-pictograms/png/de-103-10.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-103-10.png",
       "label": {
         "de": "Kurve links",
         "en": "Left bend",
@@ -710,7 +710,7 @@
     {
       "class_id": "hazard:level_crossing",
       "sign_code": "DE:151",
-      "image_path": "tsr/sign-pictograms/png/de-151.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-151.png",
       "label": {
         "de": "Bahnübergang",
         "en": "Level crossing",
@@ -729,7 +729,7 @@
     {
       "class_id": "hazard:moving_bridge",
       "sign_code": "DE:101-55",
-      "image_path": "tsr/sign-pictograms/png/de-101-55.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-101-55.png",
       "label": {
         "de": "Bewegliche Brücke",
         "en": "Opening bridge",
@@ -747,7 +747,7 @@
     {
       "class_id": "hazard:narrow_both",
       "sign_code": "DE:120",
-      "image_path": "tsr/sign-pictograms/png/de-120.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-120.png",
       "label": {
         "de": "Verengte Fahrbahn",
         "en": "Road narrows",
@@ -765,7 +765,7 @@
     {
       "class_id": "hazard:narrow_left",
       "sign_code": "DE:121-20",
-      "image_path": "tsr/sign-pictograms/png/de-121-20.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-121-20.png",
       "label": {
         "de": "Verengung links",
         "en": "Road narrows on left",
@@ -783,7 +783,7 @@
     {
       "class_id": "hazard:narrow_right",
       "sign_code": "DE:121-10",
-      "image_path": "tsr/sign-pictograms/png/de-121-10.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-121-10.png",
       "label": {
         "de": "Verengung rechts",
         "en": "Road narrows on right",
@@ -827,7 +827,7 @@
     {
       "class_id": "hazard:right_turn",
       "sign_code": "DE:103-20",
-      "image_path": "tsr/sign-pictograms/png/de-103-20.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-103-20.png",
       "label": {
         "de": "Kurve rechts",
         "en": "Right bend",
@@ -846,7 +846,7 @@
     {
       "class_id": "hazard:road_works",
       "sign_code": "DE:123",
-      "image_path": "tsr/sign-pictograms/png/de-123.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-123.png",
       "label": {
         "de": "Baustelle",
         "en": "Road works",
@@ -877,7 +877,7 @@
     {
       "class_id": "hazard:school",
       "sign_code": "DE:136",
-      "image_path": "tsr/sign-pictograms/png/de-136-10.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-136-10.png",
       "label": {
         "de": "Kinder",
         "en": "Children",
@@ -896,7 +896,7 @@
     {
       "class_id": "hazard:slippery",
       "sign_code": "DE:114",
-      "image_path": "tsr/sign-pictograms/png/de-114.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-114.png",
       "label": {
         "de": "Schleuder- oder Rutschgefahr",
         "en": "Slippery road",
@@ -914,7 +914,7 @@
     {
       "class_id": "hazard:traffic_jam",
       "sign_code": "DE:124",
-      "image_path": "tsr/sign-pictograms/png/de-124.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-124.png",
       "label": {
         "de": "Stau",
         "en": "Traffic queues",
@@ -932,7 +932,7 @@
     {
       "class_id": "hazard:traffic_signal",
       "sign_code": "DE:131",
-      "image_path": "tsr/sign-pictograms/png/de-131.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-131.png",
       "label": {
         "de": "Lichtzeichenanlage voraus",
         "en": "Traffic lights ahead",
@@ -950,7 +950,7 @@
     {
       "class_id": "hazard:train",
       "sign_code": "DE:151",
-      "image_path": "tsr/sign-pictograms/png/de-151.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-151.png",
       "label": {
         "de": "Bahnübergang",
         "en": "Level crossing",
@@ -968,7 +968,7 @@
     {
       "class_id": "hazard:train2",
       "sign_code": "DE:151",
-      "image_path": "tsr/sign-pictograms/png/de-151.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-151.png",
       "label": {
         "de": "Bahnübergang, unbestimmte Ausführung",
         "en": "Level crossing, unspecified type",
@@ -987,7 +987,7 @@
     {
       "class_id": "hazard:wild_animals",
       "sign_code": "DE:142",
-      "image_path": "tsr/sign-pictograms/png/de-142-10.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-142-10.png",
       "label": {
         "de": "Wildwechsel",
         "en": "Wild animals",
@@ -1006,7 +1006,7 @@
     {
       "class_id": "hazard:wind",
       "sign_code": "DE:117",
-      "image_path": "tsr/sign-pictograms/png/de-117-10.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-117-10.png",
       "label": {
         "de": "Seitenwind",
         "en": "Crosswinds",
@@ -1025,7 +1025,7 @@
     {
       "class_id": "hazard:zigzag",
       "sign_code": "DE:105-20",
-      "image_path": "tsr/sign-pictograms/png/de-105-20.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-105-20.png",
       "label": {
         "de": "Doppelkurve, zuerst rechts",
         "en": "Double bend, first right",
@@ -1043,7 +1043,7 @@
     {
       "class_id": "hazard:zigzag:left",
       "sign_code": "DE:105-10",
-      "image_path": "tsr/sign-pictograms/png/de-105-10.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-105-10.png",
       "label": {
         "de": "Doppelkurve, zuerst links",
         "en": "Double bend, first left",
@@ -1061,7 +1061,7 @@
     {
       "class_id": "horse:start",
       "sign_code": "DE:238",
-      "image_path": "tsr/sign-pictograms/png/de-238.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-238.png",
       "label": {
         "de": "Reitweg",
         "en": "Bridleway",
@@ -1134,7 +1134,7 @@
     {
       "class_id": "maxspeed:10",
       "sign_code": "DE:274-10",
-      "image_path": "tsr/sign-pictograms/png/de-274-10.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-274-10.png",
       "label": {
         "de": "Höchstgeschwindigkeit 10 km/h",
         "en": "Maximum speed 10 km/h",
@@ -1146,7 +1146,7 @@
     {
       "class_id": "maxspeed:100",
       "sign_code": "DE:274-100",
-      "image_path": "tsr/sign-pictograms/png/de-274-100.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-274-100.png",
       "label": {
         "de": "Höchstgeschwindigkeit 100 km/h",
         "en": "Maximum speed 100 km/h",
@@ -1158,7 +1158,7 @@
     {
       "class_id": "maxspeed:120",
       "sign_code": "DE:274-120",
-      "image_path": "tsr/sign-pictograms/png/de-274-120.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-274-120.png",
       "label": {
         "de": "Höchstgeschwindigkeit 120 km/h",
         "en": "Maximum speed 120 km/h",
@@ -1170,7 +1170,7 @@
     {
       "class_id": "maxspeed:130",
       "sign_code": "DE:274-130",
-      "image_path": "tsr/sign-pictograms/png/de-274-130.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-274-130.png",
       "label": {
         "de": "Höchstgeschwindigkeit 130 km/h",
         "en": "Maximum speed 130 km/h",
@@ -1182,7 +1182,7 @@
     {
       "class_id": "maxspeed:20",
       "sign_code": "DE:274-20",
-      "image_path": "tsr/sign-pictograms/png/de-274-20.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-274-20.png",
       "label": {
         "de": "Höchstgeschwindigkeit 20 km/h",
         "en": "Maximum speed 20 km/h",
@@ -1207,7 +1207,7 @@
     {
       "class_id": "maxspeed:30",
       "sign_code": "DE:274-30",
-      "image_path": "tsr/sign-pictograms/png/de-274-30.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-274-30.png",
       "label": {
         "de": "Höchstgeschwindigkeit 30 km/h",
         "en": "Maximum speed 30 km/h",
@@ -1219,7 +1219,7 @@
     {
       "class_id": "maxspeed:40",
       "sign_code": "DE:274-40",
-      "image_path": "tsr/sign-pictograms/png/de-274-40.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-274-40.png",
       "label": {
         "de": "Höchstgeschwindigkeit 40 km/h",
         "en": "Maximum speed 40 km/h",
@@ -1231,7 +1231,7 @@
     {
       "class_id": "maxspeed:5",
       "sign_code": "DE:274-5",
-      "image_path": "tsr/sign-pictograms/png/de-274-5.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-274-5.png",
       "label": {
         "de": "Höchstgeschwindigkeit 5 km/h",
         "en": "Maximum speed 5 km/h",
@@ -1243,7 +1243,7 @@
     {
       "class_id": "maxspeed:50",
       "sign_code": "DE:274-50",
-      "image_path": "tsr/sign-pictograms/png/de-274-50.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-274-50.png",
       "label": {
         "de": "Höchstgeschwindigkeit 50 km/h",
         "en": "Maximum speed 50 km/h",
@@ -1255,7 +1255,7 @@
     {
       "class_id": "maxspeed:60",
       "sign_code": "DE:274-60",
-      "image_path": "tsr/sign-pictograms/png/de-274-60.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-274-60.png",
       "label": {
         "de": "Höchstgeschwindigkeit 60 km/h",
         "en": "Maximum speed 60 km/h",
@@ -1267,7 +1267,7 @@
     {
       "class_id": "maxspeed:70",
       "sign_code": "DE:274-70",
-      "image_path": "tsr/sign-pictograms/png/de-274-70.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-274-70.png",
       "label": {
         "de": "Höchstgeschwindigkeit 70 km/h",
         "en": "Maximum speed 70 km/h",
@@ -1279,7 +1279,7 @@
     {
       "class_id": "maxspeed:80",
       "sign_code": "DE:274-80",
-      "image_path": "tsr/sign-pictograms/png/de-274-80.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-274-80.png",
       "label": {
         "de": "Höchstgeschwindigkeit 80 km/h",
         "en": "Maximum speed 80 km/h",
@@ -1346,7 +1346,7 @@
     {
       "class_id": "motorway:end",
       "sign_code": "DE:330.2",
-      "image_path": "tsr/sign-pictograms/png/de-330.2.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-330.2.png",
       "label": {
         "de": "Ende der Autobahn",
         "en": "End of motorway",
@@ -1358,7 +1358,7 @@
     {
       "class_id": "motorway:start",
       "sign_code": "DE:330.1",
-      "image_path": "tsr/sign-pictograms/png/de-330.1.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-330.1.png",
       "label": {
         "de": "Autobahn",
         "en": "Motorway",
@@ -1370,7 +1370,7 @@
     {
       "class_id": "no:end",
       "sign_code": "DE:282",
-      "image_path": "tsr/sign-pictograms/png/de-282.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-282.png",
       "label": {
         "de": "Ende der Streckenbeschränkungen",
         "en": "End of route restrictions",
@@ -1408,7 +1408,7 @@
     {
       "class_id": "no_bicycle",
       "sign_code": "DE:254",
-      "image_path": "tsr/sign-pictograms/png/de-254.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-254.png",
       "label": {
         "de": "Verbot für Radverkehr",
         "en": "No cycling",
@@ -1426,7 +1426,7 @@
     {
       "class_id": "no_bus",
       "sign_code": "DE:257-54",
-      "image_path": "tsr/sign-pictograms/png/de-257-54.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-257-54.png",
       "label": {
         "de": "Verbot für Kraftomnibusse",
         "en": "No buses",
@@ -1444,7 +1444,7 @@
     {
       "class_id": "no_car",
       "sign_code": "DE:251",
-      "image_path": "tsr/sign-pictograms/png/de-251.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-251.png",
       "label": {
         "de": "Verbot für Kraftwagen",
         "en": "No multi-track motor vehicles",
@@ -1475,7 +1475,7 @@
     {
       "class_id": "no_car_motorcycle",
       "sign_code": "DE:260",
-      "image_path": "tsr/sign-pictograms/png/de-260.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-260.png",
       "label": {
         "de": "Verbot für Kraftfahrzeuge",
         "en": "No motor vehicles",
@@ -1493,7 +1493,7 @@
     {
       "class_id": "no_dangerous",
       "sign_code": "DE:261",
-      "image_path": "tsr/sign-pictograms/png/de-261.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-261.png",
       "label": {
         "de": "Verbot für kennzeichnungspflichtige Gefahrguttransporte",
         "en": "No marked dangerous-goods vehicles",
@@ -1511,7 +1511,7 @@
     {
       "class_id": "no_dangerous_liquid",
       "sign_code": "DE:269",
-      "image_path": "tsr/sign-pictograms/png/de-269.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-269.png",
       "label": {
         "de": "Verbot für wassergefährdende Ladung",
         "en": "No water-polluting loads",
@@ -1529,7 +1529,7 @@
     {
       "class_id": "no_entry",
       "sign_code": "DE:267",
-      "image_path": "tsr/sign-pictograms/png/de-267.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-267.png",
       "label": {
         "de": "Verbot der Einfahrt",
         "en": "No entry",
@@ -1547,7 +1547,7 @@
     {
       "class_id": "no_exit",
       "sign_code": "DE:357",
-      "image_path": "tsr/sign-pictograms/png/de-357.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-357.png",
       "label": {
         "de": "Sackgasse",
         "en": "No through road",
@@ -1579,7 +1579,7 @@
     {
       "class_id": "no_hgv",
       "sign_code": "DE:253",
-      "image_path": "tsr/sign-pictograms/png/de-253.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-253.png",
       "label": {
         "de": "Verbot für Kraftfahrzeuge über 3,5 t",
         "en": "No heavy vehicles over 3.5 t",
@@ -1597,7 +1597,7 @@
     {
       "class_id": "no_horse",
       "sign_code": "DE:257-51",
-      "image_path": "tsr/sign-pictograms/png/de-257-51.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-257-51.png",
       "label": {
         "de": "Verbot für Reiter",
         "en": "No horse riders",
@@ -1615,7 +1615,7 @@
     {
       "class_id": "no_motorcycle",
       "sign_code": "DE:255",
-      "image_path": "tsr/sign-pictograms/png/de-255.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-255.png",
       "label": {
         "de": "Verbot für Krafträder",
         "en": "No motorcycles",
@@ -1633,7 +1633,7 @@
     {
       "class_id": "no_overtaking",
       "sign_code": "DE:276",
-      "image_path": "tsr/sign-pictograms/png/de-276.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-276.png",
       "label": {
         "de": "Überholverbot",
         "en": "No overtaking",
@@ -1651,7 +1651,7 @@
     {
       "class_id": "no_overtaking:end",
       "sign_code": "DE:280",
-      "image_path": "tsr/sign-pictograms/png/de-280.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-280.png",
       "label": {
         "de": "Ende des Überholverbots",
         "en": "End of overtaking ban",
@@ -1669,7 +1669,7 @@
     {
       "class_id": "no_overtaking:hgv",
       "sign_code": "DE:277",
-      "image_path": "tsr/sign-pictograms/png/de-277.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-277.png",
       "label": {
         "de": "Überholverbot für Kraftfahrzeuge über 3,5 t",
         "en": "No overtaking by heavy vehicles over 3.5 t",
@@ -1687,7 +1687,7 @@
     {
       "class_id": "no_parking",
       "sign_code": "DE:286",
-      "image_path": "tsr/sign-pictograms/png/de-286.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-286.png",
       "label": {
         "de": "Eingeschränktes Haltverbot",
         "en": "No parking",
@@ -1705,7 +1705,7 @@
     {
       "class_id": "no_pedestrian",
       "sign_code": "DE:259",
-      "image_path": "tsr/sign-pictograms/png/de-259.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-259.png",
       "label": {
         "de": "Verbot für Fußgänger",
         "en": "No pedestrians",
@@ -1723,7 +1723,7 @@
     {
       "class_id": "no_stop",
       "sign_code": "DE:283",
-      "image_path": "tsr/sign-pictograms/png/de-283.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-283.png",
       "label": {
         "de": "Absolutes Haltverbot",
         "en": "No stopping",
@@ -1741,7 +1741,7 @@
     {
       "class_id": "no_u_turn",
       "sign_code": "DE:272",
-      "image_path": "tsr/sign-pictograms/png/de-272.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-272.png",
       "label": {
         "de": "Wenden verboten",
         "en": "No U-turn",
@@ -1759,7 +1759,7 @@
     {
       "class_id": "no_way",
       "sign_code": "DE:250",
-      "image_path": "tsr/sign-pictograms/png/de-250.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-250.png",
       "label": {
         "de": "Verbot für Fahrzeuge aller Art",
         "en": "No vehicles",
@@ -1843,7 +1843,7 @@
     {
       "class_id": "park_ride",
       "sign_code": "DE:316",
-      "image_path": "tsr/sign-pictograms/png/de-316.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-316.png",
       "label": {
         "de": "Parken und Reisen",
         "en": "Park and ride",
@@ -1861,7 +1861,7 @@
     {
       "class_id": "parking",
       "sign_code": "DE:314",
-      "image_path": "tsr/sign-pictograms/png/de-314.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-314.png",
       "label": {
         "de": "Parkplatz",
         "en": "Parking area",
@@ -1879,7 +1879,7 @@
     {
       "class_id": "parking:covered",
       "sign_code": "DE:314-50",
-      "image_path": "tsr/sign-pictograms/png/de-314-50.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-314-50.png",
       "label": {
         "de": "Parkhaus oder Tiefgarage",
         "en": "Covered parking",
@@ -1897,7 +1897,7 @@
     {
       "class_id": "parking:disabled",
       "sign_code": "DE:1044-10",
-      "image_path": "tsr/sign-pictograms/png/de-1044-10.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-1044-10.png",
       "label": {
         "de": "Behindertenparkplatz",
         "en": "Accessible parking",
@@ -1916,7 +1916,7 @@
     {
       "class_id": "parking:pedestrian",
       "sign_code": "DE:317",
-      "image_path": "tsr/sign-pictograms/png/de-317.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-317.png",
       "label": {
         "de": "Wanderparkplatz",
         "en": "Hikers’ parking",
@@ -1962,7 +1962,7 @@
     {
       "class_id": "pedestrian:start",
       "sign_code": "DE:239",
-      "image_path": "tsr/sign-pictograms/png/de-239.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-239.png",
       "label": {
         "de": "Gehweg",
         "en": "Footpath",
@@ -1994,7 +1994,7 @@
     {
       "class_id": "pedestrian_bicycle:start",
       "sign_code": "DE:240",
-      "image_path": "tsr/sign-pictograms/png/de-240.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-240.png",
       "label": {
         "de": "Gemeinsamer Geh- und Radweg",
         "en": "Shared cycle and footpath",
@@ -2012,7 +2012,7 @@
     {
       "class_id": "pedestrian_crossing",
       "sign_code": "DE:350",
-      "image_path": "tsr/sign-pictograms/png/de-350.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-350.png",
       "label": {
         "de": "Fußgängerüberweg",
         "en": "Pedestrian crossing",
@@ -2030,7 +2030,7 @@
     {
       "class_id": "priority:backward",
       "sign_code": "DE:208",
-      "image_path": "tsr/sign-pictograms/png/de-208.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-208.png",
       "label": {
         "de": "Vorrang des Gegenverkehrs",
         "en": "Give priority to oncoming traffic",
@@ -2048,7 +2048,7 @@
     {
       "class_id": "priority:end",
       "sign_code": "DE:307",
-      "image_path": "tsr/sign-pictograms/png/de-307.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-307.png",
       "label": {
         "de": "Ende der Vorfahrtstraße",
         "en": "End of priority road",
@@ -2066,7 +2066,7 @@
     {
       "class_id": "priority:forward",
       "sign_code": "DE:308",
-      "image_path": "tsr/sign-pictograms/png/de-308.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-308.png",
       "label": {
         "de": "Vorrang vor Gegenverkehr",
         "en": "Priority over oncoming traffic",
@@ -2084,7 +2084,7 @@
     {
       "class_id": "priority:start",
       "sign_code": "DE:306",
-      "image_path": "tsr/sign-pictograms/png/de-306.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-306.png",
       "label": {
         "de": "Vorfahrtstraße",
         "en": "Priority road",
@@ -2102,7 +2102,7 @@
     {
       "class_id": "roundabout",
       "sign_code": "DE:215",
-      "image_path": "tsr/sign-pictograms/png/de-215.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-215.png",
       "label": {
         "de": "Kreisverkehr",
         "en": "Roundabout",
@@ -2120,7 +2120,7 @@
     {
       "class_id": "stop",
       "sign_code": "DE:206",
-      "image_path": "tsr/sign-pictograms/png/de-206.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-206.png",
       "label": {
         "de": "Halt. Vorfahrt gewähren",
         "en": "Stop. Give way",
@@ -2138,7 +2138,7 @@
     {
       "class_id": "traffic_signal",
       "sign_code": "DE:131",
-      "image_path": "tsr/sign-pictograms/png/de-131.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-131.png",
       "label": {
         "de": "Lichtsignal",
         "en": "Traffic signal",
@@ -2157,7 +2157,7 @@
     {
       "class_id": "trunk:end",
       "sign_code": "DE:331.2",
-      "image_path": "tsr/sign-pictograms/png/de-331.2.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-331.2.png",
       "label": {
         "de": "Ende der Kraftfahrstraße",
         "en": "End of motor road",
@@ -2169,7 +2169,7 @@
     {
       "class_id": "trunk:start",
       "sign_code": "DE:331.1",
-      "image_path": "tsr/sign-pictograms/png/de-331.1.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-331.1.png",
       "label": {
         "de": "Kraftfahrstraße",
         "en": "Motor road",
@@ -2181,7 +2181,7 @@
     {
       "class_id": "tunnel:start",
       "sign_code": "DE:327",
-      "image_path": "tsr/sign-pictograms/png/de-327.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-327.png",
       "label": {
         "de": "Tunnel",
         "en": "Tunnel",
@@ -2199,7 +2199,7 @@
     {
       "class_id": "zone:20",
       "sign_code": "DE:274.1-20",
-      "image_path": "tsr/sign-pictograms/png/de-274.1-20.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-274.1-20.png",
       "label": {
         "de": "Beginn einer Tempo-20-Zone",
         "en": "Start of 20 km/h zone",
@@ -2211,7 +2211,7 @@
     {
       "class_id": "zone:30",
       "sign_code": "DE:274.1",
-      "image_path": "tsr/sign-pictograms/png/de-274.1.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-274.1.png",
       "label": {
         "de": "Beginn einer Tempo-30-Zone",
         "en": "Start of 30 km/h zone",
@@ -2223,7 +2223,7 @@
     {
       "class_id": "zone:30:end",
       "sign_code": "DE:274.2",
-      "image_path": "tsr/sign-pictograms/png/de-274.2.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-274.2.png",
       "label": {
         "de": "Ende einer Tempo-30-Zone",
         "en": "End of 30 km/h zone",
@@ -2249,7 +2249,7 @@
     {
       "class_id": "zone:no_parking",
       "sign_code": "DE:290.1",
-      "image_path": "tsr/sign-pictograms/png/de-290.1.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-290.1.png",
       "label": {
         "de": "Beginn einer Haltverbotszone",
         "en": "Start of no-parking zone",
@@ -2267,7 +2267,7 @@
     {
       "class_id": "zone:pedestrian",
       "sign_code": "DE:242.1",
-      "image_path": "tsr/sign-pictograms/png/de-242.1.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-242.1.png",
       "label": {
         "de": "Beginn einer Fußgängerzone",
         "en": "Start of pedestrian zone",
@@ -2279,7 +2279,7 @@
     {
       "class_id": "city:start",
       "sign_code": "DE:310",
-      "image_path": "tsr/sign-pictograms/png/de-310.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-310.png",
       "label": {
         "de": "Beginn einer geschlossenen Ortschaft",
         "en": "Start of built-up area",
@@ -2292,7 +2292,7 @@
     {
       "class_id": "city:end",
       "sign_code": "DE:311",
-      "image_path": "tsr/sign-pictograms/png/de-311.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-311.png",
       "label": {
         "de": "Ende einer geschlossenen Ortschaft",
         "en": "End of built-up area",
@@ -2305,7 +2305,7 @@
     {
       "class_id": "bus:stop",
       "sign_code": "DE:224",
-      "image_path": "tsr/sign-pictograms/png/de-224.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-224.png",
       "label": {
         "de": "Haltestelle",
         "en": "Bus stop",
@@ -2331,7 +2331,7 @@
     {
       "class_id": "maxspeed:90",
       "sign_code": "DE:274-90",
-      "image_path": "tsr/sign-pictograms/png/de-274-90.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-274-90.png",
       "label": {
         "de": "Höchstgeschwindigkeit 90 km/h",
         "en": "Maximum speed 90 km/h",
@@ -2344,7 +2344,7 @@
     {
       "class_id": "DE:156-10",
       "sign_code": "DE:156-10",
-      "image_path": "tsr/sign-pictograms/png/de-156-10.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-156-10.png",
       "label": {
         "de": "Bahnübergang mit dreistreifiger Bake",
         "en": "Railway crossing with three-stripe beacon",
@@ -2357,7 +2357,7 @@
     {
       "class_id": "DE:325.1",
       "sign_code": "DE:325.1",
-      "image_path": "tsr/sign-pictograms/png/de-325.1.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-325.1.png",
       "label": {
         "de": "Beginn eines verkehrsberuhigten Bereichs",
         "en": "Start of traffic-calmed area",
@@ -2370,7 +2370,7 @@
     {
       "class_id": "DE:325.2",
       "sign_code": "DE:325.2",
-      "image_path": "tsr/sign-pictograms/png/de-325.2.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-325.2.png",
       "label": {
         "de": "Ende eines verkehrsberuhigten Bereichs",
         "en": "End of traffic-calmed area",
@@ -2383,7 +2383,7 @@
     {
       "class_id": "DE:278-5",
       "sign_code": "DE:278-5",
-      "image_path": "tsr/sign-pictograms/png/de-278-5.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-278-5.png",
       "label": {
         "de": "Ende der Höchstgeschwindigkeit 5 km/h",
         "en": "End of 5 km/h speed restriction",
@@ -2396,7 +2396,7 @@
     {
       "class_id": "DE:278-10",
       "sign_code": "DE:278-10",
-      "image_path": "tsr/sign-pictograms/png/de-278-10.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-278-10.png",
       "label": {
         "de": "Ende der Höchstgeschwindigkeit 10 km/h",
         "en": "End of 10 km/h speed restriction",
@@ -2409,7 +2409,7 @@
     {
       "class_id": "DE:278-20",
       "sign_code": "DE:278-20",
-      "image_path": "tsr/sign-pictograms/png/de-278-20.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-278-20.png",
       "label": {
         "de": "Ende der Höchstgeschwindigkeit 20 km/h",
         "en": "End of 20 km/h speed restriction",
@@ -2422,7 +2422,7 @@
     {
       "class_id": "DE:278-30",
       "sign_code": "DE:278-30",
-      "image_path": "tsr/sign-pictograms/png/de-278-30.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-278-30.png",
       "label": {
         "de": "Ende der Höchstgeschwindigkeit 30 km/h",
         "en": "End of 30 km/h speed restriction",
@@ -2435,7 +2435,7 @@
     {
       "class_id": "DE:278-40",
       "sign_code": "DE:278-40",
-      "image_path": "tsr/sign-pictograms/png/de-278-40.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-278-40.png",
       "label": {
         "de": "Ende der Höchstgeschwindigkeit 40 km/h",
         "en": "End of 40 km/h speed restriction",
@@ -2448,7 +2448,7 @@
     {
       "class_id": "DE:278-50",
       "sign_code": "DE:278-50",
-      "image_path": "tsr/sign-pictograms/png/de-278-50.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-278-50.png",
       "label": {
         "de": "Ende der Höchstgeschwindigkeit 50 km/h",
         "en": "End of 50 km/h speed restriction",
@@ -2461,7 +2461,7 @@
     {
       "class_id": "DE:278-60",
       "sign_code": "DE:278-60",
-      "image_path": "tsr/sign-pictograms/png/de-278-60.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-278-60.png",
       "label": {
         "de": "Ende der Höchstgeschwindigkeit 60 km/h",
         "en": "End of 60 km/h speed restriction",
@@ -2474,7 +2474,7 @@
     {
       "class_id": "DE:278-70",
       "sign_code": "DE:278-70",
-      "image_path": "tsr/sign-pictograms/png/de-278-70.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-278-70.png",
       "label": {
         "de": "Ende der Höchstgeschwindigkeit 70 km/h",
         "en": "End of 70 km/h speed restriction",
@@ -2487,7 +2487,7 @@
     {
       "class_id": "DE:278-80",
       "sign_code": "DE:278-80",
-      "image_path": "tsr/sign-pictograms/png/de-278-80.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-278-80.png",
       "label": {
         "de": "Ende der Höchstgeschwindigkeit 80 km/h",
         "en": "End of 80 km/h speed restriction",
@@ -2500,7 +2500,7 @@
     {
       "class_id": "DE:278-90",
       "sign_code": "DE:278-90",
-      "image_path": "tsr/sign-pictograms/png/de-278-90.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-278-90.png",
       "label": {
         "de": "Ende der Höchstgeschwindigkeit 90 km/h",
         "en": "End of 90 km/h speed restriction",
@@ -2513,7 +2513,7 @@
     {
       "class_id": "DE:278-100",
       "sign_code": "DE:278-100",
-      "image_path": "tsr/sign-pictograms/png/de-278-100.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-278-100.png",
       "label": {
         "de": "Ende der Höchstgeschwindigkeit 100 km/h",
         "en": "End of 100 km/h speed restriction",
@@ -2526,7 +2526,7 @@
     {
       "class_id": "DE:278-110",
       "sign_code": "DE:278-110",
-      "image_path": "tsr/sign-pictograms/png/de-278-110.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-278-110.png",
       "label": {
         "de": "Ende der Höchstgeschwindigkeit 110 km/h",
         "en": "End of 110 km/h speed restriction",
@@ -2539,7 +2539,7 @@
     {
       "class_id": "DE:278-120",
       "sign_code": "DE:278-120",
-      "image_path": "tsr/sign-pictograms/png/de-278-120.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-278-120.png",
       "label": {
         "de": "Ende der Höchstgeschwindigkeit 120 km/h",
         "en": "End of 120 km/h speed restriction",
@@ -2552,7 +2552,7 @@
     {
       "class_id": "DE:278-130",
       "sign_code": "DE:278-130",
-      "image_path": "tsr/sign-pictograms/png/de-278-130.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-278-130.png",
       "label": {
         "de": "Ende der Höchstgeschwindigkeit 130 km/h",
         "en": "End of 130 km/h speed restriction",
@@ -2565,7 +2565,7 @@
     {
       "class_id": "DE:281",
       "sign_code": "DE:281",
-      "image_path": "tsr/sign-pictograms/png/de-281.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-281.png",
       "label": {
         "de": "Ende des Überholverbots für Kraftfahrzeuge über 3,5 t",
         "en": "End of overtaking ban for heavy vehicles over 3.5 t",
@@ -2578,7 +2578,7 @@
     {
       "class_id": "DE:282",
       "sign_code": "DE:282",
-      "image_path": "tsr/sign-pictograms/png/de-282.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-282.png",
       "label": {
         "de": "Ende der Streckenbeschränkungen",
         "en": "End of route restrictions",
@@ -2591,7 +2591,7 @@
     {
       "class_id": "DE:310",
       "sign_code": "DE:310",
-      "image_path": "tsr/sign-pictograms/png/de-310.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-310.png",
       "label": {
         "de": "Beginn einer geschlossenen Ortschaft",
         "en": "Start of built-up area",
@@ -2604,7 +2604,7 @@
     {
       "class_id": "DE:311",
       "sign_code": "DE:311",
-      "image_path": "tsr/sign-pictograms/png/de-311.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-311.png",
       "label": {
         "de": "Ende einer geschlossenen Ortschaft",
         "en": "End of built-up area",
@@ -2617,7 +2617,7 @@
     {
       "class_id": "no_overtaking:end:hgv",
       "sign_code": "DE:281",
-      "image_path": "tsr/sign-pictograms/png/de-281.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-281.png",
       "label": {
         "de": "Ende des Überholverbots für Kraftfahrzeuge über 3,5 t",
         "en": "End of overtaking ban for heavy vehicles over 3.5 t",
@@ -2630,7 +2630,7 @@
     {
       "class_id": "DE:101-15",
       "sign_code": "DE:101-15",
-      "image_path": "tsr/sign-pictograms/png/de-101-15.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-101-15.png",
       "label": {
         "de": "Steinschlag rechts",
         "en": "Rockfall on right",
@@ -2643,7 +2643,7 @@
     {
       "class_id": "DE:223.1-50",
       "sign_code": "DE:223.1-50",
-      "image_path": "tsr/sign-pictograms/png/de-223.1-50.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-223.1-50.png",
       "label": {
         "de": "Seitenstreifen befahren",
         "en": "Use hard shoulder",
@@ -2656,7 +2656,7 @@
     {
       "class_id": "DE:460-20",
       "sign_code": "DE:460-20",
-      "image_path": "tsr/sign-pictograms/png/de-460-20.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-460-20.png",
       "label": {
         "de": "Bedarfsumleitung rechts",
         "en": "Motorway diversion right",
@@ -2669,7 +2669,7 @@
     {
       "class_id": "DE:278",
       "sign_code": "DE:278",
-      "image_path": "tsr/sign-pictograms/png/de-282.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-282.png",
       "label": {
         "de": "Ende der Höchstgeschwindigkeit",
         "en": "End of maximum speed restriction",
@@ -2682,7 +2682,7 @@
     {
       "class_id": "DE:625-20",
       "sign_code": "DE:625-20",
-      "image_path": "tsr/sign-pictograms/png/de-625-20.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-625-20.png",
       "label": {
         "de": "Richtungstafel in Kurven – rechtsweisend",
         "en": "Curve direction board – right-pointing",
@@ -2700,7 +2700,7 @@
     {
       "class_id": "DE:220-10",
       "sign_code": "DE:220-10",
-      "image_path": "tsr/sign-pictograms/png/de-220-10.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-220-10.png",
       "label": {
         "de": "Einbahnstraße, linksweisend",
         "en": "One-way street, left arrow",
@@ -2713,7 +2713,7 @@
     {
       "class_id": "DE:220-20",
       "sign_code": "DE:220-20",
-      "image_path": "tsr/sign-pictograms/png/de-220-20.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-220-20.png",
       "label": {
         "de": "Einbahnstraße, rechtsweisend",
         "en": "One-way street, right arrow",
@@ -2726,7 +2726,7 @@
     {
       "class_id": "DE:241-30",
       "sign_code": "DE:241-30",
-      "image_path": "tsr/sign-pictograms/png/de-241-30.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-241-30.png",
       "label": {
         "de": "Getrennter Rad- und Gehweg, Radweg links",
         "en": "Separated cycleway and footway, cycleway on left",
@@ -2739,7 +2739,7 @@
     {
       "class_id": "DE:241-31",
       "sign_code": "DE:241-31",
-      "image_path": "tsr/sign-pictograms/png/de-241-31.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-241-31.png",
       "label": {
         "de": "Getrennter Geh- und Radweg, Radweg rechts",
         "en": "Separated footway and cycleway, cycleway on right",
@@ -2752,7 +2752,7 @@
     {
       "class_id": "DE:262-5,5",
       "sign_code": "DE:262-5,5",
-      "image_path": "tsr/sign-pictograms/png/de-262-5.5.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-262-5.5.png",
       "label": {
         "de": "Gewichtsbeschränkung 5,5 t",
         "en": "Weight limit 5.5 t",
@@ -2765,7 +2765,7 @@
     {
       "class_id": "DE:263-8",
       "sign_code": "DE:263-8",
-      "image_path": "tsr/sign-pictograms/png/de-263-8.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-263-8.png",
       "label": {
         "de": "Achslastbeschränkung 8 t",
         "en": "Axle weight limit 8 t",
@@ -2778,7 +2778,7 @@
     {
       "class_id": "DE:264-2",
       "sign_code": "DE:264-2",
-      "image_path": "tsr/sign-pictograms/png/de-264-2.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-264-2.png",
       "label": {
         "de": "Breitenbeschränkung 2 m",
         "en": "Width limit 2 m",
@@ -2791,7 +2791,7 @@
     {
       "class_id": "DE:264-2,3",
       "sign_code": "DE:264-2,3",
-      "image_path": "tsr/sign-pictograms/png/de-264-2.3.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-264-2.3.png",
       "label": {
         "de": "Breitenbeschränkung 2,3 m",
         "en": "Width limit 2.3 m",
@@ -2804,7 +2804,7 @@
     {
       "class_id": "DE:265-3,8",
       "sign_code": "DE:265-3,8",
-      "image_path": "tsr/sign-pictograms/png/de-265-3.8.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-265-3.8.png",
       "label": {
         "de": "Höhenbeschränkung 3,8 m",
         "en": "Height limit 3.8 m",
@@ -2817,7 +2817,7 @@
     {
       "class_id": "DE:266-10",
       "sign_code": "DE:266-10",
-      "image_path": "tsr/sign-pictograms/png/de-266-10.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-266-10.png",
       "label": {
         "de": "Längenbeschränkung 10 m",
         "en": "Length limit 10 m",
@@ -2830,7 +2830,7 @@
     {
       "class_id": "DE:273-70",
       "sign_code": "DE:273-70",
-      "image_path": "tsr/sign-pictograms/png/de-273-70.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-273-70.png",
       "label": {
         "de": "Mindestabstand 70 m",
         "en": "Minimum distance 70 m",
@@ -2843,7 +2843,7 @@
     {
       "class_id": "DE:315-50",
       "sign_code": "DE:315-50",
-      "image_path": "tsr/sign-pictograms/png/de-315-50.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-315-50.png",
       "label": {
         "de": "Parken auf Gehwegen, halb längs links",
         "en": "Pavement parking, partly parallel left",
@@ -2856,7 +2856,7 @@
     {
       "class_id": "DE:315-51",
       "sign_code": "DE:315-51",
-      "image_path": "tsr/sign-pictograms/png/de-315-51.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-315-51.png",
       "label": {
         "de": "Parken auf Gehwegen, halb längs links, Anfang",
         "en": "Pavement parking, partly parallel left, start",
@@ -2869,7 +2869,7 @@
     {
       "class_id": "DE:315-52",
       "sign_code": "DE:315-52",
-      "image_path": "tsr/sign-pictograms/png/de-315-52.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-315-52.png",
       "label": {
         "de": "Parken auf Gehwegen, halb längs links, Ende",
         "en": "Pavement parking, partly parallel left, end",
@@ -2882,7 +2882,7 @@
     {
       "class_id": "DE:315-53",
       "sign_code": "DE:315-53",
-      "image_path": "tsr/sign-pictograms/png/de-315-53.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-315-53.png",
       "label": {
         "de": "Parken auf Gehwegen, halb längs links, Mitte",
         "en": "Pavement parking, partly parallel left, middle",
@@ -2895,7 +2895,7 @@
     {
       "class_id": "DE:315-55",
       "sign_code": "DE:315-55",
-      "image_path": "tsr/sign-pictograms/png/de-315-55.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-315-55.png",
       "label": {
         "de": "Parken auf Gehwegen, halb längs rechts",
         "en": "Pavement parking, partly parallel right",
@@ -2908,7 +2908,7 @@
     {
       "class_id": "DE:315-56",
       "sign_code": "DE:315-56",
-      "image_path": "tsr/sign-pictograms/png/de-315-56.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-315-56.png",
       "label": {
         "de": "Parken auf Gehwegen, halb längs rechts, Anfang",
         "en": "Pavement parking, partly parallel right, start",
@@ -2921,7 +2921,7 @@
     {
       "class_id": "DE:315-57",
       "sign_code": "DE:315-57",
-      "image_path": "tsr/sign-pictograms/png/de-315-57.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-315-57.png",
       "label": {
         "de": "Parken auf Gehwegen, halb längs rechts, Ende",
         "en": "Pavement parking, partly parallel right, end",
@@ -2934,7 +2934,7 @@
     {
       "class_id": "DE:315-58",
       "sign_code": "DE:315-58",
-      "image_path": "tsr/sign-pictograms/png/de-315-58.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-315-58.png",
       "label": {
         "de": "Parken auf Gehwegen, halb längs rechts, Mitte",
         "en": "Pavement parking, partly parallel right, middle",
@@ -2947,7 +2947,7 @@
     {
       "class_id": "DE:315-60",
       "sign_code": "DE:315-60",
-      "image_path": "tsr/sign-pictograms/png/de-315-60.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-315-60.png",
       "label": {
         "de": "Parken auf Gehwegen, ganz längs links",
         "en": "Pavement parking, fully parallel left",
@@ -2960,7 +2960,7 @@
     {
       "class_id": "DE:315-61",
       "sign_code": "DE:315-61",
-      "image_path": "tsr/sign-pictograms/png/de-315-61.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-315-61.png",
       "label": {
         "de": "Parken auf Gehwegen, ganz längs links, Anfang",
         "en": "Pavement parking, fully parallel left, start",
@@ -2973,7 +2973,7 @@
     {
       "class_id": "DE:315-62",
       "sign_code": "DE:315-62",
-      "image_path": "tsr/sign-pictograms/png/de-315-62.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-315-62.png",
       "label": {
         "de": "Parken auf Gehwegen, ganz längs links, Ende",
         "en": "Pavement parking, fully parallel left, end",
@@ -2986,7 +2986,7 @@
     {
       "class_id": "DE:315-63",
       "sign_code": "DE:315-63",
-      "image_path": "tsr/sign-pictograms/png/de-315-63.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-315-63.png",
       "label": {
         "de": "Parken auf Gehwegen, ganz längs links, Mitte",
         "en": "Pavement parking, fully parallel left, middle",
@@ -2999,7 +2999,7 @@
     {
       "class_id": "DE:315-65",
       "sign_code": "DE:315-65",
-      "image_path": "tsr/sign-pictograms/png/de-315-65.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-315-65.png",
       "label": {
         "de": "Parken auf Gehwegen, ganz längs rechts",
         "en": "Pavement parking, fully parallel right",
@@ -3012,7 +3012,7 @@
     {
       "class_id": "DE:315-66",
       "sign_code": "DE:315-66",
-      "image_path": "tsr/sign-pictograms/png/de-315-66.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-315-66.png",
       "label": {
         "de": "Parken auf Gehwegen, ganz längs rechts, Anfang",
         "en": "Pavement parking, fully parallel right, start",
@@ -3025,7 +3025,7 @@
     {
       "class_id": "DE:315-67",
       "sign_code": "DE:315-67",
-      "image_path": "tsr/sign-pictograms/png/de-315-67.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-315-67.png",
       "label": {
         "de": "Parken auf Gehwegen, ganz längs rechts, Ende",
         "en": "Pavement parking, fully parallel right, end",
@@ -3038,7 +3038,7 @@
     {
       "class_id": "DE:315-68",
       "sign_code": "DE:315-68",
-      "image_path": "tsr/sign-pictograms/png/de-315-68.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-315-68.png",
       "label": {
         "de": "Parken auf Gehwegen, ganz längs rechts, Mitte",
         "en": "Pavement parking, fully parallel right, middle",
@@ -3051,7 +3051,7 @@
     {
       "class_id": "DE:315-70",
       "sign_code": "DE:315-70",
-      "image_path": "tsr/sign-pictograms/png/de-315-70.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-315-70.png",
       "label": {
         "de": "Parken auf Gehwegen, halb quer links",
         "en": "Pavement parking, partly perpendicular left",
@@ -3064,7 +3064,7 @@
     {
       "class_id": "DE:315-71",
       "sign_code": "DE:315-71",
-      "image_path": "tsr/sign-pictograms/png/de-315-71.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-315-71.png",
       "label": {
         "de": "Parken auf Gehwegen, halb quer links, Anfang",
         "en": "Pavement parking, partly perpendicular left, start",
@@ -3077,7 +3077,7 @@
     {
       "class_id": "DE:315-72",
       "sign_code": "DE:315-72",
-      "image_path": "tsr/sign-pictograms/png/de-315-72.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-315-72.png",
       "label": {
         "de": "Parken auf Gehwegen, halb quer links, Ende",
         "en": "Pavement parking, partly perpendicular left, end",
@@ -3090,7 +3090,7 @@
     {
       "class_id": "DE:315-73",
       "sign_code": "DE:315-73",
-      "image_path": "tsr/sign-pictograms/png/de-315-73.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-315-73.png",
       "label": {
         "de": "Parken auf Gehwegen, halb quer links, Mitte",
         "en": "Pavement parking, partly perpendicular left, middle",
@@ -3103,7 +3103,7 @@
     {
       "class_id": "DE:315-75",
       "sign_code": "DE:315-75",
-      "image_path": "tsr/sign-pictograms/png/de-315-75.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-315-75.png",
       "label": {
         "de": "Parken auf Gehwegen, halb quer rechts",
         "en": "Pavement parking, partly perpendicular right",
@@ -3116,7 +3116,7 @@
     {
       "class_id": "DE:315-76",
       "sign_code": "DE:315-76",
-      "image_path": "tsr/sign-pictograms/png/de-315-76.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-315-76.png",
       "label": {
         "de": "Parken auf Gehwegen, halb quer rechts, Anfang",
         "en": "Pavement parking, partly perpendicular right, start",
@@ -3129,7 +3129,7 @@
     {
       "class_id": "DE:315-77",
       "sign_code": "DE:315-77",
-      "image_path": "tsr/sign-pictograms/png/de-315-77.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-315-77.png",
       "label": {
         "de": "Parken auf Gehwegen, halb quer rechts, Ende",
         "en": "Pavement parking, partly perpendicular right, end",
@@ -3142,7 +3142,7 @@
     {
       "class_id": "DE:315-78",
       "sign_code": "DE:315-78",
-      "image_path": "tsr/sign-pictograms/png/de-315-78.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-315-78.png",
       "label": {
         "de": "Parken auf Gehwegen, halb quer rechts, Mitte",
         "en": "Pavement parking, partly perpendicular right, middle",
@@ -3155,7 +3155,7 @@
     {
       "class_id": "DE:315-81",
       "sign_code": "DE:315-81",
-      "image_path": "tsr/sign-pictograms/png/de-315-81.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-315-81.png",
       "label": {
         "de": "Parken auf Gehwegen, ganz quer links, Anfang",
         "en": "Pavement parking, fully perpendicular left, start",
@@ -3168,7 +3168,7 @@
     {
       "class_id": "DE:315-82",
       "sign_code": "DE:315-82",
-      "image_path": "tsr/sign-pictograms/png/de-315-82.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-315-82.png",
       "label": {
         "de": "Parken auf Gehwegen, ganz quer links, Ende",
         "en": "Pavement parking, fully perpendicular left, end",
@@ -3181,7 +3181,7 @@
     {
       "class_id": "DE:315-86",
       "sign_code": "DE:315-86",
-      "image_path": "tsr/sign-pictograms/png/de-315-86.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-315-86.png",
       "label": {
         "de": "Parken auf Gehwegen, ganz quer rechts, Anfang",
         "en": "Pavement parking, fully perpendicular right, start",
@@ -3194,7 +3194,7 @@
     {
       "class_id": "DE:315-87",
       "sign_code": "DE:315-87",
-      "image_path": "tsr/sign-pictograms/png/de-315-87.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-315-87.png",
       "label": {
         "de": "Parken auf Gehwegen, ganz quer rechts, Ende",
         "en": "Pavement parking, fully perpendicular right, end",
@@ -3207,7 +3207,7 @@
     {
       "class_id": "DE:357-50",
       "sign_code": "DE:357-50",
-      "image_path": "tsr/sign-pictograms/png/de-357-50.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-357-50.png",
       "label": {
         "de": "Sackgasse, für Fuß- und Radverkehr durchlässig",
         "en": "Dead end except for pedestrians and cyclists",
@@ -3220,7 +3220,7 @@
     {
       "class_id": "DE:357-51",
       "sign_code": "DE:357-51",
-      "image_path": "tsr/sign-pictograms/png/de-357-51.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-357-51.png",
       "label": {
         "de": "Sackgasse, für Fußverkehr durchlässig",
         "en": "Dead end except for pedestrians",
@@ -3233,7 +3233,7 @@
     {
       "class_id": "DE:357-52",
       "sign_code": "DE:357-52",
-      "image_path": "tsr/sign-pictograms/png/de-357-52.png",
+      "image_path": "tsr/sign-pictograms/national/DE/png/de-357-52.png",
       "label": {
         "de": "Sackgasse, für Radverkehr durchlässig",
         "en": "Dead end except for cyclists",

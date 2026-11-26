@@ -5,11 +5,15 @@ https://de.wikipedia.org/wiki/Bildtafel_der_Verkehrszeichen_in_der_Bundesrepubli
 Reviewed and retrieved: 2026-09-10.
 Six additional BW inventory reference variants retrieved: 2026-10-21;
 DE:101-15, DE:156-10, DE:223.1-50, DE:325.1, DE:325.2 and DE:460-20.
-Their individual source revisions and hashes are retained in manifest.json.
+Their individual source revisions and hashes are retained in national/DE/manifest.json.
 42 exact German inventory variants added 2026-11-11 from the same Commons
 source. This includes sidewalk parking (DE:315), actual mass and dimensions
 (DE:262–266), minimum distance (DE:273), one-way arrows (DE:220), separated
 paths (DE:241) and permeable dead ends (DE:357).
+
+Six official examples added 2026-11-26: DE:101-10, DE:101-12, DE:101-13,
+DE:110-12, DE:365-65 and DE:365-67. The source pages, federal catalogue
+pages and SVG/PNG hashes are recorded in national/DE/manifest.json.
 
 Each selected image is declared Public domain by its Commons file description,
 under German copyright law, § 5(1) UrhG, as an official-work traffic-sign image.
@@ -17,21 +21,25 @@ Attribution is not required according to the selected files' Commons metadata.
 Legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
 
 The individual file pages, permanent page revisions, original download URLs,
-artists and source credits are recorded in manifest.json. We retain these
+artists and source credits are recorded in national/DE/manifest.json. We retain these
 credits voluntarily. Principal digitization contributors include Mediatus,
 Andreas 06 and D0ktorz; consult the manifest for each image's exact credit.
 
 Original SVG files are unchanged. PNGs were rasterized from those SVGs, with
 Commons PNG renditions used for the two renderer exceptions recorded in the
 manifest, and fitted within 256 by 256 pixels, preserving proportions and transparency.
-Image metadata was stripped. Original and rendition hashes are in manifest.json.
+Image metadata was stripped. Original and rendition hashes are in national/DE/manifest.json.
 
 The licenses of the models, datasets, software and Wikipedia article text are
 separate from the image status stated here. No endorsement is implied.
 
 The Inspector reference schematic de-262.png represents an unknown weight
-limit. Its editable artwork is sources/de-262.svg. It is outside the
+limit. Its editable artwork is national/DE/sources/de-262.svg. It is outside the
 official mobile sign-artwork catalog.
+
+Survey’s synthetic 25 km/h illustration uses Mediatus’s official Zeichen 274-20
+face and digit 2 along with the digit 5 from Zeichen 274-5. The SVG and PNG live
+in national/DE and are identified and hashed in survey-class-artwork-v1.json.
 
 ================================================================================
 
@@ -219,7 +227,7 @@ SOFTWARE.
   Mediatus.
 Both are public-domain German official-work renditions (§ 5(1) UrhG).
 Original SVG bytes are unmodified; PNG conversion uses ImageMagick 7.1.2-31.
-Full source revision, upload, authorship and byte hashes are in manifest.json.
+Full source revision, upload, authorship and byte hashes are in national/DE/manifest.json.
 No generic supplementary-plate artwork is supplied: a specific plate would
 incorrectly imply content that this visual-family classifier cannot establish.
 

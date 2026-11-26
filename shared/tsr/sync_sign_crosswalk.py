@@ -16,6 +16,9 @@ else:
 
 REPOSITORY = "https://github.com/volzinnovation/opensign-core"
 LOCK_NAME = "sign-assets.lock.json"
+ARTWORK = TSR / "sign-pictograms"
+GERMAN = ARTWORK / "national/DE"
+LEGACY_GERMAN = {"originals", "png", "contours", "manifest.json", "selection.json"}
 ROOTS = {"inspector": "shared/tsr", "youspeed": "shared/tsr",
          "analytics": "commercial_backend/youspeed/crop_taxonomy"}
 
@@ -24,20 +27,39 @@ def snapshot_files(profile):
     yield CROSSWALK
     yield TSR / "sign_crosswalk.py"
     yield TSR / "sync_sign_crosswalk.py"
-    artwork = TSR / "sign-pictograms"
+    artwork = ARTWORK
     for country in sorted(COUNTRIES):
         yield TSR / f"prolix-{country.lower()}-class-catalog-v1.json"
     if profile == "analytics":
         yield artwork / "sources/panoramax-country-code-mapping-v1.json"
     elif profile == "inspector":
         yield artwork / "THIRD_PARTY_NOTICES.txt"
-        yield from sorted((artwork / "png").glob("*.png"))
+        yield GERMAN / "survey-class-artwork-v1.json"
         yield from sorted((artwork / "national").glob("*/png/*.png"))
     else:
         yield from sorted(path for path in artwork.rglob("*")
                           if path.is_file() and path != CROSSWALK
+                          and path.relative_to(artwork).parts[0] not in LEGACY_GERMAN
+                          and path != artwork / "sources/de-262.svg"
                           and not any(part.startswith(".") or part == "__pycache__"
                                       for part in path.relative_to(artwork).parts))
+
+
+
+def snapshot_assets(profile):
+    """Map exported names to committed sources, including older deployment paths."""
+    canonical = {path.relative_to(TSR).as_posix(): path for path in snapshot_files(profile)}
+    if profile == "analytics":
+        return canonical
+    aliases = {}
+    for path in canonical.values():
+        if not path.is_relative_to(GERMAN) or path.stem.startswith("survey-maxspeed-25"):
+            continue
+        relative = path.relative_to(GERMAN)
+        if relative.parts[0] in LEGACY_GERMAN or relative.as_posix() == "sources/de-262.svg":
+            name = (ARTWORK / relative).relative_to(TSR).as_posix()
+            aliases[name] = path
+    return canonical | aliases
 
 
 def digest(path):
@@ -49,13 +71,16 @@ def verify_local(root):
     if (lock["repository"] != REPOSITORY or not re.fullmatch(r"[a-f0-9]{40}", lock["revision"])
             or lock["profile"] not in ROOTS):
         raise ValueError("Invalid OpenSign Core asset pin")
-    expected = {path.relative_to(TSR).as_posix() for path in snapshot_files(lock["profile"])}
-    if set(lock["files"]) != expected:
+    expected = snapshot_assets(lock["profile"])
+    if lock["files"].keys() != expected.keys():
         raise ValueError("OpenSign Core asset lock and snapshot have different file lists")
     for name, checksum in lock["files"].items():
         path = root / name
         if not path.is_file() or path.is_symlink() or digest(path) != checksum:
             raise ValueError(f"OpenSign Core asset differs: {name}")
+        canonical = expected[name].relative_to(TSR).as_posix()
+        if lock["files"][canonical] != checksum:
+            raise ValueError(f"Compatibility asset differs from its canonical file: {name}")
     return lock["revision"]
 
 
@@ -121,7 +146,7 @@ def validate_crosswalk():
         entry = entries.get(raw, {})
         if (entry.get("target_label") != label
                 or entry.get("mapping_status") not in {"approved", "reference_only"}
-                or row.get("image_path") != f"tsr/sign-pictograms/png/synset-{raw}.png"):
+                or row.get("image_path") != f"tsr/sign-pictograms/national/DE/png/synset-{raw}.png"):
             raise ValueError(f"Invalid Synset display example for {label}: {raw}")
     for key, row in entries.items():
         status, target = row["mapping_status"], row["target_label"]
@@ -179,23 +204,23 @@ def main():
 
     validate_crosswalk()
     root = args.destination / ROOTS[args.profile]
-    files = sorted(set(snapshot_files(args.profile)))
-    relative = [str(path.relative_to(TSR)) for path in files]
+    assets = snapshot_assets(args.profile)
+    files = sorted(set(assets.values()))
     core_path = TSR.relative_to(TSR.parents[4])
     tracked = set(subprocess.check_output(
         ["git", "-C", str(TSR.parents[4]), "ls-tree", "-r", "--name-only", "HEAD", str(core_path)],
         text=True,
     ).splitlines())
-    for name, path in zip(relative, files):
-        git_path = (core_path / name).as_posix()
+    for path in files:
+        git_path = (core_path / path.relative_to(TSR)).as_posix()
         if git_path not in tracked or path.read_bytes() != subprocess.check_output(
             ["git", "-C", str(TSR.parents[4]), "show", f"HEAD:{git_path}"]
         ):
             raise SystemExit(f"Commit and review the OpenSign Core asset first: {git_path}")
     revision = subprocess.check_output(["git", "-C", str(TSR), "rev-parse", "HEAD"], text=True).strip()
     retired = previous_helper(root, args.profile, core_path)
-    for path in files:
-        target = root / path.relative_to(TSR)
+    for name, path in assets.items():
+        target = root / name
         if target.is_file() and target.read_bytes() == path.read_bytes():
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -203,9 +228,9 @@ def main():
     if retired is not None:
         retired.unlink()
     lock = {"repository": REPOSITORY, "revision": revision, "profile": args.profile,
-            "files": {name: digest(path) for name, path in zip(relative, files)}}
+            "files": {name: digest(path) for name, path in assets.items()}}
     (root / LOCK_NAME).write_text(json.dumps(lock, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print(f"Pinned OpenSign Core sign assets {revision} ({len(files)} files)")
+    print(f"Pinned OpenSign Core sign assets {revision} ({len(assets)} files)")
 
 
 if __name__ == "__main__":

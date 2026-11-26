@@ -3,102 +3,102 @@
   "display": {
     "DE": {
       "DE:278": {
-        "image_path": "tsr/sign-pictograms/png/de-282.png",
+        "image_path": "tsr/sign-pictograms/national/DE/png/de-282.png",
         "note": "Unnumbered end-of-maximum-speed-limit family. The observed code is retained and no printed speed is inferred."
       },
       "maxspeed:end": {
-        "image_path": "tsr/sign-pictograms/png/de-282.png",
+        "image_path": "tsr/sign-pictograms/national/DE/png/de-282.png",
         "note": "The model class identifies an end-of-speed-limit sign without a printed speed."
       },
       "DE:101-x1": {
-        "image_path": "tsr/sign-pictograms/png/de-101-11.png",
+        "image_path": "tsr/sign-pictograms/national/DE/png/de-101-11.png",
         "label": "Fußgängerüberweg voraus",
         "note": "Representative warning sign for the wildcard family. Placement side is undetermined."
       },
       "hazard:pedestrian_crossing": {
-        "image_path": "tsr/sign-pictograms/png/de-101-11.png",
+        "image_path": "tsr/sign-pictograms/national/DE/png/de-101-11.png",
         "label": "Fußgängerüberweg voraus",
         "note": "Representative warning sign for the model class. Placement side is undetermined."
       },
       "DE:350-10": {
-        "image_path": "tsr/sign-pictograms/png/de-350.png",
+        "image_path": "tsr/sign-pictograms/national/DE/png/de-350.png",
         "label": "Fußgängerüberweg",
         "comparison_class": "DE:350",
         "note": "Shared crossing-location artwork for the right-side variant."
       },
       "DE:350-20": {
-        "image_path": "tsr/sign-pictograms/png/de-350.png",
+        "image_path": "tsr/sign-pictograms/national/DE/png/de-350.png",
         "label": "Fußgängerüberweg",
         "comparison_class": "DE:350",
         "note": "Shared crossing-location artwork for the left-side variant."
       },
       "DE:101-11": {
-        "image_path": "tsr/sign-pictograms/png/de-101-11.png",
+        "image_path": "tsr/sign-pictograms/national/DE/png/de-101-11.png",
         "label": "Fußgängerüberweg voraus",
         "note": "Exact artwork for the explicitly reported right-side warning sign."
       },
       "arrow:red": {
-        "image_path": "tsr/sign-pictograms/png/synset-170.png",
+        "image_path": "tsr/sign-pictograms/national/DE/png/synset-170.png",
         "synset_id": "170",
         "note": "Representative Synset artwork for the classifier label. The face illustrates one example within the class."
       },
       "hazard:airport": {
-        "image_path": "tsr/sign-pictograms/png/synset-56.png",
+        "image_path": "tsr/sign-pictograms/national/DE/png/synset-56.png",
         "synset_id": "56",
         "note": "Representative Synset artwork for the classifier label. The face illustrates one example within the class."
       },
       "hazard:animals": {
-        "image_path": "tsr/sign-pictograms/png/synset-60.png",
+        "image_path": "tsr/sign-pictograms/national/DE/png/synset-60.png",
         "synset_id": "60",
         "note": "Representative Synset artwork for the classifier label. The face illustrates one example within the class."
       },
       "hazard:horse": {
-        "image_path": "tsr/sign-pictograms/png/synset-62.png",
+        "image_path": "tsr/sign-pictograms/national/DE/png/synset-62.png",
         "synset_id": "62",
         "note": "Representative Synset artwork for the classifier label. The face illustrates one example within the class."
       },
       "hazard:incline": {
-        "image_path": "tsr/sign-pictograms/png/synset-199.png",
+        "image_path": "tsr/sign-pictograms/national/DE/png/synset-199.png",
         "synset_id": "199",
         "note": "Representative Synset artwork for the classifier label. The face illustrates one example within the class."
       },
       "hazard:other": {
-        "image_path": "tsr/sign-pictograms/png/synset-64.png",
+        "image_path": "tsr/sign-pictograms/national/DE/png/synset-64.png",
         "synset_id": "64",
         "note": "Representative Synset artwork for the classifier label. The face illustrates one example within the class."
       },
       "hazard:rocks": {
-        "image_path": "tsr/sign-pictograms/png/synset-66.png",
+        "image_path": "tsr/sign-pictograms/national/DE/png/synset-66.png",
         "synset_id": "66",
         "note": "Representative Synset artwork for the classifier label. The face illustrates one example within the class."
       },
       "no_exit:car": {
-        "image_path": "tsr/sign-pictograms/png/synset-157.png",
+        "image_path": "tsr/sign-pictograms/national/DE/png/synset-157.png",
         "synset_id": "157",
         "note": "Representative Synset artwork for the classifier label. The face illustrates one example within the class."
       },
       "other:charging": {
-        "image_path": "tsr/sign-pictograms/png/synset-209.png",
+        "image_path": "tsr/sign-pictograms/national/DE/png/synset-209.png",
         "synset_id": "209",
         "note": "Representative Synset artwork for the classifier label. The face illustrates one example within the class."
       },
       "pedestrian_bicycle:designated": {
-        "image_path": "tsr/sign-pictograms/png/synset-89.png",
+        "image_path": "tsr/sign-pictograms/national/DE/png/synset-89.png",
         "synset_id": "89",
         "note": "Representative Synset artwork for the classifier label. The face illustrates one example within the class."
       },
       "supplementary:plate": {
-        "image_path": "tsr/sign-pictograms/png/synset-180.png",
+        "image_path": "tsr/sign-pictograms/national/DE/png/synset-180.png",
         "synset_id": "180",
         "note": "Representative Synset artwork for the classifier label. The face illustrates one example within the class."
       },
       "zone:end": {
-        "image_path": "tsr/sign-pictograms/png/synset-92.png",
+        "image_path": "tsr/sign-pictograms/national/DE/png/synset-92.png",
         "synset_id": "92",
         "note": "Representative Synset artwork for the classifier label. The face illustrates one example within the class."
       },
       "hazard:decline": {
-        "image_path": "tsr/sign-pictograms/png/synset-198.png",
+        "image_path": "tsr/sign-pictograms/national/DE/png/synset-198.png",
         "synset_id": "198",
         "note": "Synset 198 illustrates the downhill reference label."
       }
@@ -136,7 +136,7 @@
         "sign_code": "DE:206"
       },
       "hazard:pedestrian_crossing": {
-        "image_path": "tsr/sign-pictograms/png/de-101-11.png",
+        "image_path": "tsr/sign-pictograms/national/DE/png/de-101-11.png",
         "note": "Pedestrian-crossing hazard. The tag does not identify the warning sign variant.",
         "target_label": "hazard:pedestrian_crossing",
         "mapping_basis": "The existing OpenStreetMap alias identifies the pedestrian-crossing warning family. The literal leaves its national variant unspecified."
@@ -1170,8 +1170,8 @@
         "normalized_code": "DE:101",
         "source_annotation": null,
         "pictogram_key": "DE:101",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-101.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-101.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-101.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-101.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [
@@ -1192,8 +1192,8 @@
         "normalized_code": "DE:101-15",
         "source_annotation": null,
         "pictogram_key": "DE:101-15",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-101-15.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-101-15.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-101-15.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-101-15.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [
@@ -1217,8 +1217,8 @@
         "normalized_code": "DE:101-51",
         "source_annotation": null,
         "pictogram_key": "DE:101-51",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-101-51.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-101-51.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-101-51.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-101-51.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [
@@ -1239,8 +1239,8 @@
         "normalized_code": "DE:101-52",
         "source_annotation": null,
         "pictogram_key": "DE:101-52",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-101-52.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-101-52.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-101-52.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-101-52.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [
@@ -1261,8 +1261,8 @@
         "normalized_code": "DE:103-10",
         "source_annotation": null,
         "pictogram_key": "DE:103-10",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-103-10.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-103-10.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-103-10.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-103-10.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [
@@ -1283,8 +1283,8 @@
         "normalized_code": "DE:103-20",
         "source_annotation": null,
         "pictogram_key": "DE:103-20",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-103-20.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-103-20.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-103-20.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-103-20.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [
@@ -1305,8 +1305,8 @@
         "normalized_code": "DE:105-10",
         "source_annotation": null,
         "pictogram_key": "DE:105-10",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-105-10.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-105-10.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-105-10.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-105-10.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [
@@ -1327,8 +1327,8 @@
         "normalized_code": "DE:105-20",
         "source_annotation": null,
         "pictogram_key": "DE:105-20",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-105-20.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-105-20.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-105-20.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-105-20.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [
@@ -1349,8 +1349,8 @@
         "normalized_code": "DE:112",
         "source_annotation": null,
         "pictogram_key": "DE:112",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-112.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-112.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-112.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-112.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [
@@ -1371,8 +1371,8 @@
         "normalized_code": "DE:114",
         "source_annotation": null,
         "pictogram_key": "DE:114",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-114.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-114.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-114.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-114.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [
@@ -1393,8 +1393,8 @@
         "normalized_code": "DE:117-10",
         "source_annotation": null,
         "pictogram_key": "DE:117",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-117-10.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-117-10.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-117-10.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-117-10.png",
         "pictogram_status": "existing_reviewed_alias",
         "display_eligible": true,
         "classifier_labels": [
@@ -1417,8 +1417,8 @@
         "normalized_code": "DE:124",
         "source_annotation": null,
         "pictogram_key": "DE:124",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-124.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-124.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-124.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-124.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [
@@ -1439,8 +1439,8 @@
         "normalized_code": "DE:125",
         "source_annotation": null,
         "pictogram_key": "DE:125",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-125.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-125.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-125.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-125.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [
@@ -1461,8 +1461,8 @@
         "normalized_code": "DE:142-10",
         "source_annotation": null,
         "pictogram_key": "DE:142",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-142-10.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-142-10.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-142-10.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-142-10.png",
         "pictogram_status": "existing_reviewed_alias",
         "display_eligible": true,
         "classifier_labels": [
@@ -1485,8 +1485,8 @@
         "normalized_code": "DE:151",
         "source_annotation": null,
         "pictogram_key": "DE:151",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-151.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-151.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-151.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-151.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [
@@ -1509,8 +1509,8 @@
         "normalized_code": "DE:156-10",
         "source_annotation": null,
         "pictogram_key": "DE:156-10",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-156-10.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-156-10.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-156-10.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-156-10.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [],
@@ -1531,8 +1531,8 @@
         "normalized_code": "DE:205",
         "source_annotation": null,
         "pictogram_key": "DE:205",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-205.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-205.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-205.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-205.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [
@@ -1553,8 +1553,8 @@
         "normalized_code": "DE:206",
         "source_annotation": null,
         "pictogram_key": "DE:206",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-206.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-206.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-206.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-206.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [
@@ -1575,8 +1575,8 @@
         "normalized_code": "DE:209",
         "source_annotation": null,
         "pictogram_key": "DE:209",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-209.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-209.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-209.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-209.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [
@@ -1597,8 +1597,8 @@
         "normalized_code": "DE:215",
         "source_annotation": null,
         "pictogram_key": "DE:215",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-215.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-215.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-215.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-215.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [
@@ -1619,8 +1619,8 @@
         "normalized_code": "DE:222",
         "source_annotation": null,
         "pictogram_key": "DE:222",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-222.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-222.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-222.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-222.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [
@@ -1641,8 +1641,8 @@
         "normalized_code": "DE:222-10",
         "source_annotation": null,
         "pictogram_key": "DE:222-10",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-222-10.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-222-10.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-222-10.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-222-10.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [
@@ -1663,8 +1663,8 @@
         "normalized_code": "DE:223.1-50",
         "source_annotation": null,
         "pictogram_key": "DE:223.1-50",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-223.1-50.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-223.1-50.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-223.1-50.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-223.1-50.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [],
@@ -1685,8 +1685,8 @@
         "normalized_code": "DE:267",
         "source_annotation": null,
         "pictogram_key": "DE:267",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-267.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-267.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-267.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-267.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [
@@ -1707,8 +1707,8 @@
         "normalized_code": "DE:274-10",
         "source_annotation": null,
         "pictogram_key": "DE:274-10",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-274-10.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-274-10.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-274-10.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-274-10.png",
         "pictogram_status": "numeric_speed_schematic_exception",
         "display_eligible": true,
         "classifier_labels": [
@@ -1729,8 +1729,8 @@
         "normalized_code": "DE:274-100",
         "source_annotation": null,
         "pictogram_key": "DE:274-100",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-274-100.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-274-100.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-274-100.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-274-100.png",
         "pictogram_status": "numeric_speed_schematic_exception",
         "display_eligible": true,
         "classifier_labels": [
@@ -1751,8 +1751,8 @@
         "normalized_code": "DE:274-120",
         "source_annotation": null,
         "pictogram_key": "DE:274-120",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-274-120.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-274-120.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-274-120.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-274-120.png",
         "pictogram_status": "numeric_speed_schematic_exception",
         "display_eligible": true,
         "classifier_labels": [
@@ -1773,8 +1773,8 @@
         "normalized_code": "DE:274-130",
         "source_annotation": null,
         "pictogram_key": "DE:274-130",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-274-130.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-274-130.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-274-130.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-274-130.png",
         "pictogram_status": "numeric_speed_schematic_exception",
         "display_eligible": true,
         "classifier_labels": [
@@ -1795,8 +1795,8 @@
         "normalized_code": "DE:274-20",
         "source_annotation": null,
         "pictogram_key": "DE:274-20",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-274-20.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-274-20.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-274-20.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-274-20.png",
         "pictogram_status": "numeric_speed_schematic_exception",
         "display_eligible": true,
         "classifier_labels": [
@@ -1817,8 +1817,8 @@
         "normalized_code": "DE:274-30",
         "source_annotation": null,
         "pictogram_key": "DE:274-30",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-274-30.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-274-30.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-274-30.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-274-30.png",
         "pictogram_status": "numeric_speed_schematic_exception",
         "display_eligible": true,
         "classifier_labels": [
@@ -1839,8 +1839,8 @@
         "normalized_code": "DE:274-40",
         "source_annotation": null,
         "pictogram_key": "DE:274-40",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-274-40.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-274-40.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-274-40.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-274-40.png",
         "pictogram_status": "numeric_speed_schematic_exception",
         "display_eligible": true,
         "classifier_labels": [
@@ -1861,8 +1861,8 @@
         "normalized_code": "DE:274-50",
         "source_annotation": null,
         "pictogram_key": "DE:274-50",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-274-50.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-274-50.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-274-50.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-274-50.png",
         "pictogram_status": "numeric_speed_schematic_exception",
         "display_eligible": true,
         "classifier_labels": [
@@ -1879,13 +1879,13 @@
         "mapping_basis": "The MobiData audit identifies a single exact classifier target for this source literal."
       },
       "DE:274-50[WVZ Rombachtunnel]": {
-        "image_path": "tsr/sign-pictograms/png/de-274-50.png",
+        "image_path": "tsr/sign-pictograms/national/DE/png/de-274-50.png",
         "note": "MobiData variable-message sign with a known displayed speed of 50.",
         "normalized_code": "DE:274-50",
         "source_annotation": "WVZ Rombachtunnel",
         "pictogram_key": "DE:274-50",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-274-50.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-274-50.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-274-50.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-274-50.png",
         "pictogram_status": "source_annotation_requires_review",
         "display_eligible": false,
         "classifier_labels": [
@@ -1908,8 +1908,8 @@
         "normalized_code": "DE:274-60",
         "source_annotation": null,
         "pictogram_key": "DE:274-60",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-274-60.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-274-60.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-274-60.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-274-60.png",
         "pictogram_status": "numeric_speed_schematic_exception",
         "display_eligible": true,
         "classifier_labels": [
@@ -1930,8 +1930,8 @@
         "normalized_code": "DE:274-70",
         "source_annotation": null,
         "pictogram_key": "DE:274-70",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-274-70.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-274-70.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-274-70.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-274-70.png",
         "pictogram_status": "numeric_speed_schematic_exception",
         "display_eligible": true,
         "classifier_labels": [
@@ -1952,8 +1952,8 @@
         "normalized_code": "DE:274-80",
         "source_annotation": null,
         "pictogram_key": "DE:274-80",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-274-80.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-274-80.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-274-80.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-274-80.png",
         "pictogram_status": "numeric_speed_schematic_exception",
         "display_eligible": true,
         "classifier_labels": [
@@ -1996,8 +1996,8 @@
         "normalized_code": "DE:276",
         "source_annotation": null,
         "pictogram_key": "DE:276",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-276.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-276.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-276.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-276.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [
@@ -2018,8 +2018,8 @@
         "normalized_code": "DE:277",
         "source_annotation": null,
         "pictogram_key": "DE:277",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-277.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-277.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-277.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-277.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [
@@ -2064,8 +2064,8 @@
         "normalized_code": "DE:280",
         "source_annotation": null,
         "pictogram_key": "DE:280",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-280.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-280.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-280.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-280.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [
@@ -2086,8 +2086,8 @@
         "normalized_code": "DE:282",
         "source_annotation": null,
         "pictogram_key": "DE:282",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-282.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-282.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-282.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-282.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [
@@ -2110,8 +2110,8 @@
         "normalized_code": "DE:310",
         "source_annotation": null,
         "pictogram_key": "DE:310",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-310.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-310.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-310.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-310.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [],
@@ -2135,8 +2135,8 @@
         "normalized_code": "DE:311",
         "source_annotation": null,
         "pictogram_key": "DE:311",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-311.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-311.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-311.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-311.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [],
@@ -2160,8 +2160,8 @@
         "normalized_code": "DE:325.1",
         "source_annotation": null,
         "pictogram_key": "DE:325.1",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-325.1.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-325.1.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-325.1.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-325.1.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [],
@@ -2182,8 +2182,8 @@
         "normalized_code": "DE:325.2",
         "source_annotation": null,
         "pictogram_key": "DE:325.2",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-325.2.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-325.2.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-325.2.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-325.2.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [],
@@ -2204,8 +2204,8 @@
         "normalized_code": "DE:330.1",
         "source_annotation": null,
         "pictogram_key": "DE:330.1",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-330.1.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-330.1.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-330.1.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-330.1.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [
@@ -2226,8 +2226,8 @@
         "normalized_code": "DE:330.2",
         "source_annotation": null,
         "pictogram_key": "DE:330.2",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-330.2.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-330.2.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-330.2.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-330.2.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [
@@ -2248,8 +2248,8 @@
         "normalized_code": "DE:331.1",
         "source_annotation": null,
         "pictogram_key": "DE:331.1",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-331.1.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-331.1.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-331.1.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-331.1.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [
@@ -2270,8 +2270,8 @@
         "normalized_code": "DE:331.2",
         "source_annotation": null,
         "pictogram_key": "DE:331.2",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-331.2.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-331.2.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-331.2.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-331.2.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [
@@ -2288,14 +2288,14 @@
         "mapping_basis": "The MobiData audit identifies a single exact classifier target for this source literal."
       },
       "DE:331.2[]": {
-        "image_path": "tsr/sign-pictograms/png/de-331.2.png",
+        "image_path": "tsr/sign-pictograms/national/DE/png/de-331.2.png",
         "note": "MobiData empty qualifier on the end-of-limited-access-road sign.",
         "sign_code": "DE:331.2",
         "normalized_code": "DE:331.2",
         "source_annotation": "",
         "pictogram_key": "DE:331.2",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-331.2.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-331.2.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-331.2.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-331.2.png",
         "pictogram_status": "source_annotation_requires_review",
         "display_eligible": false,
         "classifier_labels": [
@@ -2318,8 +2318,8 @@
         "normalized_code": "DE:350-10",
         "source_annotation": null,
         "pictogram_key": "DE:350",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-350.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-350.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-350.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-350.png",
         "pictogram_status": "existing_reviewed_alias",
         "display_eligible": true,
         "classifier_labels": [
@@ -2342,8 +2342,8 @@
         "normalized_code": "DE:460-20",
         "source_annotation": null,
         "pictogram_key": "DE:460-20",
-        "pictogram_original_path": "shared/tsr/sign-pictograms/originals/de-460-20.svg",
-        "pictogram_png_path": "shared/tsr/sign-pictograms/png/de-460-20.png",
+        "pictogram_original_path": "shared/tsr/sign-pictograms/national/DE/originals/de-460-20.svg",
+        "pictogram_png_path": "shared/tsr/sign-pictograms/national/DE/png/de-460-20.png",
         "pictogram_status": "existing_exact",
         "display_eligible": true,
         "classifier_labels": [],
