@@ -2083,6 +2083,24 @@ final class SpeedConsumerTests: XCTestCase {
     }
 
     @MainActor
+    func testBundledBelgianCoreMLProcessesPortraitScene() throws {
+        let directoryURL = try DriveSessionViewModel.trafficSignModelPackDirectoryURL(countryCode: "BE", bundle: .main)
+        let pack = try TrafficSignModelPackDirectoryLoader.load(
+            from: directoryURL, runtimeVersion: UIDevice.current.systemVersion, appVersion: "1.5", countryCode: "BE"
+        )
+        XCTAssertEqual(pack.manifest.countries, ["BE"])
+        let backend = try TrafficSignVisionTwoStageCoreMLBackend(verifiedPack: pack, computeUnits: .cpuOnly)
+        let url = try XCTUnwrap(Bundle(for: SpeedConsumerTests.self).url(
+            forResource: "tsr-panoramax-0906fc23", withExtension: "jpg"
+        ))
+        let photo = try XCTUnwrap(UIImage(data: Data(contentsOf: url))?.cgImage)
+        XCTAssertLessThan(photo.width, photo.height)
+        let result = try backend.shadowInference(in: photo, orientation: .up)
+        XCTAssertGreaterThan(result.detectorLatencyMs, 0)
+        XCTAssertTrue(result.classifierInvoked)
+    }
+
+    @MainActor
     func testPhysicalIPhoneBundledCoreMLRecognizesExactPanoramaxFrames() throws {
 #if targetEnvironment(simulator)
         throw XCTSkip("The exact-frame Core ML test runs on the attached iPhone.")

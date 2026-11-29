@@ -67,7 +67,7 @@ class TrafficSignInferenceCadenceReplayTests {
 
     @Test
     fun verifiedDeviceTimingAllowsSlowInferenceToConfirmAndFinalizeWithoutCountingSkippedFrames() {
-        val profile = requireNotNull(TrafficSignInferenceTimingPolicy.profile(1_500, true, listOf(2_800.0, 2_900.0)))
+        val profile = requireNotNull(TrafficSignInferenceTimingPolicy.profile(1_500, listOf(2_800.0, 2_900.0)))
         assertEquals(5_800L, profile.confirmationWindowMs)
         val replay = Replay(profile)
 
@@ -96,7 +96,7 @@ class TrafficSignInferenceCadenceReplayTests {
 
     @Test
     fun deviceTimingStillExpiresEvidenceAfterTheSixSecondCap() {
-        val profile = requireNotNull(TrafficSignInferenceTimingPolicy.profile(1_500, true, listOf(4_000.0)))
+        val profile = requireNotNull(TrafficSignInferenceTimingPolicy.profile(1_500, listOf(4_000.0)))
         val replay = Replay(profile)
         replay.analyze(0, 2_900, detection(0.87))
         replay.analyze(6_100, 2_900, detection(0.90))
@@ -110,9 +110,8 @@ class TrafficSignInferenceCadenceReplayTests {
     }
 
     @Test
-    fun successfulCpuFallbackAfterFastStartupUpdatesTimingAndFinalizesThePassage() {
-        val fastProfile = requireNotNull(TrafficSignInferenceTimingPolicy.profile(1_500, true, listOf(100.0)))
-        val replay = Replay(fastProfile)
+    fun successfulCpuFallbackUpdatesTimingAndFinalizesThePassage() {
+        val replay = Replay()
         replay.analyze(0, 2_800, detection(0.87), diagnostics = fallbackDiagnostics(2_800.0))
         replay.analyze(2_900, 2_800, detection(0.90), diagnostics = fallbackDiagnostics(2_800.0))
 
@@ -131,7 +130,7 @@ class TrafficSignInferenceCadenceReplayTests {
 
     @Test
     fun fallbackTimingRemainsMonotonicAndStillExpiresEvidenceAtTheCap() {
-        val replay = Replay(requireNotNull(TrafficSignInferenceTimingPolicy.profile(1_500, true, listOf(100.0))))
+        val replay = Replay()
         replay.analyze(0, 3_200, detection(0.87), diagnostics = fallbackDiagnostics(3_200.0))
         assertEquals(6_000L, replay.outputs.last().effectiveConfirmationWindowMs)
         replay.analyze(6_100, 2_800, detection(0.90), diagnostics = fallbackDiagnostics(2_800.0))
@@ -143,8 +142,8 @@ class TrafficSignInferenceCadenceReplayTests {
     }
 
     @Test
-    fun staleOrFailedInferenceCannotExtendTheVerifiedStartupWindow() {
-        val replay = Replay(requireNotNull(TrafficSignInferenceTimingPolicy.profile(1_500, true, listOf(100.0))))
+    fun staleOrFailedInferenceCannotExtendTheManifestWindow() {
+        val replay = Replay()
         replay.analyze(0, 2_800, detection(0.87),
             diagnostics = fallbackDiagnostics(2_800.0), contextChangesDuringInference = true)
         assertFalse(replay.outputs.last().contextIsCurrent)
@@ -157,23 +156,17 @@ class TrafficSignInferenceCadenceReplayTests {
     }
 
     @Test
-    fun timingExtensionRequiresBothVerifiedStartupAndAnExplicitCpuFallback() {
-        val unverified = Replay()
-        unverified.analyze(0, 2_800, detection(0.87), diagnostics = fallbackDiagnostics(2_800.0))
-        assertEquals(1_500L, unverified.outputs.last().effectiveConfirmationWindowMs)
-        unverified.close()
-
-        val verified = Replay(requireNotNull(TrafficSignInferenceTimingPolicy.profile(1_500, true, listOf(100.0))))
-        verified.analyze(0, 2_800, detection(0.87), diagnostics = fallbackDiagnostics(2_800.0).copy(
-            accelerationFallbackReason = null,
-        ))
-        assertEquals(1_500L, verified.outputs.last().effectiveConfirmationWindowMs)
-        verified.analyze(2_900, 2_800, detection(0.90), diagnostics = fallbackDiagnostics(2_800.0).copy(
+    fun firstSuccessfulGpuFrameSetsTimingWithoutAStartupMeasurement() {
+        val replay = Replay()
+        val diagnostics = fallbackDiagnostics(2_800.0).copy(
             executionBackend = "gpu",
-        ))
-        assertEquals(1_500L, verified.outputs.last().effectiveConfirmationWindowMs)
-        assertEquals(TrafficSignRecognitionState.PROVISIONAL, verified.outputs.last().event.state)
-        verified.close()
+            accelerationFallbackReason = null,
+        )
+        replay.analyze(0, 2_800, detection(0.87), diagnostics = diagnostics)
+        assertEquals(5_600L, replay.outputs.last().effectiveConfirmationWindowMs)
+        replay.analyze(2_900, 2_800, detection(0.90), diagnostics = diagnostics)
+        assertEquals(TrafficSignRecognitionState.CONFIRMED, replay.outputs.last().event.state)
+        replay.close()
     }
 
     @Test(expected = IllegalArgumentException::class)

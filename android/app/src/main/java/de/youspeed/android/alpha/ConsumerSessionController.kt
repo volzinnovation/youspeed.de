@@ -1014,7 +1014,6 @@ class ConsumerSessionController(
         private set
 
     init {
-        AndroidTrafficSignSupplementaryOCR.warmUp(appContext)
         rootDir.mkdirs()
         ensureRuntimeDiagnosticsLogExists()
         runCatching {
@@ -2791,23 +2790,6 @@ class ConsumerSessionController(
                 }
             }
         }
-    }
-
-    internal fun onTrafficSignStartupMeasured(result: AndroidTrafficSignStartupResult) {
-        appendRuntimeDiagnosticEvent(
-            event = "traffic_sign_startup_reference",
-            details = mapOf(
-                "referenceClassId" to result.referenceClassId,
-                "referenceSha256" to AndroidTrafficSignStartupProbe.REFERENCE_SHA256,
-                "referenceVerified" to true,
-                "warmInferenceTimesMs" to result.warmInferenceTimesMs,
-                "measuredWarmMaxMs" to result.timingProfile.measuredWarmMaxMs,
-                "confirmationWindowMs" to result.timingProfile.confirmationWindowMs,
-                "executionBackend" to result.executionBackend,
-                "gpuPrecisionLossAllowed" to result.gpuPrecisionLossAllowed,
-                "accelerationFallbackReason" to result.accelerationFallbackReason,
-            ),
-        )
     }
 
     /** Confirmed location outranks the installed map, including without a local map. */

@@ -1,5 +1,4 @@
 import CoreGraphics
-import CoreText
 import Foundation
 @preconcurrency import Vision
 
@@ -189,14 +188,12 @@ enum TrafficSignSupplementaryOCRGeometry {
     }
 }
 
-/// One serial, reusable Vision request for warm-up and all runtime instances.
+/// One serial, reusable Vision request for supplementary sign reads.
 /// No pixels are retained after a synchronous read, written, or transmitted.
 final class TrafficSignSupplementaryOCR: @unchecked Sendable {
     static let shared = TrafficSignSupplementaryOCR()
     private let queue = DispatchQueue(label: "de.youspeed.supplementary-ocr", qos: .userInitiated,
                                       autoreleaseFrequency: .workItem)
-    private let warmLock = NSLock()
-    private var warmingStarted = false
     private lazy var request: VNRecognizeTextRequest = {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .fast
@@ -206,8 +203,6 @@ final class TrafficSignSupplementaryOCR: @unchecked Sendable {
         request.regionOfInterest = CGRect(x: 0, y: 0, width: 1, height: 1)
         return request
     }()
-
-    static func warmUp() { shared.prepareAtStartup() }
 
     /// Primary-panel proof only; never a supplementary restriction or speed rule.
     static func verifiesZone(in primary: CGImage, speed: Int) -> Bool {
@@ -223,34 +218,6 @@ final class TrafficSignSupplementaryOCR: @unchecked Sendable {
             let text = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
             return TSRLiveSignAdmission.verifiesZoneText(text, speed: speed)
         } catch { return false }
-    }
-
-    private func prepareAtStartup() {
-        warmLock.lock()
-        guard !warmingStarted else { warmLock.unlock(); return }
-        warmingStarted = true
-        warmLock.unlock()
-        queue.async { [self] in
-            guard let context = CGContext(data: nil, width: 136, height: 230, bitsPerComponent: 8,
-                bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
-            context.setFillColor(CGColor(gray: 1, alpha: 1))
-            context.fill(CGRect(x: 0, y: 0, width: 136, height: 230))
-            // Exercise recognition as well as detection without private pixels,
-            // expected-word hints, or any publication into presentation state.
-            let text = NSAttributedString(string: "12-13 h", attributes: [
-                NSAttributedString.Key(kCTFontAttributeName as String): CTFontCreateWithName("Helvetica" as CFString, 24, nil),
-                NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 0, alpha: 1)
-            ])
-            context.textPosition = CGPoint(x: 12, y: 50)
-            CTLineDraw(CTLineCreateWithAttributedString(text), context)
-            guard let synthetic = context.makeImage() else { return }
-            for level: VNRequestTextRecognitionLevel in [.fast, .accurate] {
-                request.recognitionLevel = level
-                try? VNImageRequestHandler(cgImage: synthetic, options: [:]).perform([request])
-            }
-            TrafficSignOCRLanguageContext.prepare(text: "Synthetic language warmup", candidates: ["en-GB"])
-        }
     }
 
     func recognizeTimeWindow(in nativePrimaryAndLowerCrop: CGImage) throws -> TrafficSignSupplementaryTimeWindow? {

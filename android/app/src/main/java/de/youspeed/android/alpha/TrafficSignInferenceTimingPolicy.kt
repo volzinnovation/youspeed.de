@@ -2,7 +2,7 @@ package de.youspeed.android.alpha
 
 import kotlin.math.ceil
 
-/** A startup measurement from the verified reference-image recognition check. */
+/** A timing measurement from completed inference. */
 internal data class TrafficSignInferenceTimingProfile(
     val measuredWarmMaxMs: Double,
     val confirmationWindowMs: Long,
@@ -14,15 +14,14 @@ internal object TrafficSignInferenceTimingPolicy {
 
     fun profile(
         manifestConfirmationWindowMs: Long,
-        referenceVerified: Boolean,
-        warmInferenceTimesMs: List<Double>,
+        inferenceTimesMs: List<Double>,
     ): TrafficSignInferenceTimingProfile? {
         require(manifestConfirmationWindowMs > 0L)
-        if (!referenceVerified || warmInferenceTimesMs.isEmpty() ||
-            warmInferenceTimesMs.any { !it.isFinite() || it <= 0.0 }
+        if (inferenceTimesMs.isEmpty() ||
+            inferenceTimesMs.any { !it.isFinite() || it <= 0.0 }
         ) return null
 
-        val warmMaxMs = warmInferenceTimesMs.max()
+        val warmMaxMs = inferenceTimesMs.max()
         // A pair of serial camera inferences needs one inference interval
         // between captures. Budget two measured intervals to allow scheduling
         // jitter, while keeping confidence evidence bounded to six seconds.

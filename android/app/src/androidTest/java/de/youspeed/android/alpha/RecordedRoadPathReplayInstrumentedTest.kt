@@ -117,7 +117,7 @@ class RecordedRoadPathReplayInstrumentedTest {
             val info=MediaCodec.BufferInfo()
             var decoderFormat=format
             AndroidLiteRtTrafficSignInferenceEngine(pack,gpuPrecisionLossAllowed=true).use { engine ->
-                val startup=AndroidTrafficSignStartupProbe.run(context,engine,pack.modelPack)
+                val startup=AndroidTrafficSignReferenceProbe.run(instrumentation.context,engine,pack.modelPack)
                 report.put("startupBackend",startup.executionBackend)
                     .put("startupWarmInferenceMs",JSONArray(startup.warmInferenceTimesMs))
                     .put("startupConfirmationWindowMs",startup.timingProfile.confirmationWindowMs)

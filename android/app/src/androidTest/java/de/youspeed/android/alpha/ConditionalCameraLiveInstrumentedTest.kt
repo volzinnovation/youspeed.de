@@ -122,8 +122,6 @@ class ConditionalCameraLiveInstrumentedTest {
     }
     @Test fun nativeCroppedParentsKeepAbstainingWhenActualDetectorGeometryOverlapsTheirPanels() {
         check(context.packageName.endsWith(".testhost"))
-        val warm=CountDownLatch(1);AndroidTrafficSignSupplementaryOCR.warmUp(context) {warm.countDown()}
-        assertTrue(warm.await(30,TimeUnit.SECONDS));assertTrue(AndroidTrafficSignSupplementaryOCR.ready)
         val pack=AndroidTrafficSignModelPackLoader.load(context)
         AndroidLiteRtTrafficSignInferenceEngine(pack).use {engine ->
             for(id in listOf("7c735ee1-bbd7-5ab4-b969-f4fd9ac40b8b",positive)) {

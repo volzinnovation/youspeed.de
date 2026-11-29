@@ -817,7 +817,6 @@ internal class AndroidLiteRtTrafficSignInferenceEngine(
 internal class AndroidLiteRtTrafficSignBackend(
     verifiedPack: AndroidTrafficSignVerifiedPack,
     private val thermalState: () -> String?,
-    context: Context,
     private val cropRequested: (List<String>) -> Boolean = { false },
 ) : TrafficSignRecognitionBackend<CameraXTrafficSignFrame>, AutoCloseable {
     private val closed = AtomicBoolean(false)
@@ -830,47 +829,20 @@ internal class AndroidLiteRtTrafficSignBackend(
     // GPU delegates require initialization, every invocation and disposal on one thread.
     // Construction already runs on the camera's startup executor, so waiting here cannot
     // block camera delivery or the UI thread.
-    private val initialized = try {
-        executor.submit<Pair<AndroidLiteRtTrafficSignInferenceEngine, AndroidTrafficSignStartupResult>> {
-            fun initialize(reducedPrecision: Boolean): Pair<AndroidLiteRtTrafficSignInferenceEngine, AndroidTrafficSignStartupResult> {
-                val engine = AndroidLiteRtTrafficSignInferenceEngine(verifiedPack, gpuPrecisionLossAllowed = reducedPrecision)
-                try {
-                    val measured = AndroidTrafficSignStartupProbe.run(context, engine, verifiedPack.modelPack,
-                        trial = verifiedPack.trialDetectorThreshold != null)
-                    check(verifiedPack.trialDetectorThreshold == null || engine.detectorUsesGpu) {
-                        "Town detector could not run on the LiteRT GPU delegate"
-                    }
-                    return engine to measured
-                } catch (failure: Throwable) {
-                    engine.close()
-                    throw failure
-                }
+    private val engine = try {
+        executor.submit<AndroidLiteRtTrafficSignInferenceEngine> {
+            val engine = AndroidLiteRtTrafficSignInferenceEngine(verifiedPack)
+            if (verifiedPack.trialDetectorThreshold != null && !engine.detectorUsesGpu) {
+                engine.close()
+                error("Town detector could not run on the LiteRT GPU delegate")
             }
-            try {
-                initialize(true)
-            } catch (reducedPrecisionFailure: RuntimeException) {
-                // Android GPUs vary. A reduced-precision startup must pass the
-                // known-sign check; otherwise verify the previous precision mode.
-                // Both modes retain the existing GPU-to-CPU runtime fallback.
-                try {
-                    val (engine, measured) = initialize(false)
-                    engine to measured.copy(accelerationFallbackReason = listOfNotNull(
-                        "Reduced-precision startup failed: ${reducedPrecisionFailure.message}",
-                        measured.accelerationFallbackReason,
-                    ).joinToString("; "))
-                } catch (fullPrecisionFailure: RuntimeException) {
-                    fullPrecisionFailure.addSuppressed(reducedPrecisionFailure)
-                    throw fullPrecisionFailure
-                }
-            }
+            engine
         }.get()
     } catch (failure: Exception) {
         executor.shutdown()
         throw (failure.cause ?: failure)
     }
-    private val engine = initialized.first
     private val rotationBuffer = AndroidTrafficSignBitmapRotation()
-    val startupResult: AndroidTrafficSignStartupResult = initialized.second
 
     override fun recognize(
         frame: CameraXTrafficSignFrame,
@@ -1217,11 +1189,11 @@ internal class AndroidTrafficSignCameraRuntime(
             val loaded = runCatching {
                 val baseline = AndroidTrafficSignModelPackLoader.load(context, countryCode)
                 fun open(pack: AndroidTrafficSignVerifiedPack): LoadedRuntime {
-                    val runtimeBackend = AndroidLiteRtTrafficSignBackend(pack, ::currentThermalState, context, { labels ->
+                    val runtimeBackend = AndroidLiteRtTrafficSignBackend(pack, ::currentThermalState) { labels ->
                         controller.signCollection.wantsCropFrame(
                             pack.modelPack.countries.firstOrNull() ?: "unknown",
                             pack.manifestSHA256, pack.classifierArtifact.sha256, labels)
-                    })
+                    }
                     val runtimeBridge = try { TrafficSignLiveRuntimeBridge(
                         pathPreparer = { frame: CameraXTrafficSignFrame, preparation ->
                             val thermal = context.getSystemService(PowerManager::class.java)?.currentThermalStatus ?: PowerManager.THERMAL_STATUS_NONE
@@ -1266,7 +1238,6 @@ internal class AndroidTrafficSignCameraRuntime(
                         runtimeArtifact = pack.detectorArtifact,
                         backend = runtimeBackend,
                         conditionsSnapshot = ::analysisConditions,
-                        confirmationWindowMsOverride = runtimeBackend.startupResult.timingProfile.confirmationWindowMs,
                         onRuntimeUnavailable = { detail, failedGeneration -> mainExecutor.execute {
                             if (!closed.get() && generation.get() == startGeneration && recognitionRuntimeSerial == runtimeSerial) {
                                 if (pack.trialDetectorThreshold != null) {
@@ -1318,7 +1289,6 @@ internal class AndroidTrafficSignCameraRuntime(
                     else stopRecognitionAfterFailure(failure.message?.takeIf(String::isNotBlank) ?: failure.javaClass.simpleName,
                         recognitionGeneration)
                 }.onSuccess { runtime ->
-                    runtime.backend?.startupResult?.let(controller::onTrafficSignStartupMeasured)
                     runtime.pack?.let {
                         it.trialDetectorThreshold?.let { threshold ->
                             Log.i("YouSpeedTSR", "Town YOLO26n active at $threshold on GPU")

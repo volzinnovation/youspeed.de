@@ -543,7 +543,6 @@ final class TrafficSignSupplementaryOCRTests: XCTestCase {
         let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
         XCTAssertEqual(image.width, 136)
         XCTAssertEqual(image.height, 230)
-        TrafficSignSupplementaryOCR.warmUp()
         let result = try TrafficSignSupplementaryOCR.shared.recognizeTimeWindow(in: image)
         XCTAssertEqual(result, night)
     }

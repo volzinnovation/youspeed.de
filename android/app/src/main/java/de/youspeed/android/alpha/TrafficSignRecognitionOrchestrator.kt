@@ -198,7 +198,6 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
     private val lock = Any()
     private val fusionEngine: TrafficSignFusionEngine
     private val annotationFusion: TrafficSignFusionEngine
-    private val startupTimingVerified = confirmationWindowMsOverride != null
     private val passageFinalizer = TrafficSignPassageFinalizer()
     private val applicabilitySession = TSRApplicabilitySession()
     private var applicabilityScope: TSRApplicabilityScope? = null
@@ -804,23 +803,18 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
     ): CreatedEvent {
         val latencyNanos = (monotonicClockNanos() - active.dispatchedAtNanos).coerceAtLeast(0L)
         val sourceIsCurrent = sourceIsCurrent(active)
-        if (sourceIsCurrent && startupTimingVerified &&
+        if (sourceIsCurrent &&
             active.accepted.metadata.source == TrafficSignInputSource.LIVE_FRAME &&
             backendResult is TrafficSignBackendResult.Recognition
         ) {
-            val diagnostics = backendResult.diagnostics
-            if (diagnostics?.executionBackend in setOf("cpu", "mixed") &&
-                !diagnostics?.accelerationFallbackReason.isNullOrBlank()
-            ) {
+            backendResult.diagnostics?.let { diagnostics ->
                 val measured = TrafficSignInferenceTimingPolicy.profile(
                     manifestConfirmationWindowMs = modelPack.thresholds.confirmationWindowMs,
-                    referenceVerified = true,
-                    warmInferenceTimesMs = listOf(requireNotNull(diagnostics).inferenceMs),
+                    inferenceTimesMs = listOf(diagnostics.inferenceMs),
                 )
                 if (measured != null && measured.confirmationWindowMs > fusionEngine.confirmationWindowMs) {
-                    // A runtime GPU failure can make the startup GPU timing
-                    // obsolete. Keep the same scores and evidence, allowing
-                    // only the bounded time needed by successful CPU frames.
+                    // Keep the same scores and evidence, allowing bounded time
+                    // for the actual camera workload, including after GPU fallback.
                     fusionEngine.extendConfirmationWindowTo(measured.confirmationWindowMs)
                     annotationFusion.extendConfirmationWindowTo(measured.confirmationWindowMs)
                 }

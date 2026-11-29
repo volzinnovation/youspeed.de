@@ -23,6 +23,23 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class AndroidLiteRtTrafficSignInstrumentedTest {
     @Test
+    fun bundledBelgianAndDutchModelsInitializeAndRunInference() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        for (country in listOf("BE", "NL")) {
+            val pack = AndroidTrafficSignModelPackLoader.load(instrumentation.targetContext, country)
+            assertEquals(listOf(country), pack.modelPack.countries)
+            AndroidLiteRtTrafficSignBackend(pack, { null }).use {
+                assertTrue(instrumentation.targetContext.assets.list("tsr/runtime-reference").isNullOrEmpty())
+            }
+            AndroidLiteRtTrafficSignInferenceEngine(pack, allowGpu = false).use { engine ->
+                val result = AndroidTrafficSignReferenceProbe.run(instrumentation.context, engine, pack.modelPack)
+                assertEquals("cpu", result.executionBackend)
+                assertTrue(result.warmInferenceTimesMs.all { it.isFinite() && it > 0 })
+            }
+        }
+    }
+
+    @Test
     fun bundledGermanTrialExitRecoveryDistinguishesFixtureBoards() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
@@ -229,7 +246,7 @@ class AndroidLiteRtTrafficSignInstrumentedTest {
         )
         try {
             AndroidLiteRtTrafficSignInferenceEngine(pack).use { engine ->
-                val startup = AndroidTrafficSignStartupProbe.run(instrumentation.targetContext, engine, pack.modelPack)
+                val startup = AndroidTrafficSignReferenceProbe.run(instrumentation.context, engine, pack.modelPack)
                 assertTrue("Startup reference predictions must not publish live passages", passages.isEmpty())
                 assertTrue("Startup reference predictions must not publish pictograms", displays.isEmpty())
                 assertTrue(outputs.isEmpty())
@@ -362,7 +379,7 @@ class AndroidLiteRtTrafficSignInstrumentedTest {
             .open("tsr-panoramax-0906fc23.jpg").use(BitmapFactory::decodeStream))
         try {
             val (cpu, cpuProbe) = AndroidLiteRtTrafficSignInferenceEngine(pack, allowGpu = false).use { engine ->
-                val probe = AndroidTrafficSignStartupProbe.run(instrumentation.targetContext, engine, pack.modelPack)
+                val probe = AndroidTrafficSignReferenceProbe.run(instrumentation.context, engine, pack.modelPack)
                 engine.recognizeAllWithDiagnostics(bitmap) to probe
             }
             assertEquals("cpu", cpu.executionBackend)
@@ -371,7 +388,7 @@ class AndroidLiteRtTrafficSignInstrumentedTest {
             val cpuDetection = requireNotNull(primaryDetection(cpu.detections))
             assertEquals("maxspeed:70", cpuDetection.candidate.rawClassId)
             AndroidLiteRtTrafficSignInferenceEngine(pack).use { engine ->
-                val probe = AndroidTrafficSignStartupProbe.run(instrumentation.targetContext, engine, pack.modelPack)
+                val probe = AndroidTrafficSignReferenceProbe.run(instrumentation.context, engine, pack.modelPack)
                 val samples = List(3) { engine.recognizeAllWithDiagnostics(bitmap) }
                 samples.forEach { sample ->
                     val detection = requireNotNull(primaryDetection(sample.detections))

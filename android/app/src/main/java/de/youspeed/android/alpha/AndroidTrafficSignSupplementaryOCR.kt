@@ -1,10 +1,6 @@
 package de.youspeed.android.alpha
 
-import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -15,15 +11,12 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Bundled Latin model, reused for the process lifetime; startup warm-up never publishes evidence. */
+/** Bundled Latin model, loaded on the first admitted read and reused for the process lifetime. */
 internal object AndroidTrafficSignSupplementaryOCR {
     private val executor = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, ArrayBlockingQueue(1),
         { task -> Thread(task, "supplementary-sign-ocr") })
-    private val warming = AtomicBoolean(false)
     private val recognitionScheduled = AtomicBoolean(false)
     @Volatile private var recognizer: TextRecognizer? = null
-    @Volatile var ready = false
-        private set
     private fun client(): TextRecognizer = recognizer ?: TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         .also { recognizer = it }
     private val zoneReadInFlight = AtomicBoolean(false)
@@ -65,25 +58,6 @@ internal object AndroidTrafficSignSupplementaryOCR {
         }
     }
 
-    fun warmUp(context: Context, completion: (Boolean) -> Unit = {}) {
-        if (ready) { completion(true); return }
-        if (!warming.compareAndSet(false, true)) { completion(false); return }
-        try { executor.execute {
-            val bitmap = Bitmap.createBitmap(192, 64, Bitmap.Config.ARGB_8888).apply {
-                eraseColor(Color.WHITE)
-                Canvas(this).drawText("12-13 h", 8f, 46f,
-                    Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = 36f })
-            }
-            try {
-                context.applicationContext
-                Tasks.await(client().process(InputImage.fromBitmap(bitmap, 0)))
-                TrafficSignOCRLanguageContext.warmUp()
-                ready = true
-            } catch (_: Exception) { ready = false }
-            finally { bitmap.recycle(); warming.set(false); completion(ready) }
-        } } catch (_: RuntimeException) { warming.set(false); completion(false) }
-    }
-
     internal data class Read(val raw: String?, val rect: TrafficSignPlateRect? = null,
         val decision: String, val passes: List<TrafficSignOCRPass> = emptyList(), val failed: Boolean = false,
         val scan:TrafficSignPlateDetector.Scan?=null)
@@ -114,7 +88,6 @@ internal object AndroidTrafficSignSupplementaryOCR {
             val platePixels = pixels(plate)
             fun pass(input: Bitmap, scale: Int): TrafficSignOCRPass {
                 val result = Tasks.await(client().process(InputImage.fromBitmap(input, 0)))
-                ready = true
                 val lines = result.textBlocks.flatMap { it.lines }.sortedWith(compareBy({ it.boundingBox?.top ?: 0 }, { it.boundingBox?.left ?: 0 }))
                 val rows = lines.flatMap { line -> line.boundingBox?.let { ((it.top/scale-2).coerceAtLeast(0)..(it.bottom/scale+2).coerceAtMost(plate.height-1)).toList() } ?: emptyList() }.toSet()
                 return TrafficSignOCRPass(lines.joinToString("\n") { it.text },

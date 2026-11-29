@@ -63,9 +63,9 @@ class TrafficSignDetectorInputInstrumentedTest {
     }
 
     @Test fun fullFrameRecognizesTheBundledReferenceSign() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val pack = AndroidTrafficSignModelPackLoader.load(context, "DE")
-        val source = requireNotNull(context.assets.open(AndroidTrafficSignStartupProbe.REFERENCE_ASSET)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val pack = AndroidTrafficSignModelPackLoader.load(instrumentation.targetContext, "DE")
+        val source = requireNotNull(instrumentation.context.assets.open(AndroidTrafficSignReferenceProbe.REFERENCE_ASSET)
             .use(BitmapFactory::decodeStream))
         try {
             AndroidLiteRtTrafficSignInferenceEngine(pack, allowGpu = false).use { engine ->

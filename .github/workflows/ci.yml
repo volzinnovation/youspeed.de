@@ -111,7 +111,7 @@ jobs:
           script: >-
             ./gradlew :app:connectedDebugAndroidTest
             -PyouspeedIsolatedTests=true
-            -Pandroid.testInstrumentationRunnerArguments.class=de.youspeed.android.alpha.CandidateAdmissionParityInstrumentedTest,de.youspeed.android.alpha.MatcherSequenceParityInstrumentedTest,de.youspeed.android.alpha.MatcherParityInstrumentedTest,de.youspeed.android.alpha.LookupResourcesInstrumentedTest,de.youspeed.android.alpha.NativeRtreeFallbackInstrumentedTest,de.youspeed.android.alpha.V3SpeedLimitLookupInstrumentedTest,de.youspeed.android.alpha.PanoramaxMetadataInstrumentedTest,de.youspeed.android.alpha.DrivingPhotoCaptureInstrumentedTest,de.youspeed.android.alpha.ManualOrientationInstrumentedTest,de.youspeed.android.alpha.DriveRecorderInstrumentedTest
+            -Pandroid.testInstrumentationRunnerArguments.class=de.youspeed.android.alpha.CandidateAdmissionParityInstrumentedTest,de.youspeed.android.alpha.MatcherSequenceParityInstrumentedTest,de.youspeed.android.alpha.MatcherParityInstrumentedTest,de.youspeed.android.alpha.LookupResourcesInstrumentedTest,de.youspeed.android.alpha.NativeRtreeFallbackInstrumentedTest,de.youspeed.android.alpha.V3SpeedLimitLookupInstrumentedTest,de.youspeed.android.alpha.PanoramaxMetadataInstrumentedTest,de.youspeed.android.alpha.DrivingPhotoCaptureInstrumentedTest,de.youspeed.android.alpha.ManualOrientationInstrumentedTest,de.youspeed.android.alpha.DriveRecorderInstrumentedTest,de.youspeed.android.alpha.AndroidLiteRtTrafficSignInstrumentedTest#bundledBelgianAndDutchModelsInitializeAndRunInference,de.youspeed.android.alpha.TrafficSignDetectorInputInstrumentedTest#fullFrameRecognizesTheBundledReferenceSign
 
       - name: Upload Android native test reports
         if: always()
