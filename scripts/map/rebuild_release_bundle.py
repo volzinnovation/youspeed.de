@@ -101,7 +101,8 @@ def main(argv=None):
     pbf, poly = Path(plan['input_pbf_path']), Path(plan['input_poly_path'])
     for path, url in ((pbf, plan['pbf_url']), (poly, plan['poly_url'])):
         path.parent.mkdir(parents=True, exist_ok=True)
-        run('curl', '--fail', '--location', '--retry', '5', '--retry-delay', '10',
+        run('curl', '--fail', '--location', '--connect-timeout', '30', '--retry', '5',
+            '--retry-all-errors', '--retry-delay', '10',
             '--silent', '--show-error', url, '--output', path)
     import osmium
     with osmium.io.Reader(str(pbf)) as reader:
