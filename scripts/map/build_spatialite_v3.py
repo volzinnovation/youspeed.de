@@ -1106,6 +1106,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--approved-sign-coverage", type=Path, help="Coverage .poly of the target bundle")
     parser.add_argument("--build-traffic-sign-runtime", action="store_true", help="Build optional directed traffic-sign runtime overlay; requires --traffic-sign-geojson and its decoder dependencies")
     parser.add_argument("--build-upcoming-path", action="store_true", help="Build source-node lookahead from --input-pbf, including without a sign inventory")
+    parser.add_argument("--disk-backed-build", action="store_true", help="Use disk-backed temporary tables and OSM node locations for large extracts")
     parser.add_argument("--build-settlement-context", action="store_true", help="Build opt-in directed settlement context from original PBF")
     parser.add_argument("--country-code", default="DE", help="Two-letter ISO country code for settlement context")
     parser.add_argument("--settlement-geometry-tolerance-m", type=float, default=2.0, help="Metric topology-preserving polygon simplification tolerance")
@@ -1202,6 +1203,7 @@ def main() -> int:
     if input_pbf and osmium is None:
         print("pyosmium is required to build exact city polygon tables", file=sys.stderr)
         return 1
+    location_index = "sparse_file_array" if args.disk_backed_build else "flex_mem"
 
     if args.build_settlement_context:
         if input_pbf is None:
@@ -1228,9 +1230,9 @@ def main() -> int:
         out_db.unlink()
 
     conn = sqlite3.connect(str(out_db))
-    conn.execute("PRAGMA journal_mode=MEMORY")
+    conn.execute("PRAGMA journal_mode=DELETE" if args.disk_backed_build else "PRAGMA journal_mode=MEMORY")
     conn.execute("PRAGMA synchronous=OFF")
-    conn.execute("PRAGMA temp_store=MEMORY")
+    conn.execute("PRAGMA temp_store=FILE" if args.disk_backed_build else "PRAGMA temp_store=MEMORY")
     conn.execute("PRAGMA cache_size=-200000")
 
     backend = _try_load_spatialite(conn)
@@ -1872,6 +1874,7 @@ def main() -> int:
         )
         conn.commit()
 
+    del areas, areas_payload
     conn.execute("CREATE INDEX idx_areas_place_admin ON areas(place, admin_level, boundary)")
 
     city_stats = {
@@ -1890,7 +1893,7 @@ def main() -> int:
             progress_every=args.progress_every,
             label_admin_levels=set(city_boundary_admin_levels),
         )
-        extractor.apply_file(str(input_pbf), locations=True)
+        extractor.apply_file(str(input_pbf), locations=True, idx=location_index)
         _insert_city_rows(conn, extractor, args.batch_size)
         city_stats = {
             "city_boundaries": int(extractor.stats["city_boundaries"]),
@@ -1899,6 +1902,7 @@ def main() -> int:
             "city_tile_fallback_boundaries": int(extractor.stats["city_tile_fallback_boundaries"]),
             "city_places": int(extractor.stats["city_places"]),
         }
+        del extractor
 
     if city_stats["city_places"] == 0:
         city_stats["city_places"] = _populate_city_context_from_areas(conn, args.batch_size)
@@ -1926,7 +1930,7 @@ def main() -> int:
 
     if args.build_settlement_context:
         settlement_metadata = build_settlement_context(
-            conn, input_pbf, country_code, args.settlement_geometry_tolerance_m
+            conn, input_pbf, country_code, args.settlement_geometry_tolerance_m, location_index=location_index
         )
         print(f"Settlement context: {settlement_metadata}", file=sys.stderr)
 
@@ -1950,7 +1954,7 @@ def main() -> int:
 
     if args.build_upcoming_path:
         from build_upcoming_path import build as build_upcoming_path
-        upcoming_path = build_upcoming_path(conn, input_pbf)
+        upcoming_path = build_upcoming_path(conn, input_pbf, location_index=location_index)
         print(f"Upcoming path: {upcoming_path}", file=sys.stderr)
 
     conn.commit()

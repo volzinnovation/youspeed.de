@@ -310,6 +310,7 @@ class SpatialiteV3V4PipelineTests(unittest.TestCase):
         run_cmd([
             sys.executable, str(BUILD_V3), "--v1-dist", str(self.dist_v1),
             "--out-db", str(db_path), "--input-pbf", str(self.input_osm), "--build-upcoming-path",
+            "--disk-backed-build",
         ])
         run_cmd([
             sys.executable, str(REPO_ROOT / "scripts/map/validate_upcoming_path.py"),

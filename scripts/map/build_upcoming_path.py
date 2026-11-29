@@ -174,7 +174,7 @@ def certify(db):
       GROUP BY a.segment_id''')
 
 
-def build(db, input_pbf):
+def build(db, input_pbf, *, location_index='flex_mem'):
     expected = dict(db.execute('SELECT key,value FROM traffic_sign_capability')).get('road_snapshot_sha256')
     metadata = dict(db.execute('SELECT key,value FROM metadata'))
     if metadata.get('road_geometry_policy') != 'source_vertices_v1':
@@ -196,7 +196,7 @@ def build(db, input_pbf):
         for table in TABLES:
             db.execute('DELETE FROM '+table)
         segments = Segments(db, incidence)
-        segments.apply_file(str(input_pbf), locations=True, idx='flex_mem')
+        segments.apply_file(str(input_pbf), locations=True, idx=location_index)
         missing = segments.admitted-segments.seen
         if segments.invalid or missing:
             raise ValueError(f'Incomplete source geometry: {len(segments.invalid)} invalid, {len(missing)} missing ways; examples {(segments.invalid+sorted(missing))[:10]}')

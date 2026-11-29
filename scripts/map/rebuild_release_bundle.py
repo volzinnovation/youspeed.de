@@ -120,6 +120,8 @@ def main(argv=None):
              f'mapdata/dist/{region}', '--out-db', db, '--input-pbf', pbf,
              '--build-upcoming-path', '--corridor-mode', 'none', '--country-code', iso2,
              '--build-way-links', '--way-links-schema', 'detailed']
+    if pbf.stat().st_size >= 2_000_000_000:
+        build.append('--disk-backed-build')
     if settlement:
         build.append('--build-settlement-context')
     if iso2 == 'DE' and is_bw_region(region):
