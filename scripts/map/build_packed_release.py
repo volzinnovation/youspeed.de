@@ -19,10 +19,14 @@ import zlib
 
 from extract_packed_sign_nodes import extract
 from pack_sign_nodes import pack as pack_nodes
-from packed_runtime import Reader, build_context, build_geometry, digest, require, zstd_library
+from packed_runtime import Reader, build_context, build_geometry, digest, release_dependencies, require, zstd_library
 from plan_packed_releases import download_asset
+from publish_v3_bundle import _split_file_to_parts
 import approved_sign_groups
 import vehicle_speed_signs
+
+
+MAX_CONTEXT_ASSET_BYTES = 1_900_000_000
 
 
 class Joined(io.RawIOBase):
@@ -145,8 +149,9 @@ def cached_result(final, output, expected_identity, entry):
     manifest=json.loads((output/entry['manifest_file']).read_text())
     require(manifest.get('format')=='youspeed.v4.bundle.manifest' and manifest.get('variant')=='v4' and
             manifest.get('bundle_version')==entry['bundle_version'] and manifest.get('region')==entry['region'] and
-            manifest.get('delta_index') is None and not manifest.get('db_parts'), 'Cached manifest violates packed generation contract')
+            manifest.get('delta_index') is None, 'Cached manifest violates packed generation contract')
     require(manifest['db'].get('compression','none') in ('','none'), 'Cached context must use its native container compression')
+    release_dependencies(manifest)
     return result
 
 
@@ -229,7 +234,7 @@ def build_one(plan, entry, workspace, *, prefer_local_bw=True, retain_work=False
     old_manifest=entry.get('source_manifest_document') or json.loads(Path(entry['source_manifest']).read_text())
     source_manifest=old_manifest
     builder_files={'scripts/map/'+name:digest(Path(__file__).parent/name) for name in
-                   ['build_packed_release.py','packed_runtime.py','extract_packed_sign_nodes.py','pack_sign_nodes.py',
+                   ['build_packed_release.py','packed_runtime.py','extract_packed_sign_nodes.py','pack_sign_nodes.py','publish_v3_bundle.py',
                     'approved_sign_groups.py','vehicle_speed_signs.py']}
     source_override=False
     local_root=Path('mapdata/bundles/v3/baden-wuerttemberg/2026-10-23-v1.5-journal-conditional')
@@ -333,6 +338,10 @@ def build_one(plan, entry, workspace, *, prefer_local_bw=True, retain_work=False
         db=artifact(context,tag,repo,False),
         packed_base={'version':1,'roads':artifact(geometry,tag,repo,True),'nodes':artifact(nodes,tag,repo,True)})
     manifest.pop('db_parts',None)
+    if context.stat().st_size > MAX_CONTEXT_ASSET_BYTES:
+        parts = _split_file_to_parts(context, output, context.name, MAX_CONTEXT_ASSET_BYTES)
+        manifest['db_parts'] = [artifact(part, tag, repo) for part in parts]
+        manifest['db']['url'] = None
     manifest['delta_index']=None
     for name,item in entry['extras'].items():
         downloaded=download_asset(repo,item,work/item['name'])
@@ -370,9 +379,7 @@ def build_one(plan, entry, workspace, *, prefer_local_bw=True, retain_work=False
         'elapsed_seconds':time.monotonic()-started,'release_files':[]}
     # Raw installed files are local validation artifacts; upload only transports.
     from urllib.parse import unquote,urlparse
-    referenced=[manifest['db'],manifest['packed_base']['roads'],manifest['packed_base']['nodes']]
-    if manifest.get('coverage',{}).get('poly'):referenced.append(manifest['coverage']['poly'])
-    if manifest.get('penalty_rules'):referenced.append(manifest['penalty_rules'])
+    referenced=release_dependencies(manifest)
     names={unquote(urlparse(item['url']).path.rsplit('/',1)[-1]) for item in referenced}
     names.update([entry['manifest_file'],prefix+'_validation.json'])
     for name in sorted(names):

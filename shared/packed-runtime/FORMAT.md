@@ -70,6 +70,10 @@ the explicit v4 reader capability, while legacy manifests use the actual app
 version and future reader requirements remain rejected. Its `db` artifact is the context pack; `packed_base` contains
 `version:1`, `roads:BundleArtifact`, and `nodes:BundleArtifact`. Artifact byte
 counts and SHA-256 follow the existing installed/download distinction.
+When a context exceeds the release asset limit, `db_parts` lists ordered byte
+ranges of the same context container. The complete `db` retains its size and
+SHA-256, with its URL omitted. Each part and the concatenated context are
+verified before install.
 V4 catalogs/releases are separate from existing V3 URLs. All dependencies must
 verify before generation activation; V3 SQL deltas cannot mutate packed data.
 

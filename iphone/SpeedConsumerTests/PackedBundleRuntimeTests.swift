@@ -207,24 +207,32 @@ final class PackedBundleRuntimeTests: XCTestCase {
         let gzGeometry = try gzip(geometry), gzNodes = try gzip(nodes)
         let manifestURL = URL(string: "https://packed-runtime.test/manifest.json")!
         let contextURL = URL(string: "https://packed-runtime.test/context")!
+        let partURLs = [contextURL.appendingPathComponent("001"), contextURL.appendingPathComponent("002")]
+        let midpoint = context.count / 2
+        let contextParts = [Data(context.prefix(midpoint)), Data(context.dropFirst(midpoint))]
         let geometryURL = URL(string: "https://packed-runtime.test/geometry.gz")!
         let nodeURL = URL(string: "https://packed-runtime.test/nodes.gz")!
-        func artifact(_ name: String, transport: Data, installed: Data? = nil, url: URL) -> BundleArtifact {
-            BundleArtifact(file: name, bytes: Int64(transport.count), sha256: sha(transport), url: url.absoluteString,
+        func artifact(_ name: String, transport: Data, installed: Data? = nil, url: URL?) -> BundleArtifact {
+            BundleArtifact(file: name, bytes: Int64(transport.count), sha256: sha(transport), url: url?.absoluteString,
                 compression: installed == nil ? nil : "gzip", uncompressedBytes: installed.map { Int64($0.count) },
                 uncompressedSHA256: installed.map(sha))
         }
-        func manifest(_ version: String) -> V3BundleManifest {
+        func manifest(_ version: String, parts: [BundleArtifact]? = nil) -> V3BundleManifest {
             V3BundleManifest(format: "youspeed.v4.bundle.manifest", schemaVersion: 1, variant: "v4", region: "packed-fixture",
                 countryCode: "DEU", bundleVersion: version, createdAtUTC: "2026-10-27T00:00:00Z", minAppVersion: "1.6",
-                db: artifact("manager.context.yspc", transport: context, url: contextURL), dbParts: nil, deltaIndex: nil,
+                db: artifact("manager.context.yspc", transport: context, url: parts == nil ? contextURL : nil),
+                dbParts: parts, deltaIndex: nil,
                 packedBase: BundlePackedBase(version: 1,
                     roads: artifact("manager.ways.yspg", transport: gzGeometry, installed: geometry, url: geometryURL),
                     nodes: artifact("fixture.nodes.yspn", transport: gzNodes, installed: nodes, url: nodeURL)))
         }
-        let initial = manifest("manager-fixture-v1")
+        let parts = contextParts.indices.map { index in
+            artifact("manager.context.yspc.part00\(index + 1)", transport: contextParts[index], url: partURLs[index])
+        }
+        let initial = manifest("manager-fixture-v1", parts: parts)
         PackedRuntimeURLProtocol.configure([
-            manifestURL.absoluteString: (200, try JSONEncoder().encode(initial)), contextURL.absoluteString: (200, context),
+            manifestURL.absoluteString: (200, try JSONEncoder().encode(initial)),
+            partURLs[0].absoluteString: (200, contextParts[0]), partURLs[1].absoluteString: (200, contextParts[1]),
             geometryURL.absoluteString: (200, gzGeometry), nodeURL.absoluteString: (200, gzNodes)])
         let result = try await manager.syncFromManifestURL(manifestURL)
         XCTAssertEqual(result.mode, .fullDownload)

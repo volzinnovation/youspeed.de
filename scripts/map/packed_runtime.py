@@ -68,6 +68,24 @@ def digest(path):
     return result.hexdigest()
 
 
+def release_dependencies(manifest):
+    context = manifest['db']
+    parts = manifest.get('db_parts') or []
+    if parts:
+        names = [part['file'] for part in parts]
+        require(names == sorted(set(names)) and all(Path(name).name == name and name not in ('', '.', '..') for name in names)
+                and all(part['bytes'] > 0 for part in parts),
+                'Invalid packed context part order or size')
+        require(sum(part['bytes'] for part in parts) == context['bytes'] and not context.get('url'),
+                'Packed context parts do not match the complete transport')
+    dependencies = [*(parts or [context]), manifest['packed_base']['roads'], manifest['packed_base']['nodes']]
+    if manifest.get('coverage', {}).get('poly'):
+        dependencies.append(manifest['coverage']['poly'])
+    if manifest.get('penalty_rules'):
+        dependencies.append(manifest['penalty_rules'])
+    return dependencies
+
+
 def quote(name):
     return '"' + name.replace('"', '""') + '"'
 

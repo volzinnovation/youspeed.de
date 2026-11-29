@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import subprocess
 from urllib.parse import quote,unquote,urlparse
-from packed_runtime import digest,require
+from packed_runtime import digest, release_dependencies, require
 
 
 def run(args,**options):return subprocess.run(['gh',*args],check=True,**options)
@@ -114,7 +114,7 @@ def main():
         manifest=json.loads(raw)
     else:manifest=json.loads((root/manifest_name).read_text())
     require(manifest['format']=='youspeed.v4.bundle.manifest' and manifest['min_app_version']=='1.6','Invalid packed release')
-    require(manifest.get('delta_index') is None and not manifest.get('db_parts'),'Packed releases cannot use SQL deltas/source parts')
+    require(manifest.get('delta_index') is None,'Packed releases cannot use SQL deltas')
     require(manifest['bundle_version']==result['bundle_version'] and manifest['region']==result['region'],'Release identity differs')
     provenance=manifest['source']['packed_storage']
     require(provenance['builder_files_sha256']==result['builder_files_sha256'] and
@@ -141,13 +141,20 @@ def main():
             require((root/name).stat().st_size==item['bytes'] and digest(root/name)==item['sha256'],'Unverified release asset: '+name)
     prefix=f'https://github.com/{a.repo}/releases/download/{tag}/'
     require(manifest['self']=={'file':manifest_name,'url':prefix+manifest_name},'Manifest self URL differs')
-    dependencies=[manifest['db'],manifest['packed_base']['roads'],manifest['packed_base']['nodes']]
-    if manifest.get('coverage',{}).get('poly'):dependencies.append(manifest['coverage']['poly'])
-    if manifest.get('penalty_rules'):dependencies.append(manifest['penalty_rules'])
+    dependencies=release_dependencies(manifest)
     for item in dependencies:
         name=unquote(urlparse(item['url']).path.rsplit('/',1)[-1]);require(name in assets,'Missing runtime release dependency')
         require(item['url']==prefix+name,'Artifact URL points outside this release')
         require(assets[name]['bytes']==item['bytes'] and assets[name]['sha256']==item['sha256'],'Runtime manifest/asset mismatch')
+    if manifest.get('db_parts') and not a.publish_staged:
+        assembled = hashlib.sha256()
+        for part in manifest['db_parts']:
+            name = unquote(urlparse(part['url']).path.rsplit('/',1)[-1])
+            require(name == part['file'], 'Packed part filename differs from its URL')
+            with (root / name).open('rb') as stream:
+                for chunk in iter(lambda: stream.read(4 * 1024 * 1024), b''):
+                    assembled.update(chunk)
+        require(assembled.hexdigest() == manifest['db']['sha256'], 'Context parts do not reconstruct the verified pack')
     if a.publish:
         require(a.qa_report is not None,'Publication requires completed physical-device QA')
         qa=json.loads(a.qa_report.read_text())

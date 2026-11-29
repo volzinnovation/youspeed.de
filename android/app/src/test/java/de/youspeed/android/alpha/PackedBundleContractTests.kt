@@ -67,6 +67,25 @@ class PackedBundleContractTests {
         assertFalse(f.requested.contains(f.legacy))
         assertEquals(BundleSyncMode.UP_TO_DATE,f.manager.syncFromManifestUrl(f.legacy).mode)
     }
+    @Test fun packedContextPartsAssembleBeforeActivation() {
+        val f = Fixture(temporary.newFolder())
+        f.publishDirect()
+        val midpoint = f.context.size / 2
+        val bytes = listOf(f.context.copyOfRange(0, midpoint), f.context.copyOfRange(midpoint, f.context.size))
+        val parts = bytes.mapIndexed { index, part ->
+            val url = "${f.contextUrl}/$index"
+            f.responses[url] = part
+            f.artifact("context.yspc.part00${index + 1}", part, url)
+        }
+        val joined = f.artifact("context.yspc", f.context, null)
+        f.responses[f.immutable] = f.manifest(joined, parts).toByteArray()
+        f.responses.remove(f.contextUrl)
+        val installed = f.manager.syncFromManifestUrl(f.immutable)
+        assertEquals(BundleSyncMode.FULL_DOWNLOAD, installed.mode)
+        assertArrayEquals(f.context, File(installed.dbPath).readBytes())
+        assertEquals(installed.dbPath, f.manager.activeState()?.dbPath)
+        assertFalse(f.requested.contains(f.contextUrl))
+    }
     @Test fun changedNodesAtSameContextAndVersionInstallANewImmutableGeneration() {
         val f=Fixture(temporary.newFolder());f.publishDirect()
         val first=f.manager.syncFromManifestUrl(f.immutable);val oldNodes=f.nodes.clone()
@@ -121,12 +140,14 @@ class PackedBundleContractTests {
             override fun fetchToFile(url:String,destination:File,onProgress:((Long,Long?)->Unit)?) {val bytes=fetch(url);destination.writeBytes(bytes);onProgress?.invoke(bytes.size.toLong(),bytes.size.toLong())}
         }
         val manager=BundleBootstrapper(root,fetcher,deltaDatabase=ContractTestDatabase)
-        fun artifact(name:String,raw:ByteArray,url:String,compressed:Boolean=false):String {
+        fun artifact(name:String,raw:ByteArray,url:String?,compressed:Boolean=false):String {
             val transport=if(compressed)gzip(raw) else raw
             val extra=if(compressed)",\"compression\":\"gzip\",\"uncompressed_bytes\":${raw.size},\"uncompressed_sha256\":\"${sha(raw)}\"" else ""
-            return "{\"file\":\"$name\",\"bytes\":${transport.size},\"sha256\":\"${sha(transport)}\",\"url\":\"$url\"$extra}"
+            val location = if (url == null) "" else ",\"url\":\"$url\""
+            return "{\"file\":\"$name\",\"bytes\":${transport.size},\"sha256\":\"${sha(transport)}\"$location$extra}"
         }
-        fun manifest()="""{"format":"youspeed.v4.bundle.manifest","schema_version":1,"variant":"v4","region":"fixture","country_code":"DEU","bundle_version":"fixture-1","created_at_utc":"2026-10-27T00:00:00Z","min_app_version":"1.6","db":${artifact("context.yspc",context,contextUrl)},"packed_base":{"version":1,"roads":${artifact("roads.yspg",roads,roadsUrl,true)},"nodes":${artifact("nodes.yspn",nodes,nodesUrl,true)}}}"""
+        fun manifest(contextArtifact: String = artifact("context.yspc", context, contextUrl), parts: List<String> = emptyList()) =
+            """{"format":"youspeed.v4.bundle.manifest","schema_version":1,"variant":"v4","region":"fixture","country_code":"DEU","bundle_version":"fixture-1","created_at_utc":"2026-10-27T00:00:00Z","min_app_version":"1.6","db":$contextArtifact,"db_parts":[${parts.joinToString(",")}],"packed_base":{"version":1,"roads":${artifact("roads.yspg",roads,roadsUrl,true)},"nodes":${artifact("nodes.yspn",nodes,nodesUrl,true)}}}"""
         fun legacyManifest()="""{"format":"youspeed.v3.bundle.manifest","schema_version":1,"variant":"v3","region":"fixture","country_code":"DEU","bundle_version":"legacy-1","created_at_utc":"2026-10-27T00:00:00Z","min_app_version":"1.0","db":${artifact("map.sqlite",context,contextUrl)}}"""
         fun publishDirect(){responses[immutable]=manifest().toByteArray();responses[contextUrl]=context;responses[roadsUrl]=gzip(roads);responses[nodesUrl]=gzip(nodes)}
         fun publishCatalog(){publishDirect();val bytes=requireNotNull(responses[immutable]);responses[PackedBundleCatalogResolver.DEFAULT_URL]="""{"format":"youspeed.v4.bundle.catalog","schema_version":1,"variant":"v4","bundles":[{"region":"fixture","bundle_version":"fixture-1","release_tag":"fixture-packed-v1-2026-10-27","manifest":${artifact("fixture_manifest.json",bytes,immutable)}}]}""".toByteArray()}

@@ -74,6 +74,24 @@ class PackedReleasePackagingTests(unittest.TestCase):
             source=copy.deepcopy(fixture['manifest']);source['db']['sha256']='a'*64
             self.assertNotEqual(baseline,builder.cache_identity(fixture['plan'],fixture['entry'],source,False,{'builder':'old'},'1.5.7'))
 
+    def test_large_context_uses_ordered_release_parts_with_the_original_digest(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            fixture = self.fixture(Path(temporary))
+            with patch.object(builder, 'MAX_CONTEXT_ASSET_BYTES', 256):
+                result = self.build(fixture, fixture['workspace'])
+            root = fixture['workspace'] / 'fixture' / 'bundle'
+            manifest = json.loads((root / 'fixture_manifest.json').read_text())
+            parts = manifest['db_parts']
+            self.assertGreater(len(parts), 1)
+            self.assertTrue(all(0 < part['bytes'] <= 256 for part in parts))
+            self.assertIsNone(manifest['db']['url'])
+            complete = b''.join((root / part['file']).read_bytes() for part in parts)
+            self.assertEqual(complete, (root / manifest['db']['file']).read_bytes())
+            self.assertEqual(hashlib.sha256(complete).hexdigest(), manifest['db']['sha256'])
+            names = {item['file'] for item in result['release_files']}
+            self.assertNotIn(manifest['db']['file'], names)
+            self.assertTrue({part['file'] for part in parts} <= names)
+
     def test_baden_wuerttemberg_fetches_fresh_approvals_and_rejects_a_stale_build(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

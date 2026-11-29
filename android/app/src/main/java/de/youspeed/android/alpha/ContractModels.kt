@@ -100,8 +100,13 @@ data class V3BundleManifest(
             val base = requireNotNull(packedBase) { "Packed base is missing" }
             require(base.version == 1) { "Unsupported packed base version" }
             require(deltaIndex == null) { "SQL deltas cannot mutate packed generations" }
-            require(dbParts.isNullOrEmpty()) { "Packed contexts require a single independently compressed artifact" }
-            val artifacts = listOfNotNull(db, base.roads, base.nodes)
+            if (!dbParts.isNullOrEmpty()) {
+                val names = dbParts.map { it.file }
+                require(names == names.distinct().sorted() && dbParts.all { it.bytes > 0 } &&
+                    dbParts.sumOf { it.bytes } == db.bytes && db.url.isNullOrBlank()
+                ) { "Packed context parts must reconstruct the complete context transport" }
+            }
+            val artifacts = listOfNotNull(db, base.roads, base.nodes) + dbParts.orEmpty()
             require(artifacts.map { it.file }.distinct().size == artifacts.size) { "Packed artifact file names must be distinct" }
             artifacts.forEach { artifact ->
                 require(artifact.file.isNotBlank() && artifact.file != "." && artifact.file != ".." &&

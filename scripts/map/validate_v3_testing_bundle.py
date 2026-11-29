@@ -54,7 +54,7 @@ SETTLEMENT = {
 }
 # Every country configured in the bundled country target list.
 COUNTRIES = {"CHE": "CH", "DEU": "DE", "FRA": "FR", "BEL": "BE", "NLD": "NL",
-             "ROU": "RO", "LUX": "LU", "SWE": "SE", "LIE": "LI", "ISL": "IS", "MCO": "MC"}
+             "ROU": "RO", "LUX": "LU", "SWE": "SE", "LIE": "LI", "ISL": "IS", "MCO": "MC", "GBR": "GB"}
 
 
 def identifier(value):
