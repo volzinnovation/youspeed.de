@@ -8,7 +8,6 @@ import re
 import shutil
 import subprocess
 import sys
-from urllib.parse import unquote, urlparse
 
 from packed_runtime import digest, require
 from plan_packed_releases import pin_artifact
@@ -25,18 +24,21 @@ def available_targets():
     return sorted({entry['region'] for entry in json.loads(CATALOG.read_text())['bundles']})
 
 
-def transport_name(artifact):
-    return unquote(urlparse(artifact['url']).path.rsplit('/', 1)[-1])
+def draft_exists(repo, tag):
+    probe = subprocess.run(['gh', 'release', 'view', tag, '--repo', repo, '--json', 'isDraft'],
+                           capture_output=True, text=True)
+    if probe.returncode:
+        require('release not found' in probe.stderr.lower(), probe.stderr.strip())
+        return False
+    require(json.loads(probe.stdout)['isDraft'], 'Expected a draft source release')
+    return True
 
 
 def stage_source(repo, tag, source_commit, files, manifest_name):
     expected = {path.name: (path.stat().st_size, 'sha256:' + digest(path)) for path in files}
     require(len(expected) == len(files) and manifest_name in expected, 'Invalid source asset set')
     require(all(size <= ASSET_LIMIT for size, _ in expected.values()), 'Oversized source asset')
-    probe = subprocess.run(['gh', 'release', 'view', tag, '--repo', repo, '--json', 'databaseId'],
-                           capture_output=True, text=True)
-    if probe.returncode:
-        require('release not found' in probe.stderr.lower(), probe.stderr.strip())
+    if not draft_exists(repo, tag):
         subprocess.run(['gh', 'release', 'create', tag, '--repo', repo, '--target', source_commit,
                         '--draft', '--latest=false', '--title', tag,
                         '--notes', 'Exact source files for the fresh lookahead bundle build.'], check=True)
@@ -60,9 +62,13 @@ def rebuild(target, version, source_commit, repo):
 
     report_dir = Path('mapdata/reports/full-refresh') / target
     source_tag = f'{target}-lookahead-source-{version}'
+    input_tag = f'{target}-lookahead-input-{version}'
+    prefetched = draft_exists(repo, input_tag)
     command = [sys.executable, 'scripts/map/rebuild_release_bundle.py', '--target', target,
                '--bundle-version', version, '--source-commit', source_commit, '--repo', repo,
                '--build-only', '--source-draft-tag', source_tag]
+    if prefetched:
+        command.extend(['--prefetched-source-tag', input_tag])
     subprocess.run(command, check=True)
     region_plan = json.loads((report_dir / 'plan.json').read_text())
     require(region_plan['region_slug'] == target, 'Region changed during source resolution')
@@ -72,7 +78,10 @@ def rebuild(target, version, source_commit, repo):
     pbf = Path(region_plan['input_pbf_path'])
     shutil.rmtree(Path('mapdata/dist') / target)
     # Split only for the release transport. The packed builder reads the exact original PBF.
-    if pbf.stat().st_size > ASSET_LIMIT:
+    pbf_uploads = []
+    if prefetched:
+        pbf_assets = json.loads((report_dir / 'prefetched-pbf.json').read_text())['assets']
+    elif pbf.stat().st_size > ASSET_LIMIT:
         subprocess.run(['split', '-b', str(ASSET_LIMIT), '-d', '-a', '3', str(pbf),
                         str(source_dir / f'{pbf.name}.part')], check=True)
         pbf_uploads = sorted(source_dir.glob(f'{pbf.name}.part*'))
@@ -87,7 +96,8 @@ def rebuild(target, version, source_commit, repo):
         files.append(sign_source)
     staged = stage_source(repo, source_tag, source_commit, files, manifest_path.name)
     assets = {asset['name']: asset for asset in staged['assets']}
-    pbf_assets = [assets[path.name] for path in pbf_uploads]
+    if not prefetched:
+        pbf_assets = [assets[path.name] for path in pbf_uploads]
     for path in pbf_uploads:
         if path != pbf:
             path.unlink()
@@ -107,7 +117,8 @@ def rebuild(target, version, source_commit, repo):
                  'source_release_tag': label, 'source_draft_tag': source_tag, 'source_release_id': staged['id'],
                  'source_release_url': staged['html_url'], 'source_manifest_document': manifest,
                  'source_manifest_asset': assets[manifest_path.name], 'source_bundle_version': version,
-                 'pbf_release_tag': source_tag, 'pbf_assets': pbf_assets, 'database_assets': database_assets,
+                 'pbf_release_tag': input_tag if prefetched else source_tag,
+                 'pbf_assets': pbf_assets, 'database_assets': database_assets,
                  'extras': extras, 'release_tag': f'{label}-packed-v1-{version}',
                  'bundle_version': f'{version}-packed-v1', 'manifest_file': f'{target}_manifest.json'}
         if sign_source:

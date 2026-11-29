@@ -21,6 +21,7 @@ import subprocess
 import sys
 from urllib.parse import unquote, urlparse
 
+from plan_packed_releases import download_asset
 from resolve_country_release_plan import resolve_country_release_plan
 from validate_v3_testing_bundle import validate_bundle
 
@@ -61,6 +62,44 @@ def verify_package(directory, manifest):
             raise ValueError(f'Release asset hash mismatch: {name}')
 
 
+def fetch_pinned_source(repo, release, root):
+    if not release['draft']:
+        raise ValueError('Prefetched input must be a draft')
+    assets = {item['name']: item for item in release['assets']}
+    work = root / 'mapdata/build/geofabrik-input'
+    description = download_asset(repo, assets['source-input.json'], work / 'source-input.json')
+    source = json.loads(description.read_text())
+    if source.get('format') != 'youspeed.geofabrik-input.v1':
+        raise ValueError('Unsupported Geofabrik input recipe')
+    index = download_asset(repo, assets['index-v1.json'], root / 'mapdata/build/geofabrik/index-v1.json')
+    if digest(index) != source['index_sha256']:
+        raise ValueError('Prefetched Geofabrik index differs from its pin')
+    return source, assets, work
+
+
+def materialize_pinned_source(repo, plan, source, assets, work):
+    if (source['target'] != plan['region_slug'] or source['pbf']['url'] != plan['pbf_url']
+            or source['poly']['url'] != plan['poly_url']):
+        raise ValueError('Prefetched Geofabrik origin does not match the resolved region')
+    pbf = Path(plan['input_pbf_path'])
+    poly = Path(plan['input_poly_path'])
+    names = source['pbf']['parts']
+    if not names or names != sorted(set(names)):
+        raise ValueError('Invalid prefetched PBF part order')
+    pbf.parent.mkdir(parents=True, exist_ok=True)
+    with pbf.open('xb') as destination:
+        for name in names:
+            downloaded = download_asset(repo, assets[name], work / name)
+            with downloaded.open('rb') as stream:
+                shutil.copyfileobj(stream, destination, 4 * 1024 * 1024)
+            downloaded.unlink()
+    polygon = download_asset(repo, assets[source['poly']['file']], work / source['poly']['file'])
+    polygon.replace(poly)
+    if digest(pbf) != source['pbf']['sha256'] or digest(poly) != source['poly']['sha256']:
+        raise ValueError('Prefetched Geofabrik payload differs from its pin')
+    return [assets[name] for name in names]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--target', required=True)
@@ -69,6 +108,7 @@ def main(argv=None):
     parser.add_argument('--repo', required=True)
     parser.add_argument('--build-only', action='store_true')
     parser.add_argument('--source-draft-tag', help='Use this draft tag for local manifest asset URLs')
+    parser.add_argument('--prefetched-source-tag', help='Use a GitHub draft of exact public Geofabrik inputs')
     parser.add_argument('--approved-sign-groups', type=Path,
                         default=os.environ.get('YOUSPEED_SIGN_GROUP_APPROVALS') or None,
                         help='Inspector JSON or legacy SQLite sign-group snapshot')
@@ -83,12 +123,19 @@ def main(argv=None):
         parser.error('Repository must be owner/repo')
     if args.source_draft_tag and (not args.build_only or not re.fullmatch(r'[a-z0-9][a-z0-9._-]*', args.source_draft_tag)):
         parser.error('--source-draft-tag requires --build-only and a safe release tag')
+    if args.prefetched_source_tag and (not args.build_only or not re.fullmatch(r'[a-z0-9][a-z0-9._-]*', args.prefetched_source_tag)):
+        parser.error('--prefetched-source-tag requires --build-only and a safe release tag')
     root = Path(__file__).resolve().parents[2]
     head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
     if head != args.source_commit:
         raise ValueError(f'Checkout {head} differs from pinned source {args.source_commit}')
     # All helper paths and output locations below are relative to the checkout.
     os.chdir(root)
+    prefetched = None
+    if args.prefetched_source_tag:
+        from publish_packed_release import release_info
+        release = release_info(args.repo, args.prefetched_source_tag)
+        prefetched = fetch_pinned_source(args.repo, release, root)
     plan = resolve_country_release_plan(
         repo_root=root, bundle_country=args.target,
         geofabrik_index=root / 'mapdata/build/geofabrik/index-v1.json',
@@ -99,11 +146,15 @@ def main(argv=None):
     reports.mkdir(parents=True, exist_ok=True)
     write_json(reports / 'plan.json', plan)
     pbf, poly = Path(plan['input_pbf_path']), Path(plan['input_poly_path'])
-    for path, url in ((pbf, plan['pbf_url']), (poly, plan['poly_url'])):
-        path.parent.mkdir(parents=True, exist_ok=True)
-        run('curl', '--fail', '--location', '--connect-timeout', '30', '--retry', '5',
-            '--retry-all-errors', '--retry-delay', '10',
-            '--silent', '--show-error', url, '--output', path)
+    if prefetched:
+        pbf_assets = materialize_pinned_source(args.repo, plan, *prefetched)
+        write_json(reports / 'prefetched-pbf.json', {'tag': args.prefetched_source_tag, 'assets': pbf_assets})
+    else:
+        for path, url in ((pbf, plan['pbf_url']), (poly, plan['poly_url'])):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            run('curl', '--fail', '--location', '--connect-timeout', '30', '--retry', '5',
+                '--retry-all-errors', '--retry-delay', '10',
+                '--silent', '--show-error', url, '--output', path)
     import osmium
     with osmium.io.Reader(str(pbf)) as reader:
         source_timestamp = reader.header().get('osmosis_replication_timestamp')

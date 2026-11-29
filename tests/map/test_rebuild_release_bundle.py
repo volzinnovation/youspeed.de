@@ -103,6 +103,33 @@ class VerifyPackageTests(unittest.TestCase):
 
 
 class ReleaseGateTests(unittest.TestCase):
+    def test_prefetched_extract_assembles_exact_bytes_from_pinned_assets(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            plan = {'region_slug': 'fixture', 'pbf_url': 'https://example.org/extract.osm.pbf',
+                    'poly_url': 'https://example.org/extract.poly', 'input_pbf_path': root / 'raw/extract.osm.pbf',
+                    'input_poly_path': root / 'raw/extract.poly'}
+            payloads = {'extract.osm.pbf.part000': b'first', 'extract.osm.pbf.part001': b'second',
+                        'extract.poly': b'outline'}
+            parts = [name for name in payloads if name.endswith(('000', '001'))]
+            joined = b''.join(payloads[name] for name in parts)
+            source = {'target': 'fixture', 'pbf': {'url': plan['pbf_url'], 'parts': parts,
+                                                  'sha256': hashlib.sha256(joined).hexdigest()},
+                      'poly': {'url': plan['poly_url'], 'file': 'extract.poly',
+                               'sha256': hashlib.sha256(payloads['extract.poly']).hexdigest()}}
+            assets = {name: {'name': name} for name in payloads}
+
+            def stage_asset(_repo, asset, destination):
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                destination.write_bytes(payloads[asset['name']])
+                return destination
+
+            with patch.object(rebuild, 'download_asset', side_effect=stage_asset):
+                pinned = rebuild.materialize_pinned_source('owner/maps', plan, source, assets, root / 'work')
+            self.assertEqual(pinned, [assets[name] for name in parts])
+            self.assertEqual(plan['input_pbf_path'].read_bytes(), joined)
+            self.assertEqual(plan['input_poly_path'].read_bytes(), payloads['extract.poly'])
+
     def test_failed_structural_validation_never_invokes_release_publisher(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
