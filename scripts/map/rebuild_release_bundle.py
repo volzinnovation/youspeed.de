@@ -68,6 +68,7 @@ def main(argv=None):
     parser.add_argument('--source-commit', required=True)
     parser.add_argument('--repo', required=True)
     parser.add_argument('--build-only', action='store_true')
+    parser.add_argument('--source-draft-tag', help='Use this draft tag for local manifest asset URLs')
     parser.add_argument('--approved-sign-groups', type=Path,
                         default=os.environ.get('YOUSPEED_SIGN_GROUP_APPROVALS') or None,
                         help='Inspector JSON or legacy SQLite sign-group snapshot')
@@ -80,6 +81,8 @@ def main(argv=None):
         parser.error('Source commit must be a full SHA')
     if not re.fullmatch(r'[\w.-]+/[\w.-]+', args.repo):
         parser.error('Repository must be owner/repo')
+    if args.source_draft_tag and (not args.build_only or not re.fullmatch(r'[a-z0-9][a-z0-9._-]*', args.source_draft_tag)):
+        parser.error('--source-draft-tag requires --build-only and a safe release tag')
     root = Path(__file__).resolve().parents[2]
     head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
     if head != args.source_commit:
@@ -114,7 +117,7 @@ def main(argv=None):
     settlement = iso2 in {'DE', 'FR', 'CH'}
     build = [sys.executable, 'scripts/map/build_spatialite_v3.py', '--v1-dist',
              f'mapdata/dist/{region}', '--out-db', db, '--input-pbf', pbf,
-             '--corridor-mode', 'none', '--country-code', iso2,
+             '--build-upcoming-path', '--corridor-mode', 'none', '--country-code', iso2,
              '--build-way-links', '--way-links-schema', 'detailed']
     if settlement:
         build.append('--build-settlement-context')
@@ -140,7 +143,7 @@ def main(argv=None):
                '--delta-index', delta, '--delta-index-file-name', delta.name,
                '--min-app-version', '1.1.1' if iso2 == 'FR' else '1.1' if settlement else '1.0.0',
                '--github-owner', owner, '--github-repo', repo,
-               '--github-release-tag', plan['bundle_release_tag_default']]
+               '--github-release-tag', args.source_draft_tag or plan['bundle_release_tag_default']]
     if plan['penalty_rules_source_path']:
         publish += ['--penalty-rules', plan['penalty_rules_source_path'],
                     '--penalty-rules-file-name', f'{prefix}_{plan["penalty_rules_file_name"]}']
@@ -155,6 +158,8 @@ def main(argv=None):
     write_json(reports / 'validation.json', report)
     if not report['ready']:
         raise ValueError(f'Bundle failed structural validation: {report["errors"]}')
+    if manifest.get('source', {}).get('upcoming_path', {}).get('road_snapshot_sha256') != source_hash:
+        raise ValueError('Bundle manifest is missing lookahead for the pinned road snapshot')
     verify_package(package, manifest)
     if manifest.get('db_parts'):
         # The publisher retains its unsplit staging gzip; GitHub accepts only

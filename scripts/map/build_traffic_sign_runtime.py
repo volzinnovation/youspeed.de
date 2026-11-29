@@ -27,6 +27,14 @@ MAX_DISTANCE_M = 30.0
 MAX_BEARING_ERROR = 35.0
 
 
+def road_snapshot_sha256(path):
+    checksum = hashlib.sha256()
+    with Path(path).open('rb') as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b''):
+            checksum.update(chunk)
+    return checksum.hexdigest()
+
+
 def geodesic_length(a,b):
     lat1,lat2=map(math.radians,(a[0],b[0]))
     dlat=lat2-lat1;dlon=math.radians(b[1]-a[1])
@@ -519,6 +527,24 @@ def inventory_pictogram(literal, mapping, artworks):
     return mapping.get(literal, {})
 
 
+def install_schema(db):
+    for statement in (ROOT/'mapdata/spec/traffic_sign_runtime_v1.sql').read_text().split(';'):
+        if statement.strip():
+            db.execute(statement)
+
+
+def build_road_context(db, meta, road_sha):
+    """Supply directed road context for lookahead where there is no sign feed."""
+    install_schema(db)
+    import_directions(db, meta)
+    report = {'format': 'youspeed.traffic-sign-runtime.v1', 'version': VERSION,
+              'signs': 0, 'source_snapshots': {}, 'inventory_scope': 'road_context_only'}
+    db.executemany('INSERT INTO traffic_sign_capability VALUES(?,?)', [
+        ('version', VERSION), ('inventory_scope', 'road_context_only'),
+        ('road_snapshot_sha256', road_sha), ('report_json', compact(report)),
+    ])
+
+
 def build_runtime(db,meta,audit_path=None):
     import openlr
     if not callable(openlr.binary_decode):
@@ -538,14 +564,10 @@ def build_runtime(db,meta,audit_path=None):
         road_path=Path(road_path) if road_path else None
         if road_path and not road_path.is_absolute():road_path=ROOT/road_path
         if road_path and road_path.is_file():
-            hasher=hashlib.sha256()
-            with Path(road_path).open('rb') as source_file:
-                while chunk:=source_file.read(1024*1024):hasher.update(chunk)
-            road_sha=hasher.hexdigest()
+            road_sha=road_snapshot_sha256(road_path)
     db.execute('SAVEPOINT traffic_sign_runtime_build')
     try:
-        for statement in (ROOT/'mapdata/spec/traffic_sign_runtime_v1.sql').read_text().split(';'):
-            if statement.strip():db.execute(statement)
+        install_schema(db)
         for table in ('traffic_sign_rule_path','traffic_sign_way_rule','traffic_sign_association','traffic_sign_lane','traffic_sign_way_direction','traffic_sign_runtime','traffic_sign_capability'):
             db.execute(f'DELETE FROM {table}')
         db.execute("DELETE FROM traffic_sign_source WHERE source_id='osm-settlement'")

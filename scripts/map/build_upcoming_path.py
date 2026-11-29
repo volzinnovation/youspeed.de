@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
-import hashlib
 import json
 import math
 from pathlib import Path
@@ -17,7 +16,7 @@ import sys
 
 import osmium
 
-from build_traffic_sign_runtime import way_direction
+from build_traffic_sign_runtime import road_snapshot_sha256 as sha256, way_direction
 
 ROOT = Path(__file__).resolve().parents[2]
 GEOMETRY = 'source_vertices_spherical_6371000m_v1'
@@ -30,14 +29,6 @@ def distance(a, b):
     lat1, lon1, lat2, lon2 = map(math.radians, (*a, *b))
     value = math.sin((lat2-lat1)/2)**2 + math.cos(lat1)*math.cos(lat2)*math.sin((lon2-lon1)/2)**2
     return 6371000.0 * 2 * math.asin(min(1.0, math.sqrt(value)))
-
-
-def sha256(path):
-    value = hashlib.sha256()
-    with Path(path).open('rb') as source:
-        while chunk := source.read(1024*1024):
-            value.update(chunk)
-    return value.hexdigest()
 
 
 class Incidence(osmium.SimpleHandler):

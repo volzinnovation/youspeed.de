@@ -255,6 +255,7 @@ jobs:
           echo "needs_publish=1" >> "${GITHUB_OUTPUT}"
 
       - name: Build v1 Artifacts And DB
+        id: bundle_db
         if: steps.compare.outputs.needs_publish == '1'
         run: |
           scripts/map/build_region_artifacts.sh \
@@ -267,7 +268,9 @@ jobs:
             --v1-dist "mapdata/dist/${REGION}" \
             --out-db "mapdata/dist-v3/${REGION}/speeds_v3.sqlite" \
             --input-pbf "${INPUT_PBF}" \
+            --build-upcoming-path \
             --corridor-mode none
+          echo "delivery=full" >> "${GITHUB_OUTPUT}"
 
       - name: Regression Check (paper benchmark smoke contract)
         if: steps.compare.outputs.needs_publish == '1'
@@ -281,7 +284,7 @@ jobs:
             --out-json "mapdata/reports/${REGION}-v3-release-regression.json"
 
       - name: Build New Incremental Delta (If Possible)
-        if: steps.compare.outputs.needs_publish == '1'
+        if: steps.compare.outputs.needs_publish == '1' && steps.bundle_db.outputs.delivery != 'full'
         id: delta
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -365,7 +368,7 @@ jobs:
           mkdir -p "${BUNDLE_DIR}"
           release_base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${{ steps.params.outputs.release_tag }}"
           existing_args=()
-          if [[ -f "/tmp/karlsruhe-prev/${DELTA_INDEX_ASSET}" ]]; then
+          if [[ "${{ steps.bundle_db.outputs.delivery }}" != "full" && -f "/tmp/karlsruhe-prev/${DELTA_INDEX_ASSET}" ]]; then
             existing_args=(--existing-index "/tmp/karlsruhe-prev/${DELTA_INDEX_ASSET}")
           fi
 

@@ -60,6 +60,7 @@ class GenerateV3CountryBundlesPlanTests(unittest.TestCase):
         self.assertIn(str(REPO_ROOT / "shared/Rules/FRA-rules.json"), commands[2])
         self.assertEqual(commands[1][commands[1].index("--country-code") + 1], "FR")
         self.assertIn("--build-way-links", commands[1])
+        self.assertIn("--build-upcoming-path", commands[1])
         self.assertEqual(commands[1][commands[1].index("--way-links-schema") + 1], "detailed")
 
     def test_swiss_bundle_includes_detailed_links_and_rules_with_settlement_opt_in(self):
@@ -140,6 +141,7 @@ class GenerateV3CountryBundlesPlanTests(unittest.TestCase):
                 )
                 command = result.stdout.splitlines()
                 self.assertEqual("--build-settlement-context" in command, expected_settlement)
+                self.assertIn("--build-upcoming-path", command)
                 self.assertEqual("--build-way-links" in command, expected_links)
                 self.assertEqual(command[command.index("--country-code") + 1], iso2)
                 if expected_links:

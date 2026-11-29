@@ -1105,7 +1105,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--approved-sign-groups", type=Path, help="Inspector JSON or legacy SQLite sign-group snapshot")
     parser.add_argument("--approved-sign-coverage", type=Path, help="Coverage .poly of the target bundle")
     parser.add_argument("--build-traffic-sign-runtime", action="store_true", help="Build optional directed traffic-sign runtime overlay; requires --traffic-sign-geojson and its decoder dependencies")
-    parser.add_argument("--build-upcoming-path", action="store_true", help="Build conservative source-node lookahead topology; requires --build-traffic-sign-runtime and --input-pbf")
+    parser.add_argument("--build-upcoming-path", action="store_true", help="Build source-node lookahead from --input-pbf, including without a sign inventory")
     parser.add_argument("--build-settlement-context", action="store_true", help="Build opt-in directed settlement context from original PBF")
     parser.add_argument("--country-code", default="DE", help="Two-letter ISO country code for settlement context")
     parser.add_argument("--settlement-geometry-tolerance-m", type=float, default=2.0, help="Metric topology-preserving polygon simplification tolerance")
@@ -1144,8 +1144,8 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
-    if args.build_upcoming_path and (not args.build_traffic_sign_runtime or not args.input_pbf):
-        print("--build-upcoming-path requires --build-traffic-sign-runtime and --input-pbf", file=sys.stderr)
+    if args.build_upcoming_path and not args.input_pbf:
+        print("--build-upcoming-path requires --input-pbf", file=sys.stderr)
         return 1
     if args.build_traffic_sign_runtime:
         if not args.traffic_sign_geojson:
@@ -1918,8 +1918,10 @@ def main() -> int:
     ):
         conn.execute("INSERT OR REPLACE INTO metadata(key, value) VALUES(?, ?)", (key, value))
 
+    from build_traffic_sign_runtime import road_snapshot_sha256
     from conditional_speed_rules import build as build_conditional_speed_rules
-    conditional_rules = build_conditional_speed_rules(conn, ways_meta, str(input_pbf or ""))
+    road_sha = road_snapshot_sha256(input_pbf) if input_pbf else ""
+    conditional_rules = build_conditional_speed_rules(conn, ways_meta, road_sha)
     print(f"Conditional road-speed rules: {conditional_rules}", file=sys.stderr)
 
     if args.build_settlement_context:
@@ -1936,6 +1938,9 @@ def main() -> int:
         from build_traffic_sign_runtime import build_runtime
         runtime = build_runtime(conn, v1_dist / "ways.meta")
         print(f"Traffic-sign runtime: {runtime}", file=sys.stderr)
+    elif args.build_upcoming_path:
+        from build_traffic_sign_runtime import build_road_context
+        build_road_context(conn, ways_meta, road_sha)
     if args.approved_sign_groups:
         from approved_sign_groups import import_approved, read_approved
         region = v1_dist.name

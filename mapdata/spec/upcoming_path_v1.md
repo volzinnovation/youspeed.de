@@ -6,6 +6,14 @@ Clients require `version=1`, `completeness=complete`, and
 `road_snapshot_sha256` must match `traffic_sign_capability.road_snapshot_sha256`.
 Missing, malformed or unknown capability disables cross-segment lookahead.
 
+Full v3 release builds generate this topology for each region. Regions without
+a directed sign inventory use the same road-direction and source-snapshot
+contract, with empty physical-sign tables. Their previews can use explicit
+numeric OSM road boundaries. `road_speed_source_tag.source_snapshot` records the
+SHA-256 of the PBF used for generation. Packed builds preserve the capability
+from their v3 input, so a packed refresh needs a newly generated v3 source to
+gain lookahead.
+
 The builder reads the pinned original PBF. Every source `highway` way contributes
 node incidence, including roads omitted from the bundle. Source OSM node identity
 is authoritative: coincident coordinates do not connect different source nodes.

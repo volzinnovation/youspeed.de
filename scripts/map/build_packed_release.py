@@ -214,12 +214,13 @@ def verify_logical_tables(original, context_path, geometry_path, generation=None
                 'every_original_geometry_text_exact':True,'geometry_rows':count,'tables':tables}
 
 
-def build_one(plan, entry, workspace, *, prefer_local_bw=True, retain_work=False, approval_database=None):
+def build_one(plan, entry, workspace, *, prefer_local_bw=True, retain_work=False, approval_database=None,
+              local_pbf=None):
     started=time.monotonic();repo=plan['repo'];tag=entry['release_tag'];region=entry['region']
     approvals = None
     if approval_database is not None:
         approvals = approved_sign_groups.read_approved(approval_database, region)
-    elif region == approved_sign_groups.LIVE_BUNDLE:
+    elif region == approved_sign_groups.LIVE_BUNDLE and not entry.get('fresh_source'):
         approvals = approved_sign_groups.read_live_approved()
         print(f'INSPECTOR APPROVALS {region}: {len(approvals)} approved group(s)', flush=True)
     target=Path(workspace)/entry['source_release_tag'];work=target/'work';output=target/'bundle'
@@ -268,7 +269,7 @@ def build_one(plan, entry, workspace, *, prefer_local_bw=True, retain_work=False
         import_approvals = approvals is not None and (bool(approvals) or approved_sign_groups.already_imported(original))
         restricted = vehicle_speed_signs.restricted_inventory_signs(original) if original.execute(
             "SELECT 1 FROM sqlite_schema WHERE name='traffic_sign_way_rule'").fetchone() else {}
-    if import_approvals or restricted:
+    if import_approvals or (restricted and not entry.get('fresh_source')):
         poly = download_asset(repo, entry['extras']['poly'], work/entry['extras']['poly']['name']) if approvals else None
         reviewed_source = work/'source-with-sign-reviews.sqlite'
         with tempfile.TemporaryDirectory(prefix='reviewed-source-', dir=work) as directory:
@@ -294,7 +295,9 @@ def build_one(plan, entry, workspace, *, prefer_local_bw=True, retain_work=False
         verification=verify_logical_tables(original,context,geometry,entry['bundle_version'])
     else:build_context(source,geometry,context,source_sha,entry['bundle_version'])
     print('SIGN NODES',region,flush=True)
-    if source_override:
+    if local_pbf is not None:
+        pbf = local_pbf
+    elif source_override:
         pbf=Path('mapdata/raw/baden-wuerttemberg-260913.osm.pbf')
     else:
         pbf_paths=[download_asset(repo,a,work/a['name']) for a in entry['pbf_assets']]
@@ -312,6 +315,10 @@ def build_one(plan, entry, workspace, *, prefer_local_bw=True, retain_work=False
     require(source_nodes.get('schema')=='youspeed.generic-sign-nodes.v1' and
             source_nodes.get('source_sqlite_sha256')==source_sha and
             source_nodes.get('source_pbf_sha256')==digest(pbf), 'Cached node JSON source provenance mismatch')
+    if entry.get('fresh_source'):
+        metadata = source_manifest['source']
+        require(source_nodes['source_pbf_sha256'] == metadata['pbf_sha256'] == metadata['upcoming_path']['road_snapshot_sha256'],
+                'Pinned PBF, source manifest and lookahead topology differ')
     if nodes.exists():validate_node_pack_binding(node_json,nodes)
     else:pack_nodes(node_json,nodes)
     print('VERIFY',region,flush=True)
