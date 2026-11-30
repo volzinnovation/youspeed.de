@@ -73,6 +73,8 @@ def rebuild(target, version, source_commit, repo, checkpoint=None):
                '--build-only', '--source-draft-tag', source_tag]
     if prefetched:
         command.extend(['--prefetched-source-tag', input_tag])
+    if target == 'germany' and checkpoint is not None:
+        command.append('--legacy-national-settlement')
     subprocess.run(command, check=True)
     region_plan = json.loads((report_dir / 'plan.json').read_text())
     require(region_plan['region_slug'] == target, 'Region changed during source resolution')

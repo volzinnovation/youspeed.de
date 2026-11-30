@@ -109,6 +109,8 @@ def main(argv=None):
     parser.add_argument('--build-only', action='store_true')
     parser.add_argument('--source-draft-tag', help='Use this draft tag for local manifest asset URLs')
     parser.add_argument('--prefetched-source-tag', help='Use a GitHub draft of exact public Geofabrik inputs')
+    parser.add_argument('--legacy-national-settlement', action='store_true',
+                        help='Keep the existing nationwide Germany bundle’s legacy settlement fallback')
     parser.add_argument('--approved-sign-groups', type=Path,
                         default=os.environ.get('YOUSPEED_SIGN_GROUP_APPROVALS') or None,
                         help='Inspector JSON or legacy SQLite sign-group snapshot')
@@ -125,6 +127,8 @@ def main(argv=None):
         parser.error('--source-draft-tag requires --build-only and a safe release tag')
     if args.prefetched_source_tag and (not args.build_only or not re.fullmatch(r'[a-z0-9][a-z0-9._-]*', args.prefetched_source_tag)):
         parser.error('--prefetched-source-tag requires --build-only and a safe release tag')
+    if args.legacy_national_settlement and (args.target != 'germany' or not args.build_only):
+        parser.error('--legacy-national-settlement applies only to a staged nationwide Germany build')
     root = Path(__file__).resolve().parents[2]
     head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
     if head != args.source_commit:
@@ -166,7 +170,7 @@ def main(argv=None):
     run('bash', 'scripts/map/build_region_artifacts.sh', '--region', region,
         '--input', pbf, '--engine', 'pyosmium')
     db = Path('mapdata/dist-v3') / region / 'speeds_v3.sqlite'
-    settlement = iso2 in {'DE', 'FR', 'CH'}
+    settlement = iso2 in {'DE', 'FR', 'CH'} and not args.legacy_national_settlement
     build = [sys.executable, 'scripts/map/build_spatialite_v3.py', '--v1-dist',
              f'mapdata/dist/{region}', '--out-db', db, '--input-pbf', pbf,
              '--build-upcoming-path', '--corridor-mode', 'none', '--country-code', iso2,
