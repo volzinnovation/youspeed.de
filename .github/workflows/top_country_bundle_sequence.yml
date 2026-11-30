@@ -70,6 +70,7 @@ jobs:
       contents: read
     outputs:
       targets: ${{ steps.plan.outputs.targets }}
+      national_targets: ${{ steps.plan.outputs.national_targets }}
       version: ${{ steps.plan.outputs.version }}
     steps:
       - uses: actions/checkout@v4
@@ -94,6 +95,7 @@ jobs:
                                     os.environ['GITHUB_RUN_ATTEMPT']).lower()
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               print('targets=' + json.dumps(targets, separators=(',', ':')), file=output)
+              print('national_targets=' + json.dumps([target for target in targets if target in {'germany', 'united-kingdom'}]), file=output)
               print('version=' + version, file=output)
           print(f'{len(targets)} canonical regions for {version}')
           PY
@@ -129,8 +131,66 @@ jobs:
         run: python3 -m pip install -r scripts/map/requirements-sign-inventory.txt
       - name: Rebuild and stage source and packed drafts
         run: |
+          flags=()
+          if [[ "$TARGET" == germany || "$TARGET" == united-kingdom ]]; then
+            flags+=(--checkpoint-source mapdata/build/fresh-national-source)
+          fi
           python3 scripts/map/rebuild_packed_region.py --target "$TARGET" --version "$BUNDLE_VERSION" \
-            --source-commit "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
+            --source-commit "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" "${flags[@]}"
+      - uses: actions/upload-artifact@v4
+        if: ${{ matrix.target == 'germany' || matrix.target == 'united-kingdom' }}
+        with:
+          name: fresh-national-source-${{ matrix.target }}
+          path: mapdata/build/fresh-national-source/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+          overwrite: true
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: fresh-packed-${{ matrix.target }}
+          path: mapdata/reports/full-refresh/${{ matrix.target }}/
+          if-no-files-found: warn
+          overwrite: true
+
+  fresh-packed-national-stage:
+    needs: [fresh-packed-plan, fresh-packed-region]
+    if: ${{ !cancelled() && inputs.full_refresh && inputs.packed_refresh && needs.fresh-packed-plan.outputs.national_targets != '[]' && needs.fresh-packed-plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJson(needs.fresh-packed-plan.outputs.national_targets) }}
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PYTHONUNBUFFERED: "1"
+      TARGET: ${{ matrix.target }}
+      BUNDLE_VERSION: ${{ needs.fresh-packed-plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          docker image prune -af >/dev/null 2>&1 || true
+          df -h
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install packed build dependencies
+        run: python3 -m pip install osmium==4.3.0
+      - uses: actions/download-artifact@v4
+        with:
+          name: fresh-national-source-${{ matrix.target }}
+          path: mapdata/build/fresh-national-source
+      - name: Verify checkpoint and stage source and packed drafts
+        run: |
+          python3 scripts/map/rebuild_packed_region.py --target "$TARGET" --version "$BUNDLE_VERSION" \
+            --source-commit "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" \
+            --resume-source mapdata/build/fresh-national-source
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:
@@ -140,8 +200,8 @@ jobs:
           overwrite: true
 
   fresh-packed-sources:
-    needs: [fresh-packed-plan, fresh-packed-region]
-    if: ${{ inputs.full_refresh && inputs.packed_refresh }}
+    needs: [fresh-packed-plan, fresh-packed-region, fresh-packed-national-stage]
+    if: ${{ !cancelled() && inputs.full_refresh && inputs.packed_refresh && needs.fresh-packed-region.result == 'success' && (needs.fresh-packed-national-stage.result == 'success' || needs.fresh-packed-national-stage.result == 'skipped') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
