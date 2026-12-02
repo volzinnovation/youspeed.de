@@ -30,6 +30,7 @@ def snapshot_files(profile):
     artwork = ARTWORK
     for country in sorted(COUNTRIES):
         yield TSR / f"prolix-{country.lower()}-class-catalog-v1.json"
+        yield TSR / "sign-mappings" / f"{country}.json"
     if profile == "analytics":
         yield artwork / "sources/panoramax-country-code-mapping-v1.json"
     elif profile == "inspector":

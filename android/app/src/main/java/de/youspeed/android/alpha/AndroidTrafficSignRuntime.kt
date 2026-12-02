@@ -112,9 +112,7 @@ internal object AndroidTrafficSignModelPackLoader {
         require(detectorArtifact.outputSchema == "yolo_raw_xywh_class_scores_v1")
         require(classifierArtifact.outputSchema == "classification_probabilities_v1")
 
-        val displayCatalog = assets.open(TrafficSignDisplayCatalog.assetPath(normalizedCountry)).bufferedReader().use {
-            TrafficSignDisplayCatalog.decode(it.readText(), expectedCountryCode = normalizedCountry)
-        }
+        val displayCatalog = TrafficSignDisplayCatalog.bundled(assets, normalizedCountry)
         require(displayCatalog.checkpointSha256 == classifierComponent.sourceCheckpoint.sha256) {
             "TSR class catalog does not match the classifier checkpoint"
         }

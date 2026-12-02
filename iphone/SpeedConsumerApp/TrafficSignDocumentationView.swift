@@ -9,8 +9,10 @@ enum TrafficSignDocumentationHTML {
         var catalogs: [[String: Any]] = []
         var images: [String: String] = [:]
         for country in TrafficSignModelPackSelection.bundledCountryCodes.sorted() {
-            guard let url = bundle.url(forResource: "prolix-\(country.lowercased())-class-catalog-v1", withExtension: "json") else { continue }
-            let catalog = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+            let data = try TrafficSignPresentationCatalog.bundledProjection(country: country, bundle: bundle, documentation: true)
+            guard let catalog = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
             catalogs.append(catalog)
             for sign in catalog["signs"] as? [[String: Any]] ?? [] where sign["display_eligible"] as? Bool == true {
                 guard let path = sign["image_path"] as? String, path.hasPrefix("tsr/sign-pictograms/"), path.hasSuffix(".png"), !path.split(separator: "/").contains(".."), images[path] == nil else { continue }

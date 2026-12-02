@@ -36,6 +36,7 @@
   function render(){cards.replaceChildren();const catalog=catalogs.find(c=>c.country===country.value),entries=signs(catalog,search.value);count.textContent=names.of(country.value)+' · '+entries.length;
     for(const sign of entries){const card=el('article');card.className='sign';const image=el('img');image.src=input.images[sign.image_path];image.alt=sign.label?.[lang]||sign.label?.en||sign.sign_code;image.loading='lazy';image.width=104;image.height=104;
       card.append(image,el('h2',sign.label?.[lang]||sign.label?.en||sign.sign_code),el('code',sign.sign_code));
+      if(sign.pictogram_kind==='example')card.append(el('p',t.example));
       const list=el('dl');list.setAttribute('aria-label',t.spoken);
       for(const language of languages){const phrase=spoken(sign,language),value=el('dd',phrase||t.silent);value.lang=phrase?language:locale;list.append(el('dt',languageNames[language]),value);}
       card.append(list);cards.append(card);

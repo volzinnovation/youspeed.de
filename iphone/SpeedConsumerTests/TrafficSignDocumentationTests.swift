@@ -51,7 +51,7 @@ final class ExpandedDEClassifierTests: XCTestCase {
 }
 
 final class TrafficSignDocumentationTests: XCTestCase {
-    func testReferenceReadsEveryNationalCatalogWithOriginalPictogramsAndSpeech() throws {
+    func testReferenceUsesTheCoreMappingWithOriginalPictogramsAndSpeech() throws {
         let html = try TrafficSignDocumentationHTML.make(activeCountry: "NLD", locale: "fr")
         let marker = "window.trafficSignDocumentationInput="
         let start = try XCTUnwrap(html.range(of: marker)).upperBound
@@ -63,9 +63,24 @@ final class TrafficSignDocumentationTests: XCTestCase {
         let images = input["images"] as! [String: String]
         for catalog in catalogs {
             let code = catalog["country"] as! String
-            let sourceURL = try XCTUnwrap(Bundle.main.url(forResource: "prolix-\(code.lowercased())-class-catalog-v1", withExtension: "json"))
-            let original = try JSONSerialization.jsonObject(with: Data(contentsOf: sourceURL)) as! NSDictionary
-            XCTAssertEqual(catalog as NSDictionary, original)
+            let sourceURL = try XCTUnwrap(Bundle.main.url(forResource: code, withExtension: "json", subdirectory: "sign-mappings"))
+            let mapping = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: sourceURL)) as? [String: Any])
+            let expected = try XCTUnwrap(mapping["signs"] as? [[String: Any]])
+            let actual = try XCTUnwrap(catalog["signs"] as? [[String: Any]])
+            XCTAssertEqual(actual.compactMap { $0["class_id"] as? String }, expected.compactMap { $0["class_id"] as? String })
+            for (sign, source) in zip(actual, expected) {
+                XCTAssertEqual(sign["display_eligible"] as? Bool, source["reference_eligible"] as? Bool)
+                XCTAssertEqual(sign["label"] as? [String: String], source["label"] as? [String: String])
+                if source["reference_eligible"] as? Bool == true {
+                    XCTAssertEqual(sign["image_path"] as? String, source["image_path"] as? String)
+                }
+            }
+            if code == "DE" {
+                XCTAssertNotNil(images["tsr/sign-pictograms/national/DE/png/de-108-12.png"])
+                XCTAssertNotNil(images["tsr/sign-pictograms/national/DE/png/de-110-12.png"])
+                let stop = try XCTUnwrap(actual.first { $0["class_id"] as? String == "stop" })
+                XCTAssertNotNil((stop["speech"] as? [String: String])?["de"])
+            }
             for sign in catalog["signs"] as! [[String: Any]] where sign["display_eligible"] as? Bool == true {
                 let path = sign["image_path"] as! String
                 let encoded = try XCTUnwrap(images[path])
@@ -75,6 +90,28 @@ final class TrafficSignDocumentationTests: XCTestCase {
             }
         }
     }
+
+    func testLiveProjectionKeepsModelOrderAndApprovedArtwork() throws {
+        for country in ["BE", "CH", "DE", "FR", "NL"] {
+            let modelURL = try XCTUnwrap(Bundle.main.url(forResource: "prolix-\(country.lowercased())-class-catalog-v1", withExtension: "json"))
+            let old = try JSONDecoder().decode(TrafficSignPresentationCatalog.self, from: Data(contentsOf: modelURL))
+            let data = try TrafficSignPresentationCatalog.bundledProjection(country: country, bundle: .main, documentation: false)
+            let current = try JSONDecoder().decode(TrafficSignPresentationCatalog.self, from: data)
+            XCTAssertEqual(current.classLabels, old.classLabels)
+            XCTAssertEqual(current.classifierCheckpointSHA256, old.classifierCheckpointSHA256)
+            for sign in old.signs where sign.displayEligible {
+                XCTAssertEqual(current.sign(for: sign.classID), sign, sign.classID)
+            }
+        }
+        let packURL = try XCTUnwrap(Bundle.main.url(forResource: "DE.panoramax-bootstrap", withExtension: "tsrmodelpack", subdirectory: "TSRModelPacks"))
+        let pack = try TrafficSignPackJSON.decoder().decode(TrafficSignModelPackManifest.self,
+            from: Data(contentsOf: packURL.appendingPathComponent("manifest.json")))
+        let german = try XCTUnwrap(TrafficSignPresentationCatalog.bundled())
+        XCTAssertEqual(german.classLabels, pack.classMapping.map(\.classId))
+        XCTAssertNil(german.sign(for: "hazard:incline")?.imagePath)
+        XCTAssertNil(german.sign(for: "maxspeed:25")?.imagePath)
+    }
+
 }
 
 final class InventorySpeedEndPictogramTests: XCTestCase {
@@ -90,7 +127,7 @@ final class InventorySpeedEndPictogramTests: XCTestCase {
     func testExactCurveBoardReferenceDoesNotInferRedArrowCameraDirection() throws {
         let catalog = try XCTUnwrap(TrafficSignPresentationCatalog.bundled())
         let exact = try XCTUnwrap(catalog.sign(forInventory: inventory(code: "DE:625-20", pictogramCode: "DE:625-20")))
-        XCTAssertEqual(exact.imagePath, "tsr/sign-pictograms/png/de-625-20.png")
+        XCTAssertEqual(exact.imagePath, "tsr/sign-pictograms/national/DE/png/de-625-20.png")
         XCTAssertEqual(exact.localizedLabel(language: "de"), "Richtungstafel in Kurven – rechtsweisend")
         XCTAssertNotNil(exact.imageURL())
         XCTAssertFalse(catalog.canRecognize("DE:625-20"))
@@ -121,7 +158,7 @@ final class InventorySpeedEndPictogramTests: XCTestCase {
         for source in ["mobidata-bw-vzk", "osm"] {
             let sign = catalog.sign(forInventory: inventory(code: "DE:278", value: 70,
                 status: "parsed_source_value", unit: "km/h", source: source))
-            XCTAssertEqual(sign?.imagePath, "tsr/sign-pictograms/png/de-278-70.png")
+            XCTAssertEqual(sign?.imagePath, "tsr/sign-pictograms/national/DE/png/de-278-70.png")
         }
         XCTAssertEqual(catalog.sign(forInventory: inventory(code: "DE:278-30", value: 70,
             status: "parsed_source_value", pictogramCode: "DE:278-70"))?.signCode, "DE:278-30")
@@ -138,7 +175,7 @@ final class InventorySpeedEndPictogramTests: XCTestCase {
                             inventory(code: "DE:278", value: 30, status: "missing_value", source: source)] {
                 let fallback = try XCTUnwrap(catalog.sign(forInventory: missing))
                 XCTAssertEqual(fallback.signCode, "DE:278")
-                XCTAssertEqual(fallback.imagePath, "tsr/sign-pictograms/png/de-282.png")
+                XCTAssertEqual(fallback.imagePath, "tsr/sign-pictograms/national/DE/png/de-282.png")
                 XCTAssertNotNil(fallback.imageURL())
                 XCTAssertFalse(catalog.canRecognize("DE:278"))
             }

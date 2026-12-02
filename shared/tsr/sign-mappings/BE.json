@@ -1,0 +1,4007 @@
+{
+  "schema_version": 1,
+  "country": "BE",
+  "source": {},
+  "csv_sha256": "a0ff049b74e863b7577f44f3429ac6920fcb4e389f450a95563aa6d633201682",
+  "class_labels": [
+    "arrow:other:red",
+    "arrow_left",
+    "arrow_left_down",
+    "arrow_right",
+    "arrow_right_down",
+    "arrow_through",
+    "arrow_turn_left",
+    "arrow_turn_left_through",
+    "arrow_turn_right",
+    "arrow_turn_right_through",
+    "bad",
+    "bad:back",
+    "bad:buildings",
+    "bad:round",
+    "bad:windows",
+    "bicycle:end",
+    "bicycle:priority",
+    "bicycle:priority:end",
+    "bicycle:start",
+    "bicycle_crossing",
+    "bike_route",
+    "bothways",
+    "bus:lane",
+    "city:end",
+    "city:start",
+    "give_way",
+    "hazard",
+    "hazard:airport",
+    "hazard:animals",
+    "hazard:bicycle",
+    "hazard:bothways",
+    "hazard:bump",
+    "hazard:bumps",
+    "hazard:crossing",
+    "hazard:gravel",
+    "hazard:incline",
+    "hazard:intersection",
+    "hazard:intersection:left",
+    "hazard:intersection:right",
+    "hazard:left_turn",
+    "hazard:level_crossing",
+    "hazard:moving_bridge",
+    "hazard:narrow_both",
+    "hazard:narrow_left",
+    "hazard:narrow_right",
+    "hazard:other",
+    "hazard:pedestrian_crossing",
+    "hazard:right_turn",
+    "hazard:road_works",
+    "hazard:rocks",
+    "hazard:roundabout",
+    "hazard:school",
+    "hazard:slippery",
+    "hazard:traffic_signal",
+    "hazard:train",
+    "hazard:wild_animals",
+    "hazard:wind",
+    "hazard:zigzag",
+    "hazard:zigzag:left",
+    "lanes",
+    "maxheight",
+    "maxlength",
+    "maxspeed:10",
+    "maxspeed:100",
+    "maxspeed:15",
+    "maxspeed:20",
+    "maxspeed:30",
+    "maxspeed:5",
+    "maxspeed:50",
+    "maxspeed:60",
+    "maxspeed:70",
+    "maxspeed:80",
+    "maxspeed:90",
+    "maxspeed:end",
+    "maxweight",
+    "maxwidth",
+    "motorway:end",
+    "motorway:start",
+    "no:end",
+    "no:other",
+    "no:other:dog",
+    "no:other:smoking",
+    "no_agriculture",
+    "no_bicycle",
+    "no_bus",
+    "no_car",
+    "no_car_bicycle",
+    "no_dangerous",
+    "no_entry",
+    "no_exit",
+    "no_hgv",
+    "no_horse",
+    "no_moped",
+    "no_motorcycle",
+    "no_overtaking",
+    "no_overtaking:end",
+    "no_overtaking:hgv",
+    "no_parking",
+    "no_parking:1-15",
+    "no_parking:16-31",
+    "no_pedestrian",
+    "no_stop",
+    "no_turn:left",
+    "no_turn:right",
+    "no_u_turn",
+    "no_way",
+    "oneway",
+    "other",
+    "other:multi",
+    "parking",
+    "parking:bus",
+    "parking:car",
+    "parking:charging",
+    "parking:disabled",
+    "parking:disc",
+    "parking:hgv",
+    "parking:motorhome",
+    "parking:sidewalk",
+    "pedestrian:start",
+    "pedestrian_bicycle:designated",
+    "pedestrian_bicycle:start",
+    "pedestrian_crossing",
+    "priority:backward",
+    "priority:end",
+    "priority:forward",
+    "priority:start",
+    "road_works:end",
+    "roundabout",
+    "stop",
+    "traffic_calming",
+    "traffic_signal",
+    "trunk:end",
+    "trunk:start",
+    "zone:30",
+    "zone:30:end",
+    "zone:50",
+    "zone:50:end",
+    "zone:low_emission",
+    "zone:no_hgv",
+    "zone:no_parking",
+    "zone:no_parking:end",
+    "zone:other",
+    "zone:other:end"
+  ],
+  "signs": [
+    {
+      "sign_code": "D1c",
+      "national_codes": [
+        "BE:D1c"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-d1c.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "D1c",
+      "class_id": "arrow_left_down",
+      "label": {
+        "de": "Rechts abbiegen",
+        "en": "Turn right ahead",
+        "fr": "Tourner à droite",
+        "nl": "Rechtsaf"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "D1c",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "D1g",
+      "national_codes": [
+        "BE:D1g"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-d1g.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "D1g",
+      "class_id": "arrow_left",
+      "label": {
+        "de": "Hier rechts",
+        "en": "Turn right here",
+        "fr": "Tourner ici à droite",
+        "nl": "Hier rechtsaf"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "D1g",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "D1d",
+      "national_codes": [
+        "BE:D1d"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-d1d.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "D1d",
+      "class_id": "arrow_right_down",
+      "label": {
+        "de": "Links vorbeifahren",
+        "en": "Pass on the left",
+        "fr": "Passage par la gauche",
+        "nl": "Links passeren"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "D1d",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "D1f",
+      "national_codes": [
+        "BE:D1f"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-d1f.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "D1f",
+      "class_id": "arrow_right",
+      "label": {
+        "de": "Hier links",
+        "en": "Turn left here",
+        "fr": "Tourner ici à gauche",
+        "nl": "Hier linksaf"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "D1f",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "D1a",
+      "national_codes": [
+        "BE:D1a"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-d1a.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "D1a",
+      "class_id": "arrow_through",
+      "label": {
+        "de": "Geradeaus",
+        "en": "Ahead only",
+        "fr": "Tout droit",
+        "nl": "Rechtdoor"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "D1a",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "D3a",
+      "national_codes": [
+        "BE:D3a"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-d3a.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "D3a",
+      "class_id": "arrow_turn_left_through",
+      "label": {
+        "de": "Geradeaus oder links",
+        "en": "Ahead or left",
+        "fr": "Tout droit ou à gauche",
+        "nl": "Rechtdoor of linksaf"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "D3a",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "D1e",
+      "national_codes": [
+        "BE:D1e"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-d1e.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "D1e",
+      "class_id": "arrow_turn_left",
+      "label": {
+        "de": "Rechts vorbeifahren",
+        "en": "Pass on the right",
+        "fr": "Passage par la droite",
+        "nl": "Rechts passeren"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "D1e",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "D3b",
+      "national_codes": [
+        "BE:D3b"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-d3b.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "D3b",
+      "class_id": "arrow_turn_right_through",
+      "label": {
+        "de": "Geradeaus oder rechts",
+        "en": "Ahead or right",
+        "fr": "Tout droit ou à droite",
+        "nl": "Rechtdoor of rechtsaf"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "D3b",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "F111",
+      "national_codes": [
+        "BE:F111"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-f111.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "F111",
+      "class_id": "bicycle:priority",
+      "label": {
+        "de": "Fahrradzone",
+        "en": "Cycle zone",
+        "fr": "Zone cyclable",
+        "nl": "Fietszone"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "F111",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "F113",
+      "national_codes": [
+        "BE:F113"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-f113.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "F113",
+      "class_id": "bicycle:priority:end",
+      "label": {
+        "de": "Ende der Fahrradzone",
+        "en": "End of cycle zone",
+        "fr": "Fin de zone cyclable",
+        "nl": "Einde fietszone"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "F113",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "D7",
+      "national_codes": [
+        "BE:D7"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-d7.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "D7",
+      "class_id": "bicycle:start",
+      "label": {
+        "de": "Radweg",
+        "en": "Cycle path",
+        "fr": "Piste cyclable",
+        "nl": "Fietspad"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "D7",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "F3",
+      "national_codes": [
+        "BE:F3"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-f3.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "F3",
+      "class_id": "city:end",
+      "label": {
+        "de": "Ende einer geschlossenen Ortschaft",
+        "en": "End of built-up area",
+        "fr": "Sortie d’agglomération",
+        "nl": "Einde bebouwde kom"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "F3",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "F1",
+      "national_codes": [
+        "BE:F1"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-f1.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "F1",
+      "class_id": "city:start",
+      "label": {
+        "de": "Beginn einer geschlossenen Ortschaft",
+        "en": "Start of built-up area",
+        "fr": "Entrée d’agglomération",
+        "nl": "Begin bebouwde kom"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "F1",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "B1",
+      "national_codes": [
+        "BE:B1"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-b1.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "B1",
+      "class_id": "give_way",
+      "label": {
+        "de": "Vorfahrt gewähren",
+        "en": "Give way",
+        "fr": "Cédez le passage",
+        "nl": "Voorrang verlenen"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "B1",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "A51",
+      "national_codes": [
+        "BE:A51"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-a51.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "A51",
+      "class_id": "hazard",
+      "label": {
+        "de": "Gefahrstelle",
+        "en": "Danger",
+        "fr": "Danger",
+        "nl": "Gevaar"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "A51",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "A35",
+      "national_codes": [
+        "BE:A35"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-a35.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "A35",
+      "class_id": "hazard:airport",
+      "label": {
+        "de": "Flugbetrieb",
+        "en": "Low-flying aircraft",
+        "fr": "Avions à basse altitude",
+        "nl": "Laagvliegende vliegtuigen"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "A35",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "A29",
+      "national_codes": [
+        "BE:A29"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-a29.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "A29",
+      "class_id": "hazard:animals",
+      "label": {
+        "de": "Viehtrieb",
+        "en": "Livestock",
+        "fr": "Passage d’animaux domestiques",
+        "nl": "Overstekend vee"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "A29",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "A25",
+      "national_codes": [
+        "BE:A25"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-a25.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "A25",
+      "class_id": "hazard:bicycle",
+      "label": {
+        "de": "Rad- und Mopedverkehr",
+        "en": "Cyclists and moped riders",
+        "fr": "Cyclistes et cyclomotoristes",
+        "nl": "Fietsers en bromfietsers"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "A25",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "A39",
+      "national_codes": [
+        "BE:A39"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-a39.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "A39",
+      "class_id": "hazard:bothways",
+      "label": {
+        "de": "Gegenverkehr",
+        "en": "Two-way traffic",
+        "fr": "Circulation dans les deux sens",
+        "nl": "Tweerichtingsverkeer"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "A39",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "A14",
+      "national_codes": [
+        "BE:A14"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-a14.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "A14",
+      "class_id": "hazard:bump",
+      "label": {
+        "de": "Bodenschwelle",
+        "en": "Road hump",
+        "fr": "Ralentisseur",
+        "nl": "Verkeersdrempel"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "A14",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "A13",
+      "national_codes": [
+        "BE:A13"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-a13.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "A13",
+      "class_id": "hazard:bumps",
+      "label": {
+        "de": "Unebene Fahrbahn",
+        "en": "Uneven road",
+        "fr": "Chaussée déformée",
+        "nl": "Slecht wegdek"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "A13",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "A17",
+      "national_codes": [
+        "BE:A17"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-a17.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "A17",
+      "class_id": "hazard:gravel",
+      "label": {
+        "de": "Splitt oder Schotter",
+        "en": "Loose gravel",
+        "fr": "Gravillons",
+        "nl": "Losliggende stenen"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "A17",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "A41",
+      "national_codes": [
+        "BE:A41"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-a41.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "A41",
+      "class_id": "hazard:level_crossing",
+      "label": {
+        "de": "Beschrankter Bahnübergang",
+        "en": "Level crossing with barriers",
+        "fr": "Passage à niveau avec barrières",
+        "nl": "Overweg met slagbomen"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "A41",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "A9",
+      "national_codes": [
+        "BE:A9"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-a9.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "A9",
+      "class_id": "hazard:moving_bridge",
+      "label": {
+        "de": "Bewegliche Brücke",
+        "en": "Opening bridge",
+        "fr": "Pont mobile",
+        "nl": "Beweegbare brug"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "A9",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "A7a",
+      "national_codes": [
+        "BE:A7a"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-a7a.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "A7a",
+      "class_id": "hazard:narrow_both",
+      "label": {
+        "de": "Verengte Fahrbahn",
+        "en": "Road narrows",
+        "fr": "Chaussée rétrécie",
+        "nl": "Wegversmalling"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "A7a",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "A7b",
+      "national_codes": [
+        "BE:A7b"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-a7b.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "A7b",
+      "class_id": "hazard:narrow_left",
+      "label": {
+        "de": "Verengung links",
+        "en": "Road narrows on left",
+        "fr": "Chaussée rétrécie à gauche",
+        "nl": "Wegversmalling links"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "A7b",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "A7c",
+      "national_codes": [
+        "BE:A7c"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-a7c.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "A7c",
+      "class_id": "hazard:narrow_right",
+      "label": {
+        "de": "Verengung rechts",
+        "en": "Road narrows on right",
+        "fr": "Chaussée rétrécie à droite",
+        "nl": "Wegversmalling rechts"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "A7c",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "A21",
+      "national_codes": [
+        "BE:A21"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-a21.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "A21",
+      "class_id": "hazard:pedestrian_crossing",
+      "label": {
+        "de": "Fußgängerüberweg voraus",
+        "en": "Pedestrian crossing ahead",
+        "fr": "Passage piéton annoncé",
+        "nl": "Voetgangersoversteekplaats vooruit"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "A21",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "A31",
+      "national_codes": [
+        "BE:A31"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-a31.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "A31",
+      "class_id": "hazard:road_works",
+      "label": {
+        "de": "Baustelle",
+        "en": "Road works",
+        "fr": "Travaux",
+        "nl": "Wegwerkzaamheden"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "A31",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "A19",
+      "national_codes": [
+        "BE:A19"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-a19.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "A19",
+      "class_id": "hazard:rocks",
+      "label": {
+        "de": "Steinschlag",
+        "en": "Falling rocks",
+        "fr": "Chute de pierres",
+        "nl": "Vallende stenen"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "A19",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "A23",
+      "national_codes": [
+        "BE:A23"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-a23.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "A23",
+      "class_id": "hazard:school",
+      "label": {
+        "de": "Kinder",
+        "en": "Children",
+        "fr": "Enfants",
+        "nl": "Kinderen"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "A23",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "A15",
+      "national_codes": [
+        "BE:A15"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-a15.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "A15",
+      "class_id": "hazard:slippery",
+      "label": {
+        "de": "Schleuder- oder Rutschgefahr",
+        "en": "Slippery road",
+        "fr": "Chaussée glissante",
+        "nl": "Slipgevaar"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "A15",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "A33",
+      "national_codes": [
+        "BE:A33"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-a33.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "A33",
+      "class_id": "hazard:traffic_signal",
+      "label": {
+        "de": "Lichtzeichenanlage voraus",
+        "en": "Traffic lights ahead",
+        "fr": "Feux de circulation annoncés",
+        "nl": "Verkeerslichten vooruit"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "A33",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "A43",
+      "national_codes": [
+        "BE:A43"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-a43.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "A43",
+      "class_id": "hazard:train",
+      "label": {
+        "de": "Unbeschrankter Bahnübergang",
+        "en": "Level crossing without barriers",
+        "fr": "Passage à niveau sans barrières",
+        "nl": "Overweg zonder slagbomen"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "A43",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "A27",
+      "national_codes": [
+        "BE:A27"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-a27.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "A27",
+      "class_id": "hazard:wild_animals",
+      "label": {
+        "de": "Wildwechsel",
+        "en": "Wild animals",
+        "fr": "Passage d’animaux sauvages",
+        "nl": "Overstekend wild"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "A27",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "A37",
+      "national_codes": [
+        "BE:A37"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-a37.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "A37",
+      "class_id": "hazard:wind",
+      "label": {
+        "de": "Seitenwind",
+        "en": "Crosswinds",
+        "fr": "Vent latéral",
+        "nl": "Zijwind"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "A37",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "A1c",
+      "national_codes": [
+        "BE:A1c"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-a1c.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "A1c",
+      "class_id": "hazard:zigzag",
+      "label": {
+        "de": "Doppelkurve",
+        "en": "Double bend",
+        "fr": "Succession de virages",
+        "nl": "Dubbele bocht"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "A1c",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "A1d",
+      "national_codes": [
+        "BE:A1d"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-a1d.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "A1d",
+      "class_id": "hazard:zigzag:left",
+      "label": {
+        "de": "Doppelkurve",
+        "en": "Double bend",
+        "fr": "Succession de virages",
+        "nl": "Dubbele bocht"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "A1d",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C29",
+      "national_codes": [
+        "BE:C29"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "maxheight",
+      "label": {
+        "de": "Höhenbeschränkung",
+        "en": "Height restriction",
+        "fr": "Limitation de hauteur",
+        "nl": "Hoogtebeperking"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/limit.png",
+      "legacy_sign_code": "C29",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C25",
+      "national_codes": [
+        "BE:C25"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "maxlength",
+      "label": {
+        "de": "Längenbeschränkung",
+        "en": "Length restriction",
+        "fr": "Limitation de longueur",
+        "nl": "Lengtebeperking"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/limit.png",
+      "legacy_sign_code": "C25",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C43[100]",
+      "national_codes": [
+        "BE:C43[100]"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-c43-100.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "C43[100]",
+      "class_id": "maxspeed:100",
+      "label": {
+        "de": "Höchstgeschwindigkeit 100 km/h",
+        "en": "Maximum speed 100 km/h",
+        "fr": "Vitesse maximale 100 km/h",
+        "nl": "Maximumsnelheid 100 km/u"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "C43[100]",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C43[20]",
+      "national_codes": [
+        "BE:C43[20]"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-c43-20.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "C43[20]",
+      "class_id": "maxspeed:20",
+      "label": {
+        "de": "Höchstgeschwindigkeit 20 km/h",
+        "en": "Maximum speed 20 km/h",
+        "fr": "Vitesse maximale 20 km/h",
+        "nl": "Maximumsnelheid 20 km/u"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "C43[20]",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C43[30]",
+      "national_codes": [
+        "BE:C43[30]"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-c43-30.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "C43[30]",
+      "class_id": "maxspeed:30",
+      "label": {
+        "de": "Höchstgeschwindigkeit 30 km/h",
+        "en": "Maximum speed 30 km/h",
+        "fr": "Vitesse maximale 30 km/h",
+        "nl": "Maximumsnelheid 30 km/u"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "C43[30]",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C43[50]",
+      "national_codes": [
+        "BE:C43[50]"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-c43-50.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "C43[50]",
+      "class_id": "maxspeed:50",
+      "label": {
+        "de": "Höchstgeschwindigkeit 50 km/h",
+        "en": "Maximum speed 50 km/h",
+        "fr": "Vitesse maximale 50 km/h",
+        "nl": "Maximumsnelheid 50 km/u"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "C43[50]",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C43[60]",
+      "national_codes": [
+        "BE:C43[60]"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-c43-60.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "C43[60]",
+      "class_id": "maxspeed:60",
+      "label": {
+        "de": "Höchstgeschwindigkeit 60 km/h",
+        "en": "Maximum speed 60 km/h",
+        "fr": "Vitesse maximale 60 km/h",
+        "nl": "Maximumsnelheid 60 km/u"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "C43[60]",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C43[70]",
+      "national_codes": [
+        "BE:C43[70]"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-c43-70.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "C43[70]",
+      "class_id": "maxspeed:70",
+      "label": {
+        "de": "Höchstgeschwindigkeit 70 km/h",
+        "en": "Maximum speed 70 km/h",
+        "fr": "Vitesse maximale 70 km/h",
+        "nl": "Maximumsnelheid 70 km/u"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "C43[70]",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C43[80]",
+      "national_codes": [
+        "BE:C43[80]"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-c43-80.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "C43[80]",
+      "class_id": "maxspeed:80",
+      "label": {
+        "de": "Höchstgeschwindigkeit 80 km/h",
+        "en": "Maximum speed 80 km/h",
+        "fr": "Vitesse maximale 80 km/h",
+        "nl": "Maximumsnelheid 80 km/u"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "C43[80]",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C43[90]",
+      "national_codes": [
+        "BE:C43[90]"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-c43-90.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "C43[90]",
+      "class_id": "maxspeed:90",
+      "label": {
+        "de": "C43[90] — maxspeed:90",
+        "en": "C43[90] — maxspeed:90",
+        "fr": "C43[90] — maxspeed:90",
+        "nl": "C43[90] — maxspeed:90"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "C43[90]",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C45",
+      "national_codes": [
+        "BE:C45"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "maxspeed:end",
+      "label": {
+        "de": "Ende der Höchstgeschwindigkeit",
+        "en": "End of maximum speed restriction",
+        "fr": "Fin de limitation de vitesse",
+        "nl": "Einde maximumsnelheid"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/limit.png",
+      "legacy_sign_code": "C45",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C21",
+      "national_codes": [
+        "BE:C21"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "maxweight",
+      "label": {
+        "de": "Gewichtsbeschränkung",
+        "en": "Weight restriction",
+        "fr": "Limitation de poids",
+        "nl": "Gewichtsbeperking"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/limit.png",
+      "legacy_sign_code": "C21",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "F7",
+      "national_codes": [
+        "BE:F7"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-f7.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "F7",
+      "class_id": "motorway:end",
+      "label": {
+        "de": "Ende der Autobahn",
+        "en": "End of motorway",
+        "fr": "Fin d’autoroute",
+        "nl": "Einde autosnelweg"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "F7",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "F5",
+      "national_codes": [
+        "BE:F5"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-f5.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "F5",
+      "class_id": "motorway:start",
+      "label": {
+        "de": "Autobahn",
+        "en": "Motorway",
+        "fr": "Autoroute",
+        "nl": "Autosnelweg"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "F5",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C8",
+      "national_codes": [
+        "BE:C8"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-c8.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "C8",
+      "class_id": "no_agriculture",
+      "label": {
+        "de": "Verbot für landwirtschaftliche Kraftfahrzeuge",
+        "en": "No agricultural motor vehicles",
+        "fr": "Accès interdit aux véhicules agricoles à moteur",
+        "nl": "Verboden voor landbouwmotorvoertuigen"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "C8",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C11",
+      "national_codes": [
+        "BE:C11"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-c11.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "C11",
+      "class_id": "no_bicycle",
+      "label": {
+        "de": "Verbot für Radverkehr",
+        "en": "No cycling",
+        "fr": "Accès interdit aux cycles",
+        "nl": "Verboden voor fietsers"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "C11",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C22",
+      "national_codes": [
+        "BE:C22"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-c22.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "C22",
+      "class_id": "no_bus",
+      "label": {
+        "de": "Verbot für Reisebusse",
+        "en": "No coaches",
+        "fr": "Accès interdit aux autocars",
+        "nl": "Verboden voor autocars"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "C22",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C5",
+      "national_codes": [
+        "BE:C5"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-c5.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "C5",
+      "class_id": "no_car",
+      "label": {
+        "de": "Verbot für mehrspurige Kraftfahrzeuge",
+        "en": "No motor vehicles with more than two wheels",
+        "fr": "Accès interdit aux véhicules à moteur de plus de deux roues",
+        "nl": "Verboden voor motorvoertuigen op meer dan twee wielen"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "C5",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C24a",
+      "national_codes": [
+        "BE:C24a"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-c24a.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "C24a",
+      "class_id": "no_dangerous",
+      "label": {
+        "de": "Verbot für Gefahrguttransporte",
+        "en": "No dangerous-goods vehicles",
+        "fr": "Accès interdit aux transports de marchandises dangereuses",
+        "nl": "Verboden voor vervoer van gevaarlijke stoffen"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "C24a",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C1",
+      "national_codes": [
+        "BE:C1"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-c1.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "C1",
+      "class_id": "no_entry",
+      "label": {
+        "de": "Verbot der Einfahrt",
+        "en": "No entry",
+        "fr": "Sens interdit",
+        "nl": "Verboden in te rijden"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "C1",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "F45",
+      "national_codes": [
+        "BE:F45"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-f45.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "F45",
+      "class_id": "no_exit",
+      "label": {
+        "de": "Sackgasse",
+        "en": "No through road",
+        "fr": "Impasse",
+        "nl": "Doodlopende weg"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "F45",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C23",
+      "national_codes": [
+        "BE:C23"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-c23.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "C23",
+      "class_id": "no_hgv",
+      "label": {
+        "de": "Verbot für Kraftomnibusse",
+        "en": "No buses",
+        "fr": "Accès interdit aux autobus",
+        "nl": "Verboden voor autobussen"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "C23",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C15",
+      "national_codes": [
+        "BE:C15"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-c15.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "C15",
+      "class_id": "no_horse",
+      "label": {
+        "de": "Verbot für Reiter",
+        "en": "No horse riders",
+        "fr": "Accès interdit aux cavaliers",
+        "nl": "Verboden voor ruiters"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "C15",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C9",
+      "national_codes": [
+        "BE:C9"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-c9.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "C9",
+      "class_id": "no_moped",
+      "label": {
+        "de": "Verbot für Mopeds",
+        "en": "No mopeds",
+        "fr": "Accès interdit aux cyclomoteurs",
+        "nl": "Verboden voor bromfietsen"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "C9",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C7",
+      "national_codes": [
+        "BE:C7"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-c7.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "C7",
+      "class_id": "no_motorcycle",
+      "label": {
+        "de": "Verbot für Krafträder",
+        "en": "No motorcycles",
+        "fr": "Accès interdit aux motos",
+        "nl": "Verboden voor motorfietsen"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "C7",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C35",
+      "national_codes": [
+        "BE:C35"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-c35.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "C35",
+      "class_id": "no_overtaking",
+      "label": {
+        "de": "Überholverbot",
+        "en": "No overtaking",
+        "fr": "Interdiction de dépasser",
+        "nl": "Inhaalverbod"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "C35",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C37",
+      "national_codes": [
+        "BE:C37"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-c37.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "C37",
+      "class_id": "no_overtaking:end",
+      "label": {
+        "de": "Ende des Überholverbots",
+        "en": "End of overtaking ban",
+        "fr": "Fin d’interdiction de dépasser",
+        "nl": "Einde inhaalverbod"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "C37",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C39",
+      "national_codes": [
+        "BE:C39"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-c39.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "C39",
+      "class_id": "no_overtaking:hgv",
+      "label": {
+        "de": "Überholverbot für Lastkraftwagen",
+        "en": "No overtaking by lorries",
+        "fr": "Dépassement interdit aux poids lourds",
+        "nl": "Inhaalverbod voor vrachtauto’s"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "C39",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "E1",
+      "national_codes": [
+        "BE:E1"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-e1.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "E1",
+      "class_id": "no_parking",
+      "label": {
+        "de": "Parkverbot",
+        "en": "No parking",
+        "fr": "Stationnement interdit",
+        "nl": "Parkeerverbod"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "E1",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "E5",
+      "national_codes": [
+        "BE:E5"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-e5.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "E5",
+      "class_id": "no_parking:1-15",
+      "label": {
+        "de": "Parkverbot vom Ersten bis zum Fünfzehnten",
+        "en": "No parking from the first to the fifteenth",
+        "fr": "Stationnement interdit du premier au quinze",
+        "nl": "Parkeerverbod van de eerste tot en met de vijftiende"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "E5",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "E7",
+      "national_codes": [
+        "BE:E7"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-e7.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "E7",
+      "class_id": "no_parking:16-31",
+      "label": {
+        "de": "Parkverbot vom Sechzehnten bis Monatsende",
+        "en": "No parking from the sixteenth to the end of the month",
+        "fr": "Stationnement interdit du seize à la fin du mois",
+        "nl": "Parkeerverbod van de zestiende tot het einde van de maand"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "E7",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C19",
+      "national_codes": [
+        "BE:C19"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-c19.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "C19",
+      "class_id": "no_pedestrian",
+      "label": {
+        "de": "Verbot für Fußgänger",
+        "en": "No pedestrians",
+        "fr": "Accès interdit aux piétons",
+        "nl": "Verboden voor voetgangers"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "C19",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "E3",
+      "national_codes": [
+        "BE:E3"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-e3.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "E3",
+      "class_id": "no_stop",
+      "label": {
+        "de": "Absolutes Haltverbot",
+        "en": "No stopping",
+        "fr": "Arrêt et stationnement interdits",
+        "nl": "Stilstaan en parkeren verboden"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "E3",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C31a",
+      "national_codes": [
+        "BE:C31a"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-c31a.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "C31a",
+      "class_id": "no_turn:left",
+      "label": {
+        "de": "Linksabbiegen verboten",
+        "en": "No left turn",
+        "fr": "Interdiction de tourner à gauche",
+        "nl": "Verboden links af te slaan"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "C31a",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C31b",
+      "national_codes": [
+        "BE:C31b"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-c31b.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "C31b",
+      "class_id": "no_turn:right",
+      "label": {
+        "de": "Rechtsabbiegen verboten",
+        "en": "No right turn",
+        "fr": "Interdiction de tourner à droite",
+        "nl": "Verboden rechts af te slaan"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "C31b",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C3",
+      "national_codes": [
+        "BE:C3"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-c3.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "C3",
+      "class_id": "no_way",
+      "label": {
+        "de": "Verbot für Fahrzeuge aller Art",
+        "en": "No vehicles",
+        "fr": "Accès interdit à tous véhicules",
+        "nl": "Verboden voor alle voertuigen"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "C3",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "C46",
+      "national_codes": [
+        "BE:C46"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-c46.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "C46",
+      "class_id": "no:end",
+      "label": {
+        "de": "Ende der Streckenbeschränkungen",
+        "en": "End of route restrictions",
+        "fr": "Fin des restrictions de section",
+        "nl": "Einde trajectbeperkingen"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "C46",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "F19",
+      "national_codes": [
+        "BE:F19"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-f19.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "F19",
+      "class_id": "oneway",
+      "label": {
+        "de": "Einbahnstraße",
+        "en": "One-way road",
+        "fr": "Sens unique",
+        "nl": "Eenrichtingsweg"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "F19",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "E9a",
+      "national_codes": [
+        "BE:E9a"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-e9a.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "E9a",
+      "class_id": "parking",
+      "label": {
+        "de": "Parkplatz",
+        "en": "Parking area",
+        "fr": "Parking",
+        "nl": "Parkeerplaats"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "E9a",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "E9d",
+      "national_codes": [
+        "BE:E9d"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-e9d.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "E9d",
+      "class_id": "parking:bus",
+      "label": {
+        "de": "Busparkplatz",
+        "en": "Bus parking",
+        "fr": "Stationnement réservé aux bus",
+        "nl": "Parkeerplaats voor bussen"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "E9d",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "E9b",
+      "national_codes": [
+        "BE:E9b"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-e9b.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "E9b",
+      "class_id": "parking:car",
+      "label": {
+        "de": "Parken für Motorräder, Pkw und Minibusse",
+        "en": "Parking for motorcycles, cars and minibuses",
+        "fr": "Stationnement pour motos, voitures et minibus",
+        "nl": "Parkeren voor motorfietsen, personenauto’s en minibussen"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "E9b",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "E9c",
+      "national_codes": [
+        "BE:E9c"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-e9c.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "E9c",
+      "class_id": "parking:hgv",
+      "label": {
+        "de": "Parkplatz für Liefer- und Lastkraftwagen",
+        "en": "Van and lorry parking",
+        "fr": "Stationnement pour camionnettes et camions",
+        "nl": "Parkeren voor bestelwagens en vrachtauto’s"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "E9c",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "E9h",
+      "national_codes": [
+        "BE:E9h"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-e9h.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "E9h",
+      "class_id": "parking:motorhome",
+      "label": {
+        "de": "Wohnmobilparkplatz",
+        "en": "Motorhome parking",
+        "fr": "Stationnement réservé aux camping-cars",
+        "nl": "Parkeerplaats voor kampeerwagens"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "E9h",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "D9",
+      "national_codes": [
+        "BE:D9"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-d9.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "D9",
+      "class_id": "pedestrian_bicycle:designated",
+      "label": {
+        "de": "Getrennter Geh- und Radweg",
+        "en": "Separated cycle and footpath",
+        "fr": "Chemin séparé pour cycles et piétons",
+        "nl": "Gescheiden fiets- en voetpad"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "D9",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "D10",
+      "national_codes": [
+        "BE:D10"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-d10.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "D10",
+      "class_id": "pedestrian_bicycle:start",
+      "label": {
+        "de": "Ende des getrennten Geh- und Radwegs",
+        "en": "End of separated cycle and footpath",
+        "fr": "Fin de chemin séparé pour cycles et piétons",
+        "nl": "Einde gescheiden fiets- en voetpad"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "D10",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "D11",
+      "national_codes": [
+        "BE:D11"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-d11.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "D11",
+      "class_id": "pedestrian:start",
+      "label": {
+        "de": "Gemeinsamer Geh- und Radweg",
+        "en": "Shared cycle and footpath",
+        "fr": "Voie partagée pour cycles et piétons",
+        "nl": "Gedeeld fiets- en voetpad"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "D11",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "B19",
+      "national_codes": [
+        "BE:B19"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-b19.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "B19",
+      "class_id": "priority:backward",
+      "label": {
+        "de": "Vorrang des Gegenverkehrs",
+        "en": "Give priority to oncoming traffic",
+        "fr": "Priorité à la circulation en sens inverse",
+        "nl": "Tegenliggers hebben voorrang"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "B19",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "B11",
+      "national_codes": [
+        "BE:B11"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-b11.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "B11",
+      "class_id": "priority:end",
+      "label": {
+        "de": "Ende der Vorfahrtstraße",
+        "en": "End of priority road",
+        "fr": "Fin de route prioritaire",
+        "nl": "Einde voorrangsweg"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "B11",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "B21",
+      "national_codes": [
+        "BE:B21"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-b21.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "B21",
+      "class_id": "priority:forward",
+      "label": {
+        "de": "Vorrang vor Gegenverkehr",
+        "en": "Priority over oncoming traffic",
+        "fr": "Priorité sur la circulation en sens inverse",
+        "nl": "Voorrang op tegenliggers"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "B21",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "B9",
+      "national_codes": [
+        "BE:B9"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-b9.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "B9",
+      "class_id": "priority:start",
+      "label": {
+        "de": "Vorfahrtstraße",
+        "en": "Priority road",
+        "fr": "Route prioritaire",
+        "nl": "Voorrangsweg"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "B9",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "B5",
+      "national_codes": [
+        "BE:B5"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-b5.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "B5",
+      "class_id": "stop",
+      "label": {
+        "de": "Halt. Vorfahrt gewähren",
+        "en": "Stop. Give way",
+        "fr": "Stop. Cédez le passage",
+        "nl": "Stop. Voorrang verlenen"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "B5",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "D5",
+      "national_codes": [
+        "BE:D5"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-d5.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "D5",
+      "class_id": "roundabout",
+      "label": {
+        "de": "Kreisverkehr",
+        "en": "Roundabout",
+        "fr": "Carrefour giratoire",
+        "nl": "Rotonde"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "D5",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "arrow:other:red",
+      "label": {
+        "de": "arrow:other:red",
+        "en": "arrow:other:red",
+        "fr": "arrow:other:red",
+        "nl": "arrow:other:red"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/arrow.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "arrow_turn_right",
+      "label": {
+        "de": "arrow_turn_right",
+        "en": "arrow_turn_right",
+        "fr": "arrow_turn_right",
+        "nl": "arrow_turn_right"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/arrow.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "bad",
+      "label": {
+        "de": "bad",
+        "en": "bad",
+        "fr": "bad",
+        "nl": "bad"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/unknown.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "bad:back",
+      "label": {
+        "de": "bad:back",
+        "en": "bad:back",
+        "fr": "bad:back",
+        "nl": "bad:back"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/unknown.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "bad:buildings",
+      "label": {
+        "de": "bad:buildings",
+        "en": "bad:buildings",
+        "fr": "bad:buildings",
+        "nl": "bad:buildings"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/unknown.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "bad:round",
+      "label": {
+        "de": "bad:round",
+        "en": "bad:round",
+        "fr": "bad:round",
+        "nl": "bad:round"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/unknown.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "bad:windows",
+      "label": {
+        "de": "bad:windows",
+        "en": "bad:windows",
+        "fr": "bad:windows",
+        "nl": "bad:windows"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/unknown.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "bicycle:end",
+      "label": {
+        "de": "bicycle:end",
+        "en": "bicycle:end",
+        "fr": "bicycle:end",
+        "nl": "bicycle:end"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "bicycle_crossing",
+      "label": {
+        "de": "bicycle_crossing",
+        "en": "bicycle_crossing",
+        "fr": "bicycle_crossing",
+        "nl": "bicycle_crossing"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "bike_route",
+      "label": {
+        "de": "bike_route",
+        "en": "bike_route",
+        "fr": "bike_route",
+        "nl": "bike_route"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "bothways",
+      "label": {
+        "de": "bothways",
+        "en": "bothways",
+        "fr": "bothways",
+        "nl": "bothways"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "bus:lane",
+      "label": {
+        "de": "bus:lane",
+        "en": "bus:lane",
+        "fr": "bus:lane",
+        "nl": "bus:lane"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/arrow.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "hazard:crossing",
+      "label": {
+        "de": "hazard:crossing",
+        "en": "hazard:crossing",
+        "fr": "hazard:crossing",
+        "nl": "hazard:crossing"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/warning.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "hazard:incline",
+      "label": {
+        "de": "hazard:incline",
+        "en": "hazard:incline",
+        "fr": "hazard:incline",
+        "nl": "hazard:incline"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/warning.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "hazard:intersection",
+      "label": {
+        "de": "hazard:intersection",
+        "en": "hazard:intersection",
+        "fr": "hazard:intersection",
+        "nl": "hazard:intersection"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/warning.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "hazard:intersection:left",
+      "label": {
+        "de": "hazard:intersection:left",
+        "en": "hazard:intersection:left",
+        "fr": "hazard:intersection:left",
+        "nl": "hazard:intersection:left"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/warning.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "hazard:intersection:right",
+      "label": {
+        "de": "hazard:intersection:right",
+        "en": "hazard:intersection:right",
+        "fr": "hazard:intersection:right",
+        "nl": "hazard:intersection:right"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/warning.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "A1a",
+      "national_codes": [
+        "BE:A1a"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-a1a.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "A1a",
+      "class_id": "hazard:left_turn",
+      "label": {
+        "de": "Kurve links",
+        "en": "Left bend",
+        "fr": "Virage à gauche",
+        "nl": "Bocht naar links"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "A1a",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "hazard:other",
+      "label": {
+        "de": "hazard:other",
+        "en": "hazard:other",
+        "fr": "hazard:other",
+        "nl": "hazard:other"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/warning.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": "A1b",
+      "national_codes": [
+        "BE:A1b"
+      ],
+      "status": "inherited",
+      "variant_code": null,
+      "image_path": "tsr/sign-pictograms/national/BE/png/be-a1b.png",
+      "pictogram_kind": "inherited",
+      "artwork_code": "A1b",
+      "class_id": "hazard:right_turn",
+      "label": {
+        "de": "Kurve rechts",
+        "en": "Right bend",
+        "fr": "Virage à droite",
+        "nl": "Bocht naar rechts"
+      },
+      "display_eligible": true,
+      "reference_eligible": true,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": "A1b",
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "hazard:roundabout",
+      "label": {
+        "de": "hazard:roundabout",
+        "en": "hazard:roundabout",
+        "fr": "hazard:roundabout",
+        "nl": "hazard:roundabout"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/warning.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "lanes",
+      "label": {
+        "de": "lanes",
+        "en": "lanes",
+        "fr": "lanes",
+        "nl": "lanes"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/arrow.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "maxspeed:10",
+      "label": {
+        "de": "maxspeed:10",
+        "en": "maxspeed:10",
+        "fr": "maxspeed:10",
+        "nl": "maxspeed:10"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/limit.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "maxspeed:15",
+      "label": {
+        "de": "maxspeed:15",
+        "en": "maxspeed:15",
+        "fr": "maxspeed:15",
+        "nl": "maxspeed:15"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/limit.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "maxspeed:5",
+      "label": {
+        "de": "maxspeed:5",
+        "en": "maxspeed:5",
+        "fr": "maxspeed:5",
+        "nl": "maxspeed:5"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/limit.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "maxwidth",
+      "label": {
+        "de": "maxwidth",
+        "en": "maxwidth",
+        "fr": "maxwidth",
+        "nl": "maxwidth"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/limit.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "no:other",
+      "label": {
+        "de": "no:other",
+        "en": "no:other",
+        "fr": "no:other",
+        "nl": "no:other"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/access.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "no:other:dog",
+      "label": {
+        "de": "no:other:dog",
+        "en": "no:other:dog",
+        "fr": "no:other:dog",
+        "nl": "no:other:dog"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/access.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "no:other:smoking",
+      "label": {
+        "de": "no:other:smoking",
+        "en": "no:other:smoking",
+        "fr": "no:other:smoking",
+        "nl": "no:other:smoking"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/access.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "no_car_bicycle",
+      "label": {
+        "de": "no_car_bicycle",
+        "en": "no_car_bicycle",
+        "fr": "no_car_bicycle",
+        "nl": "no_car_bicycle"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/access.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "no_u_turn",
+      "label": {
+        "de": "no_u_turn",
+        "en": "no_u_turn",
+        "fr": "no_u_turn",
+        "nl": "no_u_turn"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/arrow.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "other",
+      "label": {
+        "de": "other",
+        "en": "other",
+        "fr": "other",
+        "nl": "other"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "other:multi",
+      "label": {
+        "de": "other:multi",
+        "en": "other:multi",
+        "fr": "other:multi",
+        "nl": "other:multi"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "parking:charging",
+      "label": {
+        "de": "parking:charging",
+        "en": "parking:charging",
+        "fr": "parking:charging",
+        "nl": "parking:charging"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/parking.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "parking:disabled",
+      "label": {
+        "de": "parking:disabled",
+        "en": "parking:disabled",
+        "fr": "parking:disabled",
+        "nl": "parking:disabled"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/parking.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "parking:disc",
+      "label": {
+        "de": "parking:disc",
+        "en": "parking:disc",
+        "fr": "parking:disc",
+        "nl": "parking:disc"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/parking.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "parking:sidewalk",
+      "label": {
+        "de": "parking:sidewalk",
+        "en": "parking:sidewalk",
+        "fr": "parking:sidewalk",
+        "nl": "parking:sidewalk"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/parking.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "pedestrian_crossing",
+      "label": {
+        "de": "pedestrian_crossing",
+        "en": "pedestrian_crossing",
+        "fr": "pedestrian_crossing",
+        "nl": "pedestrian_crossing"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "road_works:end",
+      "label": {
+        "de": "road_works:end",
+        "en": "road_works:end",
+        "fr": "road_works:end",
+        "nl": "road_works:end"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/warning.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "traffic_calming",
+      "label": {
+        "de": "traffic_calming",
+        "en": "traffic_calming",
+        "fr": "traffic_calming",
+        "nl": "traffic_calming"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "traffic_signal",
+      "label": {
+        "de": "traffic_signal",
+        "en": "traffic_signal",
+        "fr": "traffic_signal",
+        "nl": "traffic_signal"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "trunk:end",
+      "label": {
+        "de": "trunk:end",
+        "en": "trunk:end",
+        "fr": "trunk:end",
+        "nl": "trunk:end"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "trunk:start",
+      "label": {
+        "de": "trunk:start",
+        "en": "trunk:start",
+        "fr": "trunk:start",
+        "nl": "trunk:start"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/sign.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "zone:30",
+      "label": {
+        "de": "zone:30",
+        "en": "zone:30",
+        "fr": "zone:30",
+        "nl": "zone:30"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/zone.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "zone:30:end",
+      "label": {
+        "de": "zone:30:end",
+        "en": "zone:30:end",
+        "fr": "zone:30:end",
+        "nl": "zone:30:end"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/zone.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "zone:50",
+      "label": {
+        "de": "zone:50",
+        "en": "zone:50",
+        "fr": "zone:50",
+        "nl": "zone:50"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/zone.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "zone:50:end",
+      "label": {
+        "de": "zone:50:end",
+        "en": "zone:50:end",
+        "fr": "zone:50:end",
+        "nl": "zone:50:end"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/zone.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "zone:low_emission",
+      "label": {
+        "de": "zone:low_emission",
+        "en": "zone:low_emission",
+        "fr": "zone:low_emission",
+        "nl": "zone:low_emission"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/zone.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "zone:no_hgv",
+      "label": {
+        "de": "zone:no_hgv",
+        "en": "zone:no_hgv",
+        "fr": "zone:no_hgv",
+        "nl": "zone:no_hgv"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/zone.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "zone:no_parking",
+      "label": {
+        "de": "zone:no_parking",
+        "en": "zone:no_parking",
+        "fr": "zone:no_parking",
+        "nl": "zone:no_parking"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/parking.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "zone:no_parking:end",
+      "label": {
+        "de": "zone:no_parking:end",
+        "en": "zone:no_parking:end",
+        "fr": "zone:no_parking:end",
+        "nl": "zone:no_parking:end"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/parking.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "zone:other",
+      "label": {
+        "de": "zone:other",
+        "en": "zone:other",
+        "fr": "zone:other",
+        "nl": "zone:other"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/zone.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    },
+    {
+      "sign_code": null,
+      "national_codes": [],
+      "status": "unresolved",
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "class_id": "zone:other:end",
+      "label": {
+        "de": "zone:other:end",
+        "en": "zone:other:end",
+        "fr": "zone:other:end",
+        "nl": "zone:other:end"
+      },
+      "display_eligible": false,
+      "reference_eligible": false,
+      "icon_path": "tsr/sign-pictograms/class-icons/zone.png",
+      "legacy_sign_code": null,
+      "comparison_codes": []
+    }
+  ],
+  "national_signs": {},
+  "synset": {},
+  "mapillary": {
+    "information--dead-end--g1": {
+      "sign_code": "BE:F45",
+      "national_codes": [
+        "BE:F45"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "information--end-of-limited-access-road--g1": {
+      "sign_code": "BE:F11",
+      "national_codes": [
+        "BE:F11"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "information--end-of-motorway--g1": {
+      "sign_code": "BE:F7",
+      "national_codes": [
+        "BE:F7"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "information--limited-access-road--g1": {
+      "sign_code": "BE:F9",
+      "national_codes": [
+        "BE:F9"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "information--motorway--g1": {
+      "sign_code": "BE:F5",
+      "national_codes": [
+        "BE:F5"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "information--parking--g1": {
+      "sign_code": "BE:E9A",
+      "national_codes": [
+        "BE:E9A"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "information--pedestrians-crossing--g1": {
+      "sign_code": "BE:F49",
+      "national_codes": [
+        "BE:F49"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "regulatory--bicycles-only--g1": {
+      "sign_code": "BE:D7",
+      "national_codes": [
+        "BE:D7"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "regulatory--end-of-no-overtaking--g1": {
+      "sign_code": "BE:C37",
+      "national_codes": [
+        "BE:C37"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "regulatory--end-of-priority-road--g1": {
+      "sign_code": "BE:B11",
+      "national_codes": [
+        "BE:B11"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "regulatory--give-way-to-oncoming-traffic--g1": {
+      "sign_code": "BE:B19",
+      "national_codes": [
+        "BE:B19"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "regulatory--go-straight--g1": {
+      "sign_code": "BE:D1A",
+      "national_codes": [
+        "BE:D1A"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "regulatory--keep-left--g1": {
+      "sign_code": "BE:D1C",
+      "national_codes": [
+        "BE:D1C"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "regulatory--keep-right--g1": {
+      "sign_code": "BE:D1D",
+      "national_codes": [
+        "BE:D1D"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "regulatory--no-bicycles--g1": {
+      "sign_code": "BE:C11",
+      "national_codes": [
+        "BE:C11"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "regulatory--no-entry--g1": {
+      "sign_code": "BE:C1",
+      "national_codes": [
+        "BE:C1"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "regulatory--no-heavy-goods-vehicles--g1": {
+      "sign_code": "BE:C23",
+      "national_codes": [
+        "BE:C23"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "regulatory--no-overtaking--g1": {
+      "sign_code": "BE:C35",
+      "national_codes": [
+        "BE:C35"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "regulatory--no-overtaking-by-heavy-goods-vehicles--g1": {
+      "sign_code": "BE:C39",
+      "national_codes": [
+        "BE:C39"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "regulatory--no-parking--g1": {
+      "sign_code": "BE:E1",
+      "national_codes": [
+        "BE:E1"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "regulatory--no-pedestrians--g1": {
+      "sign_code": "BE:C19",
+      "national_codes": [
+        "BE:C19"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "regulatory--no-stopping--g1": {
+      "sign_code": "BE:E3",
+      "national_codes": [
+        "BE:E3"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "regulatory--one-way-straight--g1": {
+      "sign_code": "BE:F19",
+      "national_codes": [
+        "BE:F19"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "regulatory--pedestrians-only--g1": {
+      "sign_code": "BE:D11",
+      "national_codes": [
+        "BE:D11"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "regulatory--priority-over-oncoming-vehicles--g1": {
+      "sign_code": "BE:B21",
+      "national_codes": [
+        "BE:B21"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "regulatory--priority-road--g1": {
+      "sign_code": "BE:B9",
+      "national_codes": [
+        "BE:B9"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "regulatory--road-closed-to-vehicles--g3": {
+      "sign_code": "BE:C3",
+      "national_codes": [
+        "BE:C3"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "regulatory--roundabout--g1": {
+      "sign_code": "BE:D5",
+      "national_codes": [
+        "BE:D5"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "regulatory--stop--g1": {
+      "sign_code": "BE:B5",
+      "national_codes": [
+        "BE:B5"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "regulatory--yield--g1": {
+      "sign_code": "BE:B1",
+      "national_codes": [
+        "BE:B1"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "warning--children--g1": {
+      "sign_code": "BE:A23",
+      "national_codes": [
+        "BE:A23"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "warning--curve-left--g1": {
+      "sign_code": "BE:A1A",
+      "national_codes": [
+        "BE:A1A"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "warning--curve-right--g1": {
+      "sign_code": "BE:A1B",
+      "national_codes": [
+        "BE:A1B"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "warning--other-danger--g1": {
+      "sign_code": "BE:A51",
+      "national_codes": [
+        "BE:A51"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "warning--pedestrians-crossing--g1": {
+      "sign_code": "BE:A21",
+      "national_codes": [
+        "BE:A21"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "warning--road-bump--g1": {
+      "sign_code": "BE:A14",
+      "national_codes": [
+        "BE:A14"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "warning--road-narrows--g1": {
+      "sign_code": "BE:A7A",
+      "national_codes": [
+        "BE:A7A"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "warning--road-narrows-left--g1": {
+      "sign_code": "BE:A7B",
+      "national_codes": [
+        "BE:A7B"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "warning--road-narrows-right--g1": {
+      "sign_code": "BE:A7C",
+      "national_codes": [
+        "BE:A7C"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "warning--roadworks--g1": {
+      "sign_code": "BE:A31",
+      "national_codes": [
+        "BE:A31"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "warning--slippery-road-surface--g1": {
+      "sign_code": "BE:A15",
+      "national_codes": [
+        "BE:A15"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "warning--traffic-signals--g1": {
+      "sign_code": "BE:A33",
+      "national_codes": [
+        "BE:A33"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "warning--two-way-traffic--g1": {
+      "sign_code": "BE:A39",
+      "national_codes": [
+        "BE:A39"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    },
+    "warning--wild-animals--g1": {
+      "sign_code": "BE:A27",
+      "national_codes": [
+        "BE:A27"
+      ],
+      "status": null,
+      "variant_code": null,
+      "image_path": null,
+      "pictogram_kind": "none",
+      "artwork_code": null,
+      "route_sign_code": null,
+      "target_label": null,
+      "mapping_status": null,
+      "mapping_basis": null
+    }
+  },
+  "mapillary_templates": {
+    "regulatory--maximum-speed-limit-{speed}--g1": "BE:C43[{speed}]"
+  }
+}

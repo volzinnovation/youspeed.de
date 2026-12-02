@@ -14,8 +14,8 @@ internal object TrafficSignDocumentationHTML {
     fun make(context: Context, activeCountry: String?, locale: String): String {
         val catalogs = JSONArray()
         val images = JSONObject()
-        context.assets.list("tsr").orEmpty().filter { Regex("prolix-[a-z]{2}-class-catalog-v1.json").matches(it) }.sorted().forEach { file ->
-            val catalog = JSONObject(context.assets.open("tsr/$file").bufferedReader().use { it.readText() })
+        AndroidTrafficSignModelPackSelection.bundledCountryCodes.sorted().forEach { country ->
+            val catalog = JSONObject(TrafficSignDisplayCatalog.bundledDocumentation(context.assets, country))
             catalogs.put(catalog)
             val signs = catalog.getJSONArray("signs")
             for (index in 0 until signs.length()) {

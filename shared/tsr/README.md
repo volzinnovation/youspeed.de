@@ -7,21 +7,18 @@ and [the Belgium pilot collection guide](../../docs/TSR_APPLICABILITY_BELGIUM_PI
 
 ## Sign mappings and offline assets
 
-Edit provider labels for MobiData BW, Panoramax, Mapillary and Synset in the
-[OpenSign Core source crosswalk](https://github.com/volzinnovation/opensign-core/blob/HEAD/core/src/main/assets/tsr/sign-pictograms/source-crosswalk-v1.json).
-The five country catalogs and the pictograms here are generated, offline inputs
-for the Android and iPhone builds. Their Core revision and per-file checksums
-are recorded in [the asset lock](sign-assets.lock.json). From a checkout of the
-reviewed Core revision, refresh this repository with
-`python3 -B core/src/main/assets/tsr/sync_sign_crosswalk.py /path/to/youspeed.de --profile youspeed`.
-The artwork fetchers and the historical mapping PDF are available in
-[Core's pictogram directory](https://github.com/volzinnovation/opensign-core/tree/HEAD/core/src/main/assets/tsr/sign-pictograms).
+Edit the [country CSVs in OpenSign Core](https://github.com/volzinnovation/opensign-core/tree/codex/opensignmap-mvp/sign-mappings)
+for national codes, annotation and model links, Mapillary and Synset labels,
+and artwork. Both apps use `sign-mappings/<COUNTRY>.json` and package the
+shared pictograms. The [asset lock](sign-assets.lock.json) records the Core
+revision and checksums. From the reviewed Core checkout, refresh the snapshot
+with `python3 -B core/src/main/assets/tsr/sync_sign_crosswalk.py /path/to/youspeed.de --profile youspeed`.
 
-The German app catalog has 142 ordered model outputs. The separate
+The baseline German model catalogue records 142 labels. The active pack
+manifest records the output order, and the model catalogues retain approved
+spoken phrases and checkpoint metadata. The
 [134-output baseline](baselines/de134-expanded-reference-2026-11-09/README.md)
-reproduces earlier model evaluations. [The review ledger](mapping-review-v1.json)
-also records how YouSpeed displays and announces signs. These files serve
-different versions and product decisions.
+reproduces earlier evaluations.
 
 The [2026-09-10 Prolix alignment review](../../docs/TSR_PROLIX_ALIGNMENT_2026-09-10.md)
 documents the shared 134-class German label catalog, Commons pictograms,

@@ -1,9 +1,14 @@
 package de.youspeed.android.alpha
 
+import android.content.res.AssetManager
 import java.time.Duration
 import java.time.Instant
 import java.util.Locale
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.int
@@ -177,6 +182,50 @@ internal class TrafficSignDisplayCatalog private constructor(
             val alpha2 = PenaltyCountryCodes.alpha2(countryCode)
                 ?: error("Unsupported TSR catalog country: $countryCode")
             return "tsr/prolix-${alpha2.lowercase(Locale.ROOT)}-class-catalog-v1.json"
+        }
+
+        fun bundled(assets: AssetManager, country: String): TrafficSignDisplayCatalog =
+            decode(bundledProjection(assets, country, documentation = false), country)
+
+        fun bundledDocumentation(assets: AssetManager, country: String): String =
+            bundledProjection(assets, country, documentation = true)
+
+        private fun bundledProjection(assets: AssetManager, country: String, documentation: Boolean): String {
+            val code = requireNotNull(PenaltyCountryCodes.alpha2(country))
+            fun read(path: String) = assets.open(path).bufferedReader().use { it.readText() }
+            return coreProjection(read(assetPath(code)), read("tsr/sign-mappings/$code.json"), documentation)
+        }
+
+        internal fun coreProjection(modelJSON: String, mappingJSON: String, documentation: Boolean): String {
+            val model = Json.parseToJsonElement(modelJSON).jsonObject
+            val mapping = Json.parseToJsonElement(mappingJSON).jsonObject
+            require(mapping.getValue("schema_version").jsonPrimitive.int == 1 &&
+                mapping["country"] == model["country"] && mapping["class_labels"] == model["class_labels"]) {
+                "OpenSign Core mapping does not match the baseline model catalogue"
+            }
+            val modelRows = model.getValue("signs").jsonArray.associate { sign ->
+                sign.jsonObject.getValue("class_id").jsonPrimitive.content to sign.jsonObject
+            }
+            val rows = mapping.getValue("signs").jsonArray.map { sign ->
+                val row = sign.jsonObject
+                val historical = modelRows[row.getValue("class_id").jsonPrimitive.content]
+                val code = row.getValue("sign_code")
+                val legacyCode = row.getValue("legacy_sign_code")
+                val sameIdentity = historical != null && code == legacyCode
+                // The live display uses the compatibility identity. Directional
+                // reference artwork does not resolve a legacy classifier output.
+                val eligible = row.getValue("reference_eligible").jsonPrimitive.boolean && (documentation || sameIdentity)
+                val display = mapOf(
+                    "sign_code" to if (documentation) code else legacyCode,
+                    "display_eligible" to JsonPrimitive(eligible),
+                    "image_path" to if (eligible) row.getValue("image_path") else JsonNull,
+                )
+                val speech = if ((!documentation || sameIdentity) && historical?.get("speech") != null) {
+                    mapOf("speech" to historical.getValue("speech"))
+                } else emptyMap()
+                JsonObject(row + display + speech)
+            }
+            return JsonObject(model + mapOf("signs" to JsonArray(rows))).toString()
         }
 
         fun decode(raw: String, expectedCountryCode: String? = null): TrafficSignDisplayCatalog {

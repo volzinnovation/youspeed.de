@@ -507,9 +507,7 @@ class ConsumerSessionController(
     private val trafficSignDiagnosticsLock = Any()
     private val isDisposed = AtomicBoolean(false)
     private val assetReader = AndroidAssetReader(appContext)
-    private var trafficSignDisplayCatalog = appContext.assets.open(TrafficSignDisplayCatalog.ASSET_PATH).bufferedReader().use {
-        TrafficSignDisplayCatalog.decode(it.readText(), expectedCountryCode = "DE")
-    }
+    private var trafficSignDisplayCatalog = TrafficSignDisplayCatalog.bundled(appContext.assets, "DE")
     @Volatile private var activeMapCountryCode: String? = null
     @Volatile private var selectedLookupCountrySource: LookupCountrySource? = null
     private val bootstrapper = BundleBootstrapper(

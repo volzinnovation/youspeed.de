@@ -3139,9 +3139,9 @@
         "class_name": "Bahnuebergang",
         "sign_code": "DE:151",
         "sign_code_scope": "sign",
-        "target_label": "hazard:train",
+        "target_label": "hazard:level_crossing",
         "mapping_status": "approved",
-        "mapping_basis": "The electric train artwork matches hazard:train. The real hazard:train2 and hazard:level_crossing crops show a steam train and barrier respectively.",
+        "mapping_basis": "The reviewer assigned the DE:151 electric-train warning face to hazard:level_crossing for this Synset source ID.",
         "source_artwork": "https://synset.de/wp-content/uploads/2024/08/77.png"
       },
       "78": {

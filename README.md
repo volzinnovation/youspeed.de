@@ -204,16 +204,13 @@ The software is provided without warranty and does not replace attentive driving
 
 ## Shared sign catalogs and pictograms
 
-[OpenSign Core](https://github.com/volzinnovation/opensign-core) owns the
-country catalogs, sign artwork, and JSON source crosswalk used by YouSpeed,
-[Streetshots Inspector](https://github.com/volzinnovation/streetshots-inspector)
-and [Street Shots Survey](https://github.com/volzinnovation/streetshots-survey).
-Both YouSpeed app builds verify the offline snapshot in `shared/tsr` against
-[`sign-assets.lock.json`](shared/tsr/sign-assets.lock.json). Review MobiData BW
-literals, Mapillary classes and Synset publisher IDs in the
-[shared source crosswalk](shared/tsr/sign-pictograms/source-crosswalk-v1.json).
-The Panoramax classifier labels and official display references are linked
-through the adjacent country catalogs. Source mapping changes belong in Core.
+The [country CSVs in OpenSign Core](https://github.com/volzinnovation/opensign-core/tree/codex/opensignmap-mvp/sign-mappings)
+own the national sign codes, annotation and model label links, Synset IDs,
+Mapillary labels, and artwork. YouSpeed, Survey, and Inspector use the JSON
+generated from those CSVs. Both YouSpeed builds verify the offline snapshot
+against [the Core asset lock](shared/tsr/sign-assets.lock.json). The active model
+manifest supplies classifier order. The model catalogues also carry existing
+approved spoken phrases and checkpoint metadata.
 
 To update the pin, check out the reviewed Core revision and run this command
 from the YouSpeed root:

@@ -80,6 +80,9 @@ targets:
         buildPhase: resources
       - path: ../shared/tsr/prolix-ch-class-catalog-v1.json
         buildPhase: resources
+      - path: ../shared/tsr/sign-mappings
+        type: folder
+        buildPhase: resources
       - path: ../shared/tsr/sign-pictograms
         type: folder
         buildPhase: resources

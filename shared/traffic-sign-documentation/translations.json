@@ -4,62 +4,71 @@
     "search": "Search signs",
     "spoken": "Spoken name",
     "silent": "Not announced",
-    "reference": "Reference catalogue. Recognition availability depends on the country pack."
+    "reference": "Reference catalogue. Recognition availability depends on the country pack.",
+    "example": "Official example"
   },
   "de": {
     "title": "Verkehrszeichen",
     "search": "Verkehrszeichen suchen",
     "spoken": "Gesprochener Name",
     "silent": "Keine Ansage",
-    "reference": "Referenzkatalog. Die Verfügbarkeit der Erkennung hängt vom Länderpaket ab."
+    "reference": "Referenzkatalog. Die Verfügbarkeit der Erkennung hängt vom Länderpaket ab.",
+    "example": "Amtliches Beispiel"
   },
   "fr": {
     "title": "Panneaux de signalisation",
     "search": "Rechercher un panneau",
     "spoken": "Nom prononcé",
     "silent": "Aucune annonce",
-    "reference": "Catalogue de référence. La disponibilité de la reconnaissance dépend du pack pays."
+    "reference": "Catalogue de référence. La disponibilité de la reconnaissance dépend du pack pays.",
+    "example": "Exemple officiel"
   },
   "nl": {
     "title": "Verkeersborden",
     "search": "Verkeersborden zoeken",
     "spoken": "Gesproken naam",
     "silent": "Geen aankondiging",
-    "reference": "Referentiecatalogus. De beschikbaarheid van herkenning hangt af van het landenpakket."
+    "reference": "Referentiecatalogus. De beschikbaarheid van herkenning hangt af van het landenpakket.",
+    "example": "Officieel voorbeeld"
   },
   "es": {
     "title": "Señales de tráfico",
     "search": "Buscar señales",
     "spoken": "Nombre hablado",
     "silent": "Sin anuncio",
-    "reference": "Catálogo de referencia. La disponibilidad del reconocimiento depende del paquete del país."
+    "reference": "Catálogo de referencia. La disponibilidad del reconocimiento depende del paquete del país.",
+    "example": "Ejemplo oficial"
   },
   "it": {
     "title": "Segnali stradali",
     "search": "Cerca segnali",
     "spoken": "Nome pronunciato",
     "silent": "Nessun annuncio",
-    "reference": "Catalogo di riferimento. La disponibilità del riconoscimento dipende dal pacchetto del paese."
+    "reference": "Catalogo di riferimento. La disponibilità del riconoscimento dipende dal pacchetto del paese.",
+    "example": "Esempio ufficiale"
   },
   "pl": {
     "title": "Znaki drogowe",
     "search": "Szukaj znaków",
     "spoken": "Nazwa wypowiadana",
     "silent": "Brak komunikatu",
-    "reference": "Katalog referencyjny. Dostępność rozpoznawania zależy od pakietu kraju."
+    "reference": "Katalog referencyjny. Dostępność rozpoznawania zależy od pakietu kraju.",
+    "example": "Przykład oficjalny"
   },
   "pt": {
     "title": "Sinais de trânsito",
     "search": "Pesquisar sinais",
     "spoken": "Nome falado",
     "silent": "Sem anúncio",
-    "reference": "Catálogo de referência. A disponibilidade do reconhecimento depende do pacote do país."
+    "reference": "Catálogo de referência. A disponibilidade do reconhecimento depende do pacote do país.",
+    "example": "Exemplo oficial"
   },
   "sv": {
     "title": "Vägmärken",
     "search": "Sök vägmärken",
     "spoken": "Uppläst namn",
     "silent": "Ingen uppläsning",
-    "reference": "Referenskatalog. Tillgängligheten för igenkänning beror på landspaketet."
+    "reference": "Referenskatalog. Tillgängligheten för igenkänning beror på landspaketet.",
+    "example": "Officiellt exempel"
   }
 }

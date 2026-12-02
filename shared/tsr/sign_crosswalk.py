@@ -43,8 +43,40 @@ def crosswalk():
     return data
 
 
+@cache
+def country_sign_mapping(country):
+    if country not in COUNTRIES:
+        return None
+    path = TSR / "sign-mappings" / f"{country}.json"
+    if not path.is_file():
+        return None
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data["schema_version"] != 1 or data["country"] != country:
+        raise ValueError(f"Invalid country sign mapping: {path}")
+    return data
+
+
 def source_aliases(source, country):
-    return crosswalk().get(source, {}).get(country, {})
+    legacy = crosswalk().get(source, {}).get(country, {})
+    mapping = country_sign_mapping(country)
+    if mapping is None:
+        return legacy
+    if source == "synset":
+        return mapping["synset"]
+    if source == "mapillary_speed_templates":
+        return mapping["mapillary_templates"]
+    if source == "mapillary":
+        rows = {}
+        for label, record in mapping["mapillary"].items():
+            row = {**legacy.get(label, {})}
+            row.update({name: record[name] for name in
+                        ("sign_code", "target_label", "mapping_status", "mapping_basis")})
+            row.pop("pictogram", None)
+            if record["pictogram_kind"] == "example" and record["image_path"]:
+                row["pictogram"] = Path(record["image_path"]).stem
+            rows[label] = row
+        return rows
+    return legacy
 
 
 @cache

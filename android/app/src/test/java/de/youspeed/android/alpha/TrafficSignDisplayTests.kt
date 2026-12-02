@@ -42,8 +42,12 @@ class TrafficSignDisplayTests {
         )
         for (country in listOf("DE", "BE", "FR", "NL", "CH")) {
             val pack = TrafficSignModelPackJson.decode(File(root, "android/app/src/main/assets/tsr/$country.panoramax-bootstrap.tsrmodelpack/manifest.json").readText())
-            val national = TrafficSignDisplayCatalog.decode(File(root, "shared/tsr/prolix-${country.lowercase()}-class-catalog-v1.json").readText(), country)
-            assertEquals(national.classLabels, pack.classMapping.map { it.classId })
+            val model = File(root, "shared/tsr/prolix-${country.lowercase()}-class-catalog-v1.json").readText()
+            val sharedMapping = File(root, "shared/tsr/sign-mappings/$country.json").readText()
+            val baseline = TrafficSignDisplayCatalog.decode(
+                TrafficSignDisplayCatalog.coreProjection(model, sharedMapping, documentation = false), country,
+            )
+            assertEquals(pack.classMapping.map { it.classId }, baseline.classLabels)
             for (mapping in pack.classMapping) {
                 val action = candidate(mapping.classId, mapping.semantic).toAction(country)
                 expected[country]?.get(mapping.classId)?.let { assertEquals("$country:${mapping.classId}", it, action.kind) }
@@ -52,9 +56,33 @@ class TrafficSignDisplayTests {
                 }
                 if (mapping.semantic.kind == TrafficSignSemanticKind.ZONE_END) assertEquals(mapping.semantic.value, action.valueKmh)
             }
-            assertNotNull(national.pictogram(if (country == "FR") "B31" else "no:end"))
-            assertNull(national.pictogram("maxheight"))
-            assertNull(national.pictogram("maxspeed:end"))
+            assertNotNull(baseline.pictogram(if (country == "FR") "B31" else "no:end"))
+            assertNull(baseline.pictogram("maxheight"))
+            assertNull(baseline.pictogram("maxspeed:end"))
+        }
+    }
+
+    @Test fun bundledCoreMappingPreservesLiveMetadataAndProvidesBothGradeReferences() {
+        val root = listOf(File("../../shared/tsr"), File("../shared/tsr"), File("shared/tsr")).first(File::isDirectory)
+        for (country in listOf("BE", "CH", "DE", "FR", "NL")) {
+            val model = File(root, "prolix-${country.lowercase()}-class-catalog-v1.json").readText()
+            val mapping = File(root, "sign-mappings/$country.json").readText()
+            val previous = TrafficSignDisplayCatalog.decode(model, country)
+            val projected = TrafficSignDisplayCatalog.decode(
+                TrafficSignDisplayCatalog.coreProjection(model, mapping, documentation = false), country,
+            )
+            assertEquals(previous.checkpointSha256, projected.checkpointSha256)
+            assertEquals(previous.classLabels, projected.classLabels)
+            for (id in previous.classLabels) {
+                assertEquals("$country:$id", previous.pictogram(id), projected.pictogram(id))
+            }
+            if (country == "DE") {
+                val docs = TrafficSignDisplayCatalog.coreProjection(model, mapping, documentation = true)
+                assertTrue(docs.contains("national/DE/png/de-108-12.png"))
+                assertTrue(docs.contains("national/DE/png/de-110-12.png"))
+                assertNull(projected.pictogram("hazard:incline"))
+                assertNull(projected.pictogram("maxspeed:25"))
+            }
         }
     }
 
@@ -78,18 +106,18 @@ class TrafficSignDisplayTests {
         assertNull(catalog.pictogram("DE:310")) // Reference artwork cannot invent a classifier class.
         val pedestrianCrossing = requireNotNull(catalog.pictogram("pedestrian_crossing"))
         assertEquals("pedestrian_crossing", pedestrianCrossing.classId)
-        assertEquals("tsr/sign-pictograms/png/de-350.png", pedestrianCrossing.imagePath)
+        assertEquals("tsr/sign-pictograms/national/DE/png/de-350.png", pedestrianCrossing.imagePath)
         assertEquals("pedestrian_crossing", TrafficSignDisplayPolicy.next(second, observe("pedestrian_crossing"), catalog)?.classId)
         val school = requireNotNull(catalog.pictogram("hazard:school"))
         assertEquals("Kinder", school.labels["de"])
-        assertEquals("tsr/sign-pictograms/png/de-136-10.png", school.imagePath)
+        assertEquals("tsr/sign-pictograms/national/DE/png/de-136-10.png", school.imagePath)
         assertEquals("hazard:school", TrafficSignDisplayPolicy.next(second, observe("hazard:school"), catalog)?.classId)
         val bicycle = requireNotNull(catalog.pictogram("hazard:bicycle"))
-        assertEquals("tsr/sign-pictograms/png/de-138-10.png", bicycle.imagePath)
+        assertEquals("tsr/sign-pictograms/national/DE/png/de-138-10.png", bicycle.imagePath)
         val wildAnimals = requireNotNull(catalog.pictogram("hazard:wild_animals"))
-        assertEquals("tsr/sign-pictograms/png/de-142-10.png", wildAnimals.imagePath)
+        assertEquals("tsr/sign-pictograms/national/DE/png/de-142-10.png", wildAnimals.imagePath)
         val wind = requireNotNull(catalog.pictogram("hazard:wind"))
-        assertEquals("tsr/sign-pictograms/png/de-117-10.png", wind.imagePath)
+        assertEquals("tsr/sign-pictograms/national/DE/png/de-117-10.png", wind.imagePath)
         for (classId in listOf("hazard:bicycle", "hazard:wild_animals", "hazard:wind")) {
             assertNotNull(catalog.pictogram(classId))
             assertEquals(classId, TrafficSignDisplayPolicy.next(second, observe(classId), catalog)?.classId)

@@ -106,6 +106,7 @@
 		5B2973B8013DAE2F9D693F15 /* CHE-rules.json in Resources */ = {isa = PBXBuildFile; fileRef = 82823F6A353E868BAD5A5096 /* CHE-rules.json */; };
 		5D1CD363DA0827B1B41B087B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 734BE1C063C1A673E23AE2B7 /* Assets.xcassets */; };
 		5D215790D2426739FD94BA5D /* InventorySignSourcePresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22DE91E8E3C972D21C411366 /* InventorySignSourcePresentation.swift */; };
+		945B6DD528825DB193B5511B /* sign-mappings in Resources */ = {isa = PBXBuildFile; fileRef = 20E30D62B670E5DDF41CB8F4 /* sign-mappings */; };
 		5D7F2E497654C1FF8CB167EF /* sign-pictograms in Resources */ = {isa = PBXBuildFile; fileRef = 9AE19896C9567940AD3237DC /* sign-pictograms */; };
 		5DB1AC8BEAB4B43223C85CD7 /* ScreenOrientation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8ABDD7FDF0FBA9F194D4E506 /* ScreenOrientation.swift */; };
 		5DB32769295629127CA1D883 /* DrivingSessionStartupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C04860A506D332626FCED3BF /* DrivingSessionStartupTests.swift */; };
@@ -459,6 +460,7 @@
 		98DD2E5EF42CC8EFC99702FF /* V3SpeedLimitServicePool.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = V3SpeedLimitServicePool.swift; sourceTree = "<group>"; };
 		99EFDB87BFD240828F9F259E /* sachsen.poly */ = {isa = PBXFileReference; path = sachsen.poly; sourceTree = "<group>"; };
 		9A2F4102E4235FC0D1C10EE1 /* PanoramaxUploadClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanoramaxUploadClient.swift; sourceTree = "<group>"; };
+		20E30D62B670E5DDF41CB8F4 /* sign-mappings */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "sign-mappings"; path = "../shared/tsr/sign-mappings"; sourceTree = SOURCE_ROOT; };
 		9AE19896C9567940AD3237DC /* sign-pictograms */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "sign-pictograms"; path = "../shared/tsr/sign-pictograms"; sourceTree = SOURCE_ROOT; };
 		9C00B7D4BAE2E00537C6B0B6 /* legal.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = legal.txt; sourceTree = "<group>"; };
 		9C7EC41B2369882B24D01C21 /* AppReviewPromptTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppReviewPromptTests.swift; sourceTree = "<group>"; };
@@ -834,6 +836,7 @@
 				243D12B482203C249B54D205 /* prolix-de-class-catalog-v1.json */,
 				164CEBA57DF27BAEAA389B50 /* prolix-fr-class-catalog-v1.json */,
 				54C992201922329C5EB1498B /* prolix-nl-class-catalog-v1.json */,
+				20E30D62B670E5DDF41CB8F4 /* sign-mappings */,
 				9AE19896C9567940AD3237DC /* sign-pictograms */,
 				87C2A3A0BB4E13A71ED48DE7 /* applicability */,
 				E33C22D86595982AC0A69F23 /* passage */,
@@ -1229,6 +1232,7 @@
 				E0878342351689F72CF6243B /* sachsen-anhalt.poly in Resources */,
 				C3B74CEE6BBBB1DC70671679 /* sachsen.poly in Resources */,
 				54222E35567EDE1CE54A5F6F /* schleswig-holstein.poly in Resources */,
+				945B6DD528825DB193B5511B /* sign-mappings in Resources */,
 				5D7F2E497654C1FF8CB167EF /* sign-pictograms in Resources */,
 				AB96706A91C2DACD8D9B1098 /* speed-limit-reference in Resources */,
 				CD944493365287C44D291E6E /* sweden.poly in Resources */,

@@ -131,11 +131,51 @@ struct TrafficSignPresentationCatalog: Decodable, Sendable {
         case classLabels = "class_labels", signs
     }
 
+    static func bundledProjection(country: String, bundle: Bundle, documentation: Bool) throws -> Data {
+        guard let baselineURL = bundle.url(forResource: "prolix-\(country.lowercased())-class-catalog-v1", withExtension: "json"),
+              let mappingURL = bundle.url(forResource: country, withExtension: "json", subdirectory: "sign-mappings")
+        else { throw CocoaError(.fileNoSuchFile) }
+        return try coreProjection(modelData: Data(contentsOf: baselineURL), mappingData: Data(contentsOf: mappingURL),
+                                  documentation: documentation)
+    }
+
+    static func coreProjection(modelData: Data, mappingData: Data, documentation: Bool) throws -> Data {
+        guard var model = try JSONSerialization.jsonObject(with: modelData) as? [String: Any],
+              let mapping = try JSONSerialization.jsonObject(with: mappingData) as? [String: Any],
+              mapping["schema_version"] as? Int == 1,
+              let country = model["country"] as? String, mapping["country"] as? String == country,
+              let labels = model["class_labels"] as? [String], mapping["class_labels"] as? [String] == labels,
+              let oldRows = model["signs"] as? [[String: Any]],
+              let mappingRows = mapping["signs"] as? [[String: Any]] else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+
+        let modelRows = Dictionary(oldRows.compactMap { row in
+            (row["class_id"] as? String).map { ($0, row) }
+        }, uniquingKeysWith: { first, _ in first })
+        model["signs"] = try mappingRows.map { source in
+            guard let label = source["class_id"] as? String,
+                  let referenceEligible = source["reference_eligible"] as? Bool else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            var row = source
+            let historical = modelRows[label]
+            let sameIdentity = historical != nil && source["sign_code"] as? String == source["legacy_sign_code"] as? String
+            // A directional catalogue example cannot resolve a legacy classifier output.
+            let eligible = referenceEligible && (documentation || sameIdentity)
+            row["sign_code"] = source[documentation ? "sign_code" : "legacy_sign_code"]
+            row["display_eligible"] = eligible
+            row["image_path"] = eligible ? source["image_path"] : NSNull()
+            if !documentation || sameIdentity { row["speech"] = historical?["speech"] }
+            return row
+        }
+        return try JSONSerialization.data(withJSONObject: model)
+    }
+
     static func bundled(countryCode: String = "DE", bundle: Bundle = .main) -> Self? {
         let normalizedCountry = TrafficSignModelPackSelection.availableCountryCode(countryCode) ?? ""
         guard !normalizedCountry.isEmpty,
-              let url = bundle.url(forResource: "prolix-\(normalizedCountry.lowercased())-class-catalog-v1", withExtension: "json"),
-              let data = try? Data(contentsOf: url),
+              let data = try? bundledProjection(country: normalizedCountry, bundle: bundle, documentation: false),
               let result = try? JSONDecoder().decode(Self.self, from: data),
               result.schemaVersion == 1, result.country == normalizedCountry,
               !result.classLabels.isEmpty, Set(result.classLabels).count == result.classLabels.count,
