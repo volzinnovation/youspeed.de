@@ -246,12 +246,12 @@ def classify(row, base, expert, catalog):
     return result
 
 
-def predict_file(path, output, info, catalog, predict):
+def frozen_inventory(path, checkpoint_sha256, catalog):
     raw = file_bytes(path, 2_000_000)
     inventory = json.loads(raw)
     require(
         inventory.get("schema") == "panoramax-reclassification-input-v1"
-        and inventory.get("checkpoint_sha256") == info["checkpoint_sha256"],
+        and inventory.get("checkpoint_sha256") == checkpoint_sha256,
         "Checkpoint differs from frozen inventory",
     )
     rows = inventory.get("rows")
@@ -274,6 +274,11 @@ def predict_file(path, output, info, catalog, predict):
         require(identity not in faces, "Duplicate source face")
         faces.add(identity)
     require(ids == sorted(set(ids)), "Frozen crop IDs must be unique and sorted")
+    return rows, sha(raw)
+
+
+def predict_file(path, output, info, catalog, predict):
+    rows, input_sha = frozen_inventory(path, info["checkpoint_sha256"], catalog)
     decisions = []
     for r in rows:
         end = end_limit_source(r["source_label"])
@@ -281,7 +286,7 @@ def predict_file(path, output, info, catalog, predict):
         decisions.append(classify(r, base, expert, catalog))
     receipt = {
         "schema": "panoramax-reclassification-predictions-v1",
-        "input_sha256": sha(raw),
+        "input_sha256": input_sha,
         "checkpoint_sha256": info["checkpoint_sha256"],
         "model": info,
         "policy": {
