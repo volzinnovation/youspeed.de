@@ -38,11 +38,21 @@ def old_faces(issue, partition, core):
     yield from field.benchmark_faces(issue.parent / "gtsrb-final", core)
 
 
-def score(cases, region, catalog, first, parent, candidate, reference=None):
+def score(
+    cases,
+    region,
+    catalog,
+    first,
+    parent,
+    candidate,
+    reference=None,
+    *,
+    include_parent_scores=False,
+):
     rows = []
     for row, face in cases:
         b, h = first(face, True)
-        parent_result = parent(face, b)
+        parent_result = parent(face, b, h)
         result = candidate(face, b, h)
         scored = field.describe_face(row, face, catalog, b, h, result)
         scored.update(
@@ -50,6 +60,14 @@ def score(cases, region, catalog, first, parent, candidate, reference=None):
             parent=parent_result["code"],
             parent_reason=parent_result["reason"],
         )
+        if include_parent_scores:
+            scored.update(
+                raw_parent=parent_result["raw_code"],
+                parent_score=parent_result["score"],
+                parent_margin=parent_result["margin"],
+            )
+            if "numbered_views" in result:
+                scored["numbered_views"] = result["numbered_views"]
         if reference is not None:
             ref = reference[(row["cohort"], row["id"])]
             model.require(
@@ -124,7 +142,11 @@ def evaluate(issue22, inspector, weights, core, seal_sha, candidate_sha, output)
     )
     parentdir = issue20 / "candidate"
     read_bound(parentdir / "candidate.json", card["parent_manifest_sha256"])
-    parent = load_parent(parentdir)
+    field_parent = load_parent(parentdir)
+
+    def parent(face, base, head):
+        return field_parent(face, base)
+
     new = load_candidate(issue22 / "candidate", parentdir)
     catalog = model.catalogue(inspector)
     specialist = issue20.parent / "end-limit-specialist-c7"

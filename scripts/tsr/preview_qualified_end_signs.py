@@ -5,12 +5,14 @@ import argparse
 import json
 from pathlib import Path
 
-if __package__:
-    from . import predict_panoramax_reclassification as model
-    from . import train_de_field_end_specialist as field
-else:
-    import predict_panoramax_reclassification as model
-    import train_de_field_end_specialist as field
+if not __package__:  # Support the direct script entry point, including its nested models.
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    __package__ = "scripts.tsr"
+
+from . import predict_panoramax_reclassification as model
+from . import train_de_field_end_specialist as field
 
 
 def preview_model(inspector, candidate, qualification, expected_qualification_sha):
@@ -54,7 +56,7 @@ def preview_model(inspector, candidate, qualification, expected_qualification_sh
         ontology_sha256=card["ontology_sha256"],
         qualification_sha256=expected_qualification_sha,
     )
-    if card.get("schema") == "de-plain-recovery-v1":
+    if card.get("schema") in {"de-plain-recovery-v1", "de-60-80-recovery-v1"}:
         model.require(
             report.get("parent_manifest_sha256") == card["parent_manifest_sha256"]
             and report.get("first_checkpoint_sha256")
@@ -65,6 +67,12 @@ def preview_model(inspector, candidate, qualification, expected_qualification_sh
             parent_manifest_sha256=card["parent_manifest_sha256"],
             first_checkpoint_sha256=card["first_checkpoint_sha256"],
         )
+        if card["schema"] == "de-60-80-recovery-v1":
+            model.require(
+                report.get("field_manifest_sha256") == card["field_manifest_sha256"],
+                "Numbered recovery qualification has a different field specialist",
+            )
+            identity["field_manifest_sha256"] = card["field_manifest_sha256"]
     identity["checkpoint_sha256"] = model.sha(model.canon(identity))
     allow = sorted(
         code for code in labels if decisions[code]["decision"] == "review_only_preview"
@@ -94,6 +102,8 @@ def proposal(row, raw, base, allowed):
         base_score=base[1],
         base_margin=base[2],
     )
+    if "numbered_views" in raw:
+        result["numbered_views"] = raw["numbered_views"]
     return result
 
 
@@ -108,17 +118,18 @@ def predict(
     *,
     parent_candidate=None,
     first_specialist=None,
+    field_candidate=None,
 ):
     catalog = model.catalogue(inspector)
     rows, sha = model.frozen_inventory(inventory, info["checkpoint_sha256"], catalog)
+    model.require(
+        (field_candidate is not None) == ("field_manifest_sha256" in info),
+        "Supply the original field specialist for the numbered recovery checkpoint",
+    )
     if "parent_manifest_sha256" in info:
-        if __package__:
-            from .train_de_plain_recovery import load_candidate as load_recovery
-        else:
-            from train_de_plain_recovery import load_candidate as load_recovery
         model.require(
             parent_candidate is not None and first_specialist is not None,
-            "The plain-sign recovery model requires its parent and first specialist",
+            "The recovery model requires its parent and first specialist",
         )
         model.file_bytes(
             parent_candidate / "candidate.json",
@@ -130,7 +141,18 @@ def predict(
             == info["first_checkpoint_sha256"],
             "First specialist differs from the qualified checkpoint",
         )
-        predict_face = load_recovery(candidate, parent_candidate)
+        if field_candidate is None:
+            from .train_de_plain_recovery import load_candidate as load_recovery
+
+            predict_face = load_recovery(candidate, parent_candidate)
+        else:
+            from .train_de_60_80_recovery import load_candidate as load_numbered
+            model.file_bytes(
+                field_candidate / "candidate.json",
+                1_000_000,
+                info["field_manifest_sha256"],
+            )
+            predict_face = load_numbered(candidate, parent_candidate, field_candidate)
     else:
         model.require(
             parent_candidate is None and first_specialist is None,
@@ -170,6 +192,7 @@ if __name__ == "__main__":
     parser.add_argument("--qualification-sha256", required=True)
     parser.add_argument("--parent-candidate", type=Path)
     parser.add_argument("--first-specialist", type=Path)
+    parser.add_argument("--field-candidate", type=Path)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("model-info")
     run = commands.add_parser("predict")
@@ -190,5 +213,6 @@ if __name__ == "__main__":
             args.output,
             parent_candidate=args.parent_candidate,
             first_specialist=args.first_specialist,
+            field_candidate=args.field_candidate,
         )
     print(json.dumps(dict(model=info, review_only_classes=allowed), indent=2))

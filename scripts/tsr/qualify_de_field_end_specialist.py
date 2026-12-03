@@ -152,12 +152,12 @@ def decide(rows, codes, rules):
     return result
 
 
-def summarize(rows, codes):
+def summarize(rows, codes, predictors=("incumbent", "first", "new")):
     output = {}
     for cohort in sorted({r["cohort"] for r in rows}):
         subset = [r for r in rows if r["cohort"] == cohort and r["truth"]]
         summary = {}
-        for predictor in ("incumbent", "first", "new"):
+        for predictor in predictors:
             confusion = defaultdict(Counter)
             harmful = defaultdict(set)
             into_unlimited = into_numbered = non_end_proposals = 0
