@@ -98,6 +98,58 @@ class AnnotationTrainingIntakeTests(unittest.TestCase):
                                          classes=kwargs.pop("classes", CLASSES),
                                          output=self.output, **kwargs)
 
+    def test_private_survey_grant_binds_original_face_and_restricts_native_loader(self):
+        from scripts.tsr import de_expanded_classifier
+        code, label = "DE:455.1-13", "vzkat:DE:455.1-13"
+        classes = {"classes": ["bad",label], "baseline_class_count": 1, "new_class_mapping": {label:code}}
+        identity = hashlib.sha256(b'["trip","crop"]').hexdigest()
+        row = dict(self.city(crop=identity), sequence_id="trip", survey_crop_id="crop", observation_id="obs",
+                   original_crop_sha256="b"*64, verified_code=code, training_eligible=True)
+        grant = {field:row[field] for field in ("sequence_id","survey_crop_id","observation_id","original_crop_sha256","verified_code")}
+        grant.update(schema="streetshots-survey-owner-training-grant-v1", purpose="internal_classifier_training",
+                     native_crop_sha256=row["crop_sha256"], public_redistribution=False, evaluation=False,
+                     rights_holder_attestation="I recorded the fixture and permit internal classifier training.")
+        row["rights"] = {"license":intake.SURVEY_INTERNAL_LICENSE,"author":"Fixture owner",
+                         "source_url":"https://example.test/owner/crop","grant":grant}
+        with self.assertRaisesRegex(intake.IntakeError,"another license"):
+            intake._rights({**row,"rights":{**row["rights"],"license":"CC0-1.0"}},source_kind="survey")
+        for source in ("panoramax","mobile","hf_student",None):
+            self.assertFalse(intake._rights(row, source_kind=source)["valid"])
+        for field in grant:
+            changed = copy.deepcopy(row)
+            changed["rights"]["grant"].pop(field)
+            with self.subTest(field=field):
+                self.assertFalse(intake._rights(changed, source_kind="survey")["valid"])
+        for field in ("sequence_id","survey_crop_id","observation_id","original_crop_sha256","verified_code","crop_sha256"):
+            self.assertFalse(intake._rights({**row,field:"changed"},source_kind="survey")["valid"])
+        with self.assertRaisesRegex(intake.IntakeError,"internal Survey training grant"):
+            self.build([row])
+        reviews = self.root / "private-review.csv"
+        reviews.write_text(f"sample_id,label,reviewer\nsurvey-{identity},bad,reviewer\n")
+        mismatch = self.build([],survey_records=[row],reviewed_csv=reviews,classes=classes)
+        self.assertEqual(mismatch["training_sample_count"],0)
+        reviews.write_text(f"sample_id,label,reviewer\nsurvey-{identity},{label},reviewer\n")
+        result = self.build([self.city(crop="copy")],survey_records=[row],reviewed_csv=reviews,classes=classes)
+        sample, = result["samples"]
+        self.assertEqual(self.output.stat().st_mode & 0o777, 0o700)
+        self.assertTrue(sample["training_ready"] and sample["training_only"])
+        self.assertFalse(sample["evaluation_eligible"] or sample["public_redistribution"])
+        self.assertEqual(sample["rights"]["normalized_license"],intake.SURVEY_INTERNAL_LICENSE)
+        export = {"sample_id":sample["sample_id"], "group_id":sample["group_id"], "label":label,
+                  "label_origin":"human_reviewed", "human_reviewed":True, "path":sample["image"]["path"],
+                  "sha256":row["crop_sha256"], "training_only":True, "evaluation_eligible":False,
+                  "rights":sample["rights"], "verified_code":code, "sequence_id":"trip"}
+        new = self.output/"new-intake.json"
+        new.write_text(json.dumps({"samples":[export]}))
+        loaded, = de_expanded_classifier.verify_new_rows(new, classes["classes"])
+        self.assertEqual(loaded["class_index"],1)
+        self.assertFalse(loaded["public_redistribution"])
+        for change in ({"evaluation_eligible":True},{"split":"test"},{"public_redistribution":True},
+                       {"label":"bad"},{"sample_id":"survey-another"},{"sha256":"0"*64},{"sequence_id":"other"}):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError,"internal Survey training grant"):
+                new.write_text(json.dumps({"samples":[{**export,**change}]}))
+                de_expanded_classifier.verify_new_rows(new,classes["classes"])
+
     def test_reviewed_phone_crops_share_physical_groups_across_sources(self):
         survey = dict(self.city(crop="face", color="blue"), training_eligible=True,
                       physical_group_id="fixture-sign")

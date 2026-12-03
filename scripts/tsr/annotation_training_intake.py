@@ -37,6 +37,7 @@ SHA256 = re.compile(r"[a-f0-9]{64}\Z")
 BASE_ARCHIVE = "panoramax-studenten-2026-10-19.zip"
 DE_CATALOG = ROOT / "shared/tsr/prolix-de-class-catalog-v1.json"
 OWNED_PANORAMAX_HOSTS = {"images.streetshots.io", "panoramax.woladen.de", "panoramax.youspeed.de"}
+SURVEY_INTERNAL_LICENSE = "LicenseRef-Survey-Internal-Training"
 LICENSES = {
     "CC-BY-SA-4.0": "CC-BY-SA-4.0",
     "CC-BY-4.0": "CC-BY-4.0",
@@ -156,14 +157,40 @@ def _author(value):
     return ""
 
 
-def _rights(record):
+def _survey_owner_grant(record, source_kind, grant):
+    if (source_kind != "survey" or record.get("training_eligible") is not True or not isinstance(grant, dict)
+            or grant.get("schema") != "streetshots-survey-owner-training-grant-v1"
+            or grant.get("purpose") != "internal_classifier_training"
+            or grant.get("public_redistribution") is not False or grant.get("evaluation") is not False
+            or not isinstance(grant.get("rights_holder_attestation"), str) or not grant["rights_holder_attestation"].strip()):
+        return False
+    for field in ("sequence_id", "survey_crop_id", "observation_id", "verified_code"):
+        value = record.get(field)
+        if not isinstance(value, str) or not value.strip() or grant.get(field) != value:
+            return False
+    if not re.fullmatch(r"DE:[0-9]{3,4}(?:[.-][0-9]{1,3})*(?:,[0-9]{1,3})?", grant["verified_code"]):
+        return False
+    return all(isinstance(grant.get(field), str) and SHA256.fullmatch(grant[field]) and grant[field] == record.get(key)
+               for field, key in (("original_crop_sha256", "original_crop_sha256"), ("native_crop_sha256", "crop_sha256")))
+
+
+def _rights(record, source_kind=None):
     evidence = record.get("rights") if isinstance(record.get("rights"), dict) else {}
     license_name = evidence.get("license") or record.get("license") or record.get("licence")
     author = _author(evidence.get("author") or record.get("author") or record.get("contributor"))
     source_url = evidence.get("source_url") or record.get("source_url")
     normalized = LICENSES.get(license_name) if isinstance(license_name, str) else None
     reasons = []
-    if normalized is None:
+    private = license_name == SURVEY_INTERNAL_LICENSE
+    grant = evidence.get("grant")
+    if isinstance(grant, dict) and grant.get("schema") == "streetshots-survey-owner-training-grant-v1" and not private:
+        raise IntakeError("Internal Survey grant cannot be relabelled with another license")
+    if private:
+        if _survey_owner_grant(record, source_kind, grant):
+            normalized = SURVEY_INTERNAL_LICENSE
+        else:
+            reasons.append("invalid_private_survey_grant")
+    elif normalized is None:
         reasons.append("missing_or_unknown_image_license")
     if normalized != "CC0-1.0" and not author:
         reasons.append("missing_image_author")
@@ -171,7 +198,9 @@ def _rights(record):
         reasons.append("missing_source_attribution_url")
     return {"license": license_name, "normalized_license": normalized, "author": author or None,
             "source_url": source_url, "license_evidence_url": evidence.get("license_evidence_url") or source_url,
-            "valid": not reasons, "reasons": reasons}
+            "valid": not reasons, "reasons": reasons,
+            **({"grant": copy.deepcopy(evidence.get("grant")), "training_only": True,
+                "public_redistribution": False, "evaluation_eligible": False} if private else {})}
 
 
 def _namespace(record, source_kind):
@@ -271,7 +300,13 @@ def build_from_records(panoramax_records, student_records, *, panoramax_images, 
     output, panoramax_images = Path(output), Path(panoramax_images)
     if output.exists() and any(output.iterdir()):
         raise IntakeError("Output directory must be empty; preserve previous intake builds")
-    output.mkdir(parents=True, exist_ok=True)
+    owner_only = any(isinstance(row.get("rights"), dict) and row["rights"].get("license") == SURVEY_INTERNAL_LICENSE
+                     for row in survey_records)
+    if owner_only and output.is_symlink():
+        raise IntakeError("Private Survey output must be a local directory")
+    output.mkdir(mode=0o700 if owner_only else 0o777, parents=True, exist_ok=True)
+    if owner_only:
+        output.chmod(0o700)
     (output / "images").mkdir()
     entries, identities, duplicate_tokens, connection_tokens = [], [], [], []
     objects = {}
@@ -301,7 +336,9 @@ def build_from_records(panoramax_records, student_records, *, panoramax_images, 
             identity = f"annotation:{namespace}:{picture}:{annotation}" if picture and annotation else None
             identities.append(identity)
             resolution = _resolve(record, source_kind, catalogs, models, code_classes)
-            rights = _rights(record)
+            rights = _rights(record, source_kind=source_kind)
+            if rights["license"] == SURVEY_INTERNAL_LICENSE and not rights["valid"]:
+                raise IntakeError("Invalid internal Survey training grant")
             digest = record.get("crop_sha256")
             image = {"valid": False, "path": None, "sha256": digest, "width": None, "height": None, "error": None}
             try:
@@ -358,7 +395,9 @@ def build_from_records(panoramax_records, student_records, *, panoramax_images, 
         connected_tokens.setdefault(connected.find(index), set()).update(tokens)
     samples, train_rows = [], []
     for indexes in buckets.values():
-        indexes.sort(key=lambda i: (entries[i]["source_kind"] != "panoramax",
+        # A duplicate cannot turn privately granted pixels into an unrestricted output.
+        indexes.sort(key=lambda i: (entries[i]["rights"]["normalized_license"] != SURVEY_INTERNAL_LICENSE,
+                                   entries[i]["source_kind"] != "panoramax",
                                    entries[i]["provenance"].get("archive_name") != BASE_ARCHIVE,
                                    entries[i]["sample_id"]))
         chosen = entries[indexes[0]]
@@ -374,6 +413,16 @@ def build_from_records(panoramax_records, student_records, *, panoramax_images, 
         origin = "human_review" if review else chosen["resolution"]["label_origin"]
         reasons = [] if review else list(chosen["resolution"]["reasons"])
         requires_review = False if review else chosen["resolution"]["review_required"]
+        private = chosen["rights"]["normalized_license"] == SURVEY_INTERNAL_LICENSE
+        if private:
+            for index in indexes:
+                item = entries[index]
+                if item["rights"]["normalized_license"] != SURVEY_INTERNAL_LICENSE:
+                    continue
+                code = item["rights"]["grant"]["verified_code"]
+                if item["sample_id"] not in reviews or label not in code_classes.get(code, set()) | {"vzkat:" + code}:
+                    reasons.append("private_survey_grant_requires_matching_review")
+                    requires_review = True
         for index in indexes:
             other = entries[index]
             # Current source annotation revisions supersede the older HF copy;
@@ -406,6 +455,10 @@ def build_from_records(panoramax_records, student_records, *, panoramax_images, 
                   "training_ready": admitted, "split": "train" if admitted else None,
                   "reasons": sorted(set(reasons)), "group_id": group_id,
                   "group_identities": group_tokens}
+        if private:
+            sample.update(training_only=True, evaluation_eligible=False, public_redistribution=False)
+            if admitted:
+                sample["rights"]["reviewed_label"] = label
         samples.append(sample)
         for index in indexes:
             entries[index]["group_id"] = group_id

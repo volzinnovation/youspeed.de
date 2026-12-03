@@ -135,9 +135,21 @@ def training_image_rgb(image, official_artwork=False):
 
 def verify_new_rows(intake, classes):
     from PIL import Image, ImageOps
+    if __package__:
+        from .annotation_training_intake import SURVEY_INTERNAL_LICENSE, _rights
+    else:
+        from annotation_training_intake import SURVEY_INTERNAL_LICENSE, _rights
     doc = read(intake)
     result, seen_ids, seen_pixels = [], set(), {}
-    for item in doc["samples"]:
+    def private(item):
+        rights = item.get("rights")
+        if not isinstance(rights, dict):
+            return False
+        grant = rights.get("grant")
+        return (rights.get("license") == SURVEY_INTERNAL_LICENSE or rights.get("normalized_license") == SURVEY_INTERNAL_LICENSE
+                or isinstance(grant, dict) and grant.get("schema") == "streetshots-survey-owner-training-grant-v1")
+    # Keep the more restrictive use if two inputs decode to the same face.
+    for item in sorted(doc["samples"], key=lambda item: not private(item)):
         row = dict(item)
         required = ("sample_id", "group_id", "label", "label_origin", "path", "sha256")
         if any(not row.get(k) for k in required): raise ValueError("New sample lacks provenance/identity")
@@ -147,6 +159,25 @@ def verify_new_rows(intake, classes):
             raise ValueError("Unrecognized class or label provenance")
         if row.get("human_reviewed") and row["label_origin"] not in {"human_reviewed", "manual_annotation"}:
             raise ValueError("Silver/artwork/source assertions cannot become human reference labels")
+        if private(row):
+            rights = row["rights"]
+            grant = rights.get("grant") or {}
+            source = {"rights": rights, "training_eligible": row.get("training_only"),
+                      "verified_code": row.get("verified_code"), "sequence_id": row.get("sequence_id"),
+                      "crop_sha256": row["sha256"], "survey_crop_id": grant.get("survey_crop_id"),
+                      "observation_id": grant.get("observation_id"), "original_crop_sha256": grant.get("original_crop_sha256")}
+            identity = json.dumps([source["sequence_id"], source["survey_crop_id"]], ensure_ascii=False, separators=(",", ":"))
+            if (rights.get("normalized_license") != SURVEY_INTERNAL_LICENSE or rights.get("license") != SURVEY_INTERNAL_LICENSE
+                    or not _rights(source, source_kind="survey")["valid"] or rights.get("valid") is not True
+                    or rights.get("training_only") is not True or rights.get("public_redistribution") is not False
+                    or rights.get("evaluation_eligible") is not False
+                    or row["sample_id"] != "survey-" + hashlib.sha256(identity.encode()).hexdigest()
+                    or row["label"] != rights.get("reviewed_label") or row.get("human_reviewed") is not True
+                    or row.get("evaluation_eligible") is not False or row.get("split") not in (None, "train")
+                    or row.get("public_redistribution") not in (None, False)
+                    or row.get("training_crop_box") or row.get("sign_box")):
+                raise ValueError("New sample violates its internal Survey training grant")
+            row["public_redistribution"] = False
         path = (intake.parent / row["path"]).resolve()
         if sha(path) != row["sha256"]: raise ValueError("New image encoded hash mismatch")
         with Image.open(path) as image:
