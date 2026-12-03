@@ -36,8 +36,17 @@ Obtain the original `GTSRB_Final_Test_GT.zip`, `GTSRB_Final_Test_Images.zip` and
 python -m scripts.tsr.evaluate_gtsrb_end_limits \
   --archives "$ARCHIVES" --weights "$WEIGHTS" --specialist "$SPECIALIST" \
   --core ../opensign-core --inspector ../streetshots-inspector --output "$RESULT"
+
+python -m scripts.tsr.evaluate_gtsrb_end_tracks \
+  --archive "$ARCHIVES/GTSRB_Final_Training_Images.zip" --weights "$WEIGHTS" \
+  --specialist "$SPECIALIST" --core ../opensign-core \
+  --inspector ../streetshots-inspector --output "$TRACK_RESULT"
 ```
 
-The evaluator verifies both archive digests and the Core mapping, crops the registered inclusive rectangle, then runs the frozen base model and specialist on the native RGB face. It checks all 12,630 ground-truth filenames and evaluates all 2,790 images in the selected fourteen classes. Output includes a confusion table, per-image source and pixel hashes, a predictions digest and an image sheet for both false DE:282 proposals, the false end-sign control and the strongest mandatory-turn reversals. The threshold is 0.70 with a 0.15 margin at each stage. The repeat-run final-test predictions digest is `f66eea0309ac7fc8f65c1140c053c6a14165dc6635293beed60e9bd27ee46f96`.
+The final-test evaluator verifies both archive digests and the Core mapping, crops the registered inclusive rectangle, then runs the frozen base model and specialist on the native RGB face. It checks all 12,630 ground-truth filenames and evaluates all 2,790 images in the selected fourteen classes. Output includes a confusion table, per-image source and pixel hashes, a predictions digest and an image sheet for both false DE:282 proposals, the false end-sign control and the strongest mandatory-turn reversals. The threshold is 0.70 with a 0.15 margin at each stage. The repeat-run final-test predictions digest is `f66eea0309ac7fc8f65c1140c053c6a14165dc6635293beed60e9bd27ee46f96`.
 
 The private exposure receipts cover the recorded c7 training lineage and archived splits. No identical final-test crops were found in the records checked. A near-copy scan also found zero matches against all 40,274 accessible c6 training images at the recorded thresholds. Some slope-training images and unknown upstream pretraining imagery were unavailable for pixel comparison. These checks support a field diagnostic; geographic independence of the GTSRB final-test images remains unknown. Keep these observed errors available for regression and freeze a fresh sign-level holdout before tuning the replacement.
+
+The track evaluator verifies the publisher ZIP SHA-256 `d32ac4b5fa9a1cbd1994768413902e8193599d9434cf0a8eb9cfd00a6d3a290c` and the same Core mapping. It records each original class, track, frame index, decision and both score margins. A repeat reproduced identical face and track results. The only near-copy candidate in the track exposure screen showed a visibly numbered 70 in training and a blank DE:282 in the publisher archive.
+
+The Analytics dry run then used 29 historic R07 source photos. One malformed source label was excluded. Of the 28 admitted, 17 would change, two would keep their class and nine remained uncertain. Replaying the same inputs gave the same report. Applied changes were zero. [Historic field preview](https://github.com/volzinnovation/streetshots-inspector/issues/13)
