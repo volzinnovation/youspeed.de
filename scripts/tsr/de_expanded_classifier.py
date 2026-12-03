@@ -164,11 +164,14 @@ def verify_new_rows(intake, classes):
             grant = rights.get("grant") or {}
             source = {"rights": rights, "training_eligible": row.get("training_only"),
                       "verified_code": row.get("verified_code"), "sequence_id": row.get("sequence_id"),
+                      "review_role": row.get("review_role"), "verified_model_label": row.get("verified_model_label"),
                       "crop_sha256": row["sha256"], "survey_crop_id": grant.get("survey_crop_id"),
                       "observation_id": grant.get("observation_id"), "original_crop_sha256": grant.get("original_crop_sha256")}
             identity = json.dumps([source["sequence_id"], source["survey_crop_id"]], ensure_ascii=False, separators=(",", ":"))
             if (rights.get("normalized_license") != SURVEY_INTERNAL_LICENSE or rights.get("license") != SURVEY_INTERNAL_LICENSE
                     or not _rights(source, source_kind="survey")["valid"] or rights.get("valid") is not True
+                    or grant.get("review_role") == "non_sign" and (row["label"] != "bad" or row.get("local_concept_id") is not None
+                                                                   or "verified_code" not in row)
                     or rights.get("training_only") is not True or rights.get("public_redistribution") is not False
                     or rights.get("evaluation_eligible") is not False
                     or row["sample_id"] != "survey-" + hashlib.sha256(identity.encode()).hexdigest()

@@ -164,11 +164,18 @@ def _survey_owner_grant(record, source_kind, grant):
             or grant.get("public_redistribution") is not False or grant.get("evaluation") is not False
             or not isinstance(grant.get("rights_holder_attestation"), str) or not grant["rights_holder_attestation"].strip()):
         return False
-    for field in ("sequence_id", "survey_crop_id", "observation_id", "verified_code"):
+    for field in ("sequence_id", "survey_crop_id", "observation_id"):
         value = record.get(field)
         if not isinstance(value, str) or not value.strip() or grant.get(field) != value:
             return False
-    if not re.fullmatch(r"DE:[0-9]{3,4}(?:[.-][0-9]{1,3})*(?:,[0-9]{1,3})?", grant["verified_code"]):
+    negative = any(item.get("review_role") == "non_sign" or item.get("verified_model_label") is not None
+                   for item in (grant, record))
+    if negative:
+        if not all(item.get("review_role") == "non_sign" and item.get("verified_model_label") == "bad"
+                   and "verified_code" in item and item["verified_code"] is None for item in (grant, record)):
+            return False
+    elif (grant.get("verified_code") != record.get("verified_code") or not isinstance(grant.get("verified_code"), str)
+          or not re.fullmatch(r"DE:[0-9]{3,4}(?:[.-][0-9]{1,3})*(?:,[0-9]{1,3})?", grant["verified_code"])):
         return False
     return all(isinstance(grant.get(field), str) and SHA256.fullmatch(grant[field]) and grant[field] == record.get(key)
                for field, key in (("original_crop_sha256", "original_crop_sha256"), ("native_crop_sha256", "crop_sha256")))
@@ -419,8 +426,13 @@ def build_from_records(panoramax_records, student_records, *, panoramax_images, 
                 item = entries[index]
                 if item["rights"]["normalized_license"] != SURVEY_INTERNAL_LICENSE:
                     continue
-                code = item["rights"]["grant"]["verified_code"]
-                if item["sample_id"] not in reviews or label not in code_classes.get(code, set()) | {"vzkat:" + code}:
+                grant = item["rights"]["grant"]
+                code = grant["verified_code"]
+                if grant.get("review_role") == "non_sign":
+                    matches = label == grant["verified_model_label"] and label in models["DE"]
+                else:
+                    matches = label in code_classes.get(code, set()) | {"vzkat:" + code}
+                if item["sample_id"] not in reviews or not matches:
                     reasons.append("private_survey_grant_requires_matching_review")
                     requires_review = True
         for index in indexes:

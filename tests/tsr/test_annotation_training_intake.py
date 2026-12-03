@@ -150,6 +150,52 @@ class AnnotationTrainingIntakeTests(unittest.TestCase):
                 new.write_text(json.dumps({"samples":[{**export,**change}]}))
                 de_expanded_classifier.verify_new_rows(new,classes["classes"])
 
+    def test_private_survey_hard_negative_uses_existing_bad_output_without_a_printed_class(self):
+        from scripts.tsr import de_expanded_classifier
+        classes = {"classes":["give_way", "bad"], "baseline_class_count":2}
+        identity = hashlib.sha256(b'["trip","green-sign"]').hexdigest()
+        target = {"review_role":"non_sign", "verified_model_label":"bad", "verified_code":None}
+        row = dict(self.city(crop=identity), sequence_id="trip", survey_crop_id="green-sign", observation_id="obs",
+                   original_crop_sha256="b"*64, original_model_label="give_way", training_eligible=True, **target)
+        grant = {key:row[key] for key in ("sequence_id","survey_crop_id","observation_id","original_crop_sha256")}
+        grant.update(schema="streetshots-survey-owner-training-grant-v1", purpose="internal_classifier_training",
+                     native_crop_sha256=row["crop_sha256"], public_redistribution=False, evaluation=False,
+                     rights_holder_attestation="I recorded the fixture and permit internal classifier training.", **target)
+        row["rights"] = {"license":intake.SURVEY_INTERNAL_LICENSE,"author":"Fixture owner",
+                         "source_url":"https://example.test/owner/negative","grant":grant}
+        for change in ({"verified_code":"DE:205"}, {"verified_model_label":"bad:round"}, {"review_role":"traffic_sign"},
+                       {"original_crop_sha256":"a"*64}):
+            self.assertFalse(intake._rights({**row, **change}, source_kind="survey")["valid"])
+            self.assertFalse(intake._rights({**row,"rights":{**row["rights"],"grant":{**grant,**change}}},
+                                            source_kind="survey")["valid"])
+        self.assertFalse(intake._rights(row, source_kind="mobile")["valid"])
+        unreviewed = self.build([],survey_records=[row],classes=classes,include_source_labels=True)
+        self.assertEqual(unreviewed["training_sample_count"],0)
+        reviews = self.root / "negative-review.csv"
+        reviews.write_text(f"sample_id,label,reviewer\nsurvey-{identity},give_way,reviewer\n")
+        self.assertEqual(self.build([],survey_records=[row],classes=classes,reviewed_csv=reviews)["training_sample_count"],0)
+        reviews.write_text(f"sample_id,label,reviewer\nsurvey-{identity},bad,reviewer\n")
+        appended = self.build([],survey_records=[row],classes={**classes,"baseline_class_count":1},reviewed_csv=reviews)
+        self.assertEqual(appended["training_sample_count"],0)
+        sample, = self.build([],survey_records=[row],classes=classes,reviewed_csv=reviews)["samples"]
+        self.assertTrue(sample["training_ready"] and sample["training_only"])
+        self.assertEqual(sample["rights"]["reviewed_label"],"bad")
+        self.assertFalse(sample["evaluation_eligible"] or sample["public_redistribution"])
+        export = {"sample_id":sample["sample_id"],"group_id":sample["group_id"],"label":"bad",
+                  "label_origin":"human_reviewed","human_reviewed":True,"path":sample["image"]["path"],
+                  "sha256":row["crop_sha256"],"training_only":True,"evaluation_eligible":False,
+                  "rights":sample["rights"],"sequence_id":"trip",**target}
+        new = self.output/"new-intake.json"
+        new.write_text(json.dumps({"samples":[export]}))
+        loaded, = de_expanded_classifier.verify_new_rows(new, classes["classes"])
+        self.assertEqual(loaded["class_index"],1)
+        self.assertIsNone(loaded["verified_code"])
+        for change in ({"label":"give_way"},{"verified_model_label":"give_way"},{"verified_code":"DE:205"},
+                       {"local_concept_id":"vzkat:bad"},{"evaluation_eligible":True}):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError,"internal Survey training grant"):
+                new.write_text(json.dumps({"samples":[{**export,**change}]}))
+                de_expanded_classifier.verify_new_rows(new,classes["classes"])
+
     def test_reviewed_phone_crops_share_physical_groups_across_sources(self):
         survey = dict(self.city(crop="face", color="blue"), training_eligible=True,
                       physical_group_id="fixture-sign")
