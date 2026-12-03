@@ -70,6 +70,12 @@ def encoded(value: dict) -> bytes:
     return (json.dumps(value, indent=2, ensure_ascii=False) + "\n").encode()
 
 
+def classifier_labels(pack_dir: Path, manifest: dict) -> list[str]:
+    artifact = next(a for a in manifest["classifier"]["artifacts"] if a["platform"] == "ios")
+    metadata = load(pack_dir / artifact["path"] / "metadata.json")
+    return metadata[0]["classLabels"]
+
+
 def reconcile_catalog(catalog: dict) -> dict:
     result = copy.deepcopy(catalog)
     country = result["country"]
@@ -115,6 +121,8 @@ def reconcile_catalog(catalog: dict) -> dict:
             "display_eligible": False, "label": {lang: label for lang in ("en", "de", "fr", "nl")},
             "notes": "No reviewed artwork for this actual model label; speed actions do not depend on artwork."})
         if label in generic_values or (country == "FR" and label in french_values):
+            if country == "DE" and not sign["display_eligible"] and sign["image_path"] is None and sign.get("notes"):
+                continue
             sign.update(image_path=None, display_eligible=False,
                 notes="Model identifies the sign family, not its printed value. Do not display a fabricated number; maximum-speed ends use the national unnumbered end pictogram.")
         if country == "CH" and label == "zone:no_parking:end":
@@ -143,7 +151,9 @@ def run(write: bool) -> list[str]:
     for country in COUNTRIES:
         cat_path = ROOT / f"shared/tsr/prolix-{country.lower()}-class-catalog-v1.json"
         catalog = reconcile_catalog(load(cat_path))
-        labels = catalog["class_labels"]
+        ios_dir = ROOT / f"iphone/SpeedConsumerApp/TSRModelPacks/{country}.panoramax-bootstrap.tsrmodelpack"
+        ios_manifest = load(ios_dir / "manifest.json")
+        labels = classifier_labels(ios_dir, ios_manifest)
         pending[cat_path] = encoded(catalog)
         platform_mappings = []
         for parent in ("iphone/SpeedConsumerApp/TSRModelPacks", "android/app/src/main/assets/tsr"):
@@ -170,7 +180,7 @@ def run(write: bool) -> list[str]:
                 "image_path": sign.get("image_path"),
                 "limitation": sign.get("notes") if not sign["display_eligible"] else None})
         ledger["countries"].append({"country": country, "official_reference": SOURCES[country],
-            "classifier_checkpoint_sha256": catalog["classifier_checkpoint_sha256"],
+            "classifier_checkpoint_sha256": ios_manifest["classifier"]["source_checkpoint"]["sha256"],
             "classifier_output_count": len(labels), "speed_action_count": sum(semantic(l, country)["kind"] != "unknown" for l in labels),
             "runtime_scope": "evaluation_only_existing_rollout_gates_unchanged" if country == "CH" else "bundled_evaluation_pack",
             "entries": rows})

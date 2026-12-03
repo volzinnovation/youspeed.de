@@ -101,9 +101,9 @@
 "tsr.direction.reverse" = "Tegen de OSM-wegrichting in";
 "tsr.direction.unknown" = "Onbekend";
 "about.tsr_attribution.title" = "Modelvermelding voor verkeersbordherkenning";
-"about.tsr_attribution.intro" = "Geselecteerd modelpaar voor het TSR-prototype:";
-"about.tsr_attribution.detector" = "Detector: Panoramax sgblur · yolo11n_panoramax.pt @ 1694519 (MIT-licentie)";
-"about.tsr_attribution.classifier" = "Classifier: Panoramax/classify_de_road_signs @ 5360aa6 (Etalab Open License 2.0)";
+"about.tsr_attribution.intro" = "Verkeersbordherkenning in Duitsland";
+"about.tsr_attribution.detector" = "Detector · StreetShots D4 (YOLO26n)";
+"about.tsr_attribution.classifier" = "Classificator · StreetShots S1 (MobileNetV3-Small)";
 "about.tsr_attribution.training_data" = "Trainingsgegevens voor de classifier: Panoramax/classified_de_road_signs (CC BY-SA 4.0)";
 "about.tsr_attribution.exporter" = "YOLO-architectuur en export: Ultralytics 8.4.56 (AGPL-3.0)";
 "about.tsr_attribution.coremltools" = "Core ML-conversie: Core ML Tools 9.0 (BSD-3-Clause)";

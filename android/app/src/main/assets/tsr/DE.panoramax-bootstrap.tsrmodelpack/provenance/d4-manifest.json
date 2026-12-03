@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "build": "d4",
+  "task": "detector",
+  "country": null,
+  "status": "historical_incomplete",
+  "artifacts": [
+    {
+      "path": "artifacts/d4.pt",
+      "sha256": "f02bf99483c5ad2b79f254b1623b18593ed780c8f3c2df7051331633bb1a2a36",
+      "digest": "file-bytes",
+      "platform": "training"
+    },
+    {
+      "path": "artifacts/d4.tflite",
+      "sha256": "9bf554f86b0e8e695430905e97bfd7eabdb713941d94c5ea1dcaaab7cb692041",
+      "digest": "file-bytes",
+      "platform": "android"
+    },
+    {
+      "path": "artifacts/d4.mlmodelc",
+      "sha256": "73a2818194be58673ba63fa7c92f6c12f9d0ef046f39649bd97d89e65578c026",
+      "digest": "sorted-relative-path-nul-bytes-nul",
+      "platform": "ios"
+    },
+    {
+      "path": "artifacts/d4-parent.pt",
+      "sha256": "50c8128eb0bdb40f6225607f5682c8f6fd95f36a31e843b5c1960d67830aa0e0",
+      "digest": "file-bytes",
+      "platform": "training-initialization"
+    }
+  ],
+  "legacy_manifest": {
+    "path": "provenance/legacy/manifest.json",
+    "sha256": "92904946d4869ebd0baa4aad3200e4dfea4b4b77bbb6129c6fc260e1900b2089"
+  },
+  "historical_splits": {
+    "path": "provenance/legacy/splits",
+    "status": "reference_only_not_monthly_resolved"
+  },
+  "migration": {
+    "source_repository": "loffenauer/youspeed.de",
+    "source_prefix": "survey/model-builds/d4",
+    "source_revision": "7218e81b5b10e868700d3d2e4451d4f7233d9aea",
+    "note": "Exact local staged native exports; countries other than DE were verified locally but not committed to the old HF archive."
+  },
+  "limitations": [
+    "Historical training data is not yet fully materialized in this repository.",
+    "Complete training/evaluation dependency closure and reproducible environment are not yet reconstructed.",
+    "Archived legacy split rows omit boxes; original preparation/annotation records are retained under provenance/source.",
+    "The 64-image follow-up membership is not a complete reviewed test ground-truth dataset."
+  ]
+}

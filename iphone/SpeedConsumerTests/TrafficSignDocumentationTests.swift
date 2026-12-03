@@ -7,14 +7,14 @@ import SQLite3
 final class ExpandedDEClassifierTests: XCTestCase {
     func testBundledClassifierSupportsNewArtworkWithoutInventingPlateContent() throws {
         let candidate = try XCTUnwrap(TrafficSignPresentationCatalog.bundled())
-        XCTAssertEqual(candidate.classLabels.count, 142)
+        XCTAssertEqual(candidate.classLabels.count, 117)
         XCTAssertTrue(candidate.canRecognize("bus:stop"))
-        XCTAssertEqual(Array(candidate.classLabels.dropFirst(134)), [
+        XCTAssertEqual(Array(candidate.classLabels.dropFirst(110)), [
             "city:start", "city:end", "bus:stop", "supplementary:plate", "maxspeed:90",
-            "DE:156-10", "DE:325.1", "DE:325.2",
+            "DE:325.1", "DE:325.2",
         ])
-        XCTAssertEqual(candidate.classLabels[136], "bus:stop")
-        XCTAssertEqual(candidate.classLabels[137], "supplementary:plate")
+        XCTAssertEqual(candidate.classLabels[112], "bus:stop")
+        XCTAssertEqual(candidate.classLabels[113], "supplementary:plate")
         let bus = try XCTUnwrap(candidate.sign(for: "bus:stop"))
         XCTAssertEqual(bus.signCode, "DE:224")
         XCTAssertEqual(bus.localizedLabel(language: "de"), "Haltestelle")
@@ -34,7 +34,7 @@ final class ExpandedDEClassifierTests: XCTestCase {
         let pack = try TrafficSignPackJSON.decoder().decode(TrafficSignModelPackManifest.self,
             from: Data(contentsOf: url.appendingPathComponent("manifest.json")))
         let catalog = try XCTUnwrap(TrafficSignPresentationCatalog.bundled())
-        XCTAssertEqual(pack.classMapping.count, 142)
+        XCTAssertEqual(pack.classMapping.count, 117)
         XCTAssertEqual(pack.classMapping.map(\.classId), catalog.classLabels)
         XCTAssertEqual(pack.classifier?.sourceCheckpoint.sha256, catalog.classifierCheckpointSHA256)
         let mapping = try XCTUnwrap(pack.classMapping.first { $0.classId == "supplementary:plate" })

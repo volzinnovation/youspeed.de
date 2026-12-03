@@ -83,6 +83,24 @@ Changes: Existing iPhone SVG and Android VectorDrawable adaptation. Separate fro
 
 ================================================================================
 
+StreetShots D4 traffic-sign detector
+StreetShots contributors; Ultralytics YOLO26n
+Mixed-source lineage; see the pinned model definition and Ultralytics notices
+Source: https://huggingface.co/loffenauer/streetshots/tree/46738930baa38f0754515758047a09e6e28688ee/detector/d4
+Licence / legal basis: https://huggingface.co/loffenauer/streetshots/blob/46738930baa38f0754515758047a09e6e28688ee/detector/d4/definition.json
+Changes: Bundled in Germany as native Core ML and LiteRT exports. The pack records checkpoint, export and evaluation provenance.
+
+================================================================================
+
+StreetShots S1 German traffic-sign classifier
+StreetShots contributors; Torchvision MobileNetV3-Small; see the model card for training-data credits
+Mixed-source lineage; Torchvision BSD-3-Clause notice included offline
+Source: https://huggingface.co/loffenauer/streetshots/blob/46738930baa38f0754515758047a09e6e28688ee/classificator/s1/DE/README.md
+Licence / legal basis: https://huggingface.co/loffenauer/streetshots/blob/46738930baa38f0754515758047a09e6e28688ee/classificator/s1/DE/README.md#sources-and-attribution
+Changes: Bundled in Germany as native Core ML and LiteRT exports. The pack records checkpoint, training and evaluation provenance.
+
+================================================================================
+
 Panoramax sgblur traffic-sign detector
 Copyright (c) 2022 Adrien Pavie; Panoramax contributors
 MIT (upstream repository declaration)
@@ -2744,6 +2762,60 @@ Changes: Unmodified original SVG; rasterized to fit 256 × 256 pixels, preservin
 
 ================================================================================
 
+DE:101-10 · Zeichen 101-10 - Flugbetrieb, Aufstellung rechts, StVO 2017.svg
+Vectorization: Mediatus (Nach den amtlichen Vorgaben digital umgesetzt); Verkehrszeichenkatalog, DIN-Normen und Verkehrsblatt
+Public domain · German official work; § 5(1) UrhG (Commons PD-GermanGov / PD-German road signs)
+Source: https://commons.wikimedia.org/w/index.php?title=File%3AZeichen+101-10+-+Flugbetrieb%2C+Aufstellung+rechts%2C+StVO+2017.svg&oldid=880660730
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; original SVG rasterized locally to fit 256 × 256 pixels, aspect ratio preserved, metadata stripped.
+
+================================================================================
+
+DE:101-12 · Zeichen 101-12 - Viehtrieb, StVO 2017.svg
+Vectorization: Mediatus (Nach den amtlichen Vorgaben digital umgesetzt); Verkehrszeichenkatalog, DIN-Normen und Verkehrsblatt
+Public domain · German official work; § 5(1) UrhG (Commons PD-GermanGov / PD-German road signs)
+Source: https://commons.wikimedia.org/w/index.php?title=File%3AZeichen+101-12+-+Viehtrieb%2C+StVO+2017.svg&oldid=971297931
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; original SVG rasterized locally to fit 256 × 256 pixels, aspect ratio preserved, metadata stripped.
+
+================================================================================
+
+DE:101-13 · Zeichen 101-13 - Reiter, StVO 2017.svg
+Vectorization: Mediatus (Nach den amtlichen Vorgaben digital umgesetzt); Verkehrszeichenkatalog, DIN-Normen und Verkehrsblatt
+Public domain · German official work; § 5(1) UrhG (Commons PD-GermanGov / PD-German road signs)
+Source: https://commons.wikimedia.org/w/index.php?title=File%3AZeichen+101-13+-+Reiter%2C+StVO+2017.svg&oldid=897501904
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; original SVG rasterized locally to fit 256 × 256 pixels, aspect ratio preserved, metadata stripped.
+
+================================================================================
+
+DE:110-12 · Zeichen 110-12 - Steigung, StVO 2017.svg
+Vectorization: Mediatus (Nach den amtlichen Vorgaben digital umgesetzt); Verkehrszeichenkatalog, DIN-Normen und Verkehrsblatt
+Public domain · German official work; § 5(1) UrhG (Commons PD-GermanGov / PD-German road signs)
+Source: https://commons.wikimedia.org/w/index.php?title=File%3AZeichen+110-12+-+Steigung%2C+StVO+2017.svg&oldid=877113280
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; original SVG rasterized locally to fit 256 × 256 pixels, aspect ratio preserved, metadata stripped.
+
+================================================================================
+
+DE:365-65 · Zeichen 365-65 - Ladestation für Elektrofahrzeuge, StVO 2014.svg
+Vectorization: Mediatus (Nach den amtlichen Vorgaben digital umgesetzt); Verkehrszeichenkatalog, DIN-Normen und Verkehrsblatt
+Public domain · German official work; § 5(1) UrhG (Commons PD-GermanGov / PD-German road signs)
+Source: https://commons.wikimedia.org/w/index.php?title=File%3AZeichen+365-65+-+Ladestation+f%C3%BCr+Elektrofahrzeuge%2C+StVO+2014.svg&oldid=1187111491
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; original SVG rasterized locally to fit 256 × 256 pixels, aspect ratio preserved, metadata stripped.
+
+================================================================================
+
+DE:365-67 · Zeichen 365-67 - Wohnmobilplatz, StVO 2017.svg
+Vectorization: Mediatus (Nach den amtlichen Vorgaben digital umgesetzt); Verkehrszeichenkatalog, DIN-Normen und Verkehrsblatt
+Public domain · German official work; § 5(1) UrhG (Commons PD-GermanGov / PD-German road signs)
+Source: https://commons.wikimedia.org/w/index.php?title=File%3AZeichen+365-67+-+Wohnmobilplatz%2C+StVO+2017.svg&oldid=906770404
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; original SVG rasterized locally to fit 256 × 256 pixels, aspect ratio preserved, metadata stripped.
+
+================================================================================
+
 German sign images and Prolix mapping
 
 GERMAN TRAFFIC-SIGN PICTOGRAMS
@@ -2753,11 +2825,15 @@ https://de.wikipedia.org/wiki/Bildtafel_der_Verkehrszeichen_in_der_Bundesrepubli
 Reviewed and retrieved: 2026-09-10.
 Six additional BW inventory reference variants retrieved: 2026-10-21;
 DE:101-15, DE:156-10, DE:223.1-50, DE:325.1, DE:325.2 and DE:460-20.
-Their individual source revisions and hashes are retained in manifest.json.
+Their individual source revisions and hashes are retained in national/DE/manifest.json.
 42 exact German inventory variants added 2026-11-11 from the same Commons
 source. This includes sidewalk parking (DE:315), actual mass and dimensions
 (DE:262–266), minimum distance (DE:273), one-way arrows (DE:220), separated
 paths (DE:241) and permeable dead ends (DE:357).
+
+Six official examples added 2026-11-26: DE:101-10, DE:101-12, DE:101-13,
+DE:110-12, DE:365-65 and DE:365-67. The source pages, federal catalogue
+pages and SVG/PNG hashes are recorded in national/DE/manifest.json.
 
 Each selected image is declared Public domain by its Commons file description,
 under German copyright law, § 5(1) UrhG, as an official-work traffic-sign image.
@@ -2765,21 +2841,25 @@ Attribution is not required according to the selected files' Commons metadata.
 Legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
 
 The individual file pages, permanent page revisions, original download URLs,
-artists and source credits are recorded in manifest.json. We retain these
+artists and source credits are recorded in national/DE/manifest.json. We retain these
 credits voluntarily. Principal digitization contributors include Mediatus,
 Andreas 06 and D0ktorz; consult the manifest for each image's exact credit.
 
 Original SVG files are unchanged. PNGs were rasterized from those SVGs, with
 Commons PNG renditions used for the two renderer exceptions recorded in the
 manifest, and fitted within 256 by 256 pixels, preserving proportions and transparency.
-Image metadata was stripped. Original and rendition hashes are in manifest.json.
+Image metadata was stripped. Original and rendition hashes are in national/DE/manifest.json.
 
 The licenses of the models, datasets, software and Wikipedia article text are
 separate from the image status stated here. No endorsement is implied.
 
 The Inspector reference schematic de-262.png represents an unknown weight
-limit. Its editable artwork is sources/de-262.svg. It is outside the
+limit. Its editable artwork is national/DE/sources/de-262.svg. It is outside the
 official mobile sign-artwork catalog.
+
+Survey’s synthetic 25 km/h illustration uses Mediatus’s official Zeichen 274-20
+face and digit 2 along with the digit 5 from Zeichen 274-5. The SVG and PNG live
+in national/DE and are identified and hashed in survey-class-artwork-v1.json.
 
 ================================================================================
 
@@ -2967,7 +3047,7 @@ SOFTWARE.
   Mediatus.
 Both are public-domain German official-work renditions (§ 5(1) UrhG).
 Original SVG bytes are unmodified; PNG conversion uses ImageMagick 7.1.2-31.
-Full source revision, upload, authorship and byte hashes are in manifest.json.
+Full source revision, upload, authorship and byte hashes are in national/DE/manifest.json.
 No generic supplementary-plate artwork is supplied: a specific plate would
 incorrectly imply content that this visual-family classifier cannot establish.
 
@@ -5515,6 +5595,41 @@ Python ai_edge_litert 1.3.0 recorded in the Android export report. The separatel
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
+
+
+================================================================================
+
+StreetShots S1 classifier: Torchvision copyright and BSD 3-Clause License
+
+BSD 3-Clause License
+
+Copyright (c) Soumith Chintala 2016,
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+* Neither the name of the copyright holder nor the names of its
+  contributors may be used to endorse or promote products derived from
+  this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
 ================================================================================

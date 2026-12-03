@@ -181,7 +181,18 @@ struct TrafficSignPresentationCatalog: Decodable, Sendable {
               !result.classLabels.isEmpty, Set(result.classLabels).count == result.classLabels.count,
               result.classifierCheckpointSHA256.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil,
               Set(result.signs.map(\.classID)).count == result.signs.count else { return nil }
-        return result
+        guard normalizedCountry == "DE" else { return result }
+        guard let packURL = bundle.url(forResource: "DE.panoramax-bootstrap", withExtension: "tsrmodelpack",
+                                      subdirectory: "TSRModelPacks"),
+              let packData = try? Data(contentsOf: packURL.appendingPathComponent("manifest.json")),
+              let manifest = try? TrafficSignPackJSON.decoder().decode(TrafficSignModelPackManifest.self, from: packData),
+              let classifier = manifest.classifier else { return nil }
+        let labels = manifest.classMapping.map(\.classId)
+        guard !labels.isEmpty, Set(labels).count == labels.count,
+              Set(labels).isSubset(of: Set(result.classLabels)) else { return nil }
+        return Self(schemaVersion: result.schemaVersion, country: result.country,
+                    classifierCheckpointSHA256: classifier.sourceCheckpoint.sha256,
+                    classLabels: labels, signs: result.signs)
     }
 
     func canRecognize(_ classID: String) -> Bool { classLabels.contains(classID) }

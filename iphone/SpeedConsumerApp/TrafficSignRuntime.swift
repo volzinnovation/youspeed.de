@@ -125,7 +125,7 @@ struct TrafficSignVerifiedModelPack: Sendable {
     let classifierArtifactURL: URL?
     let shadowRuntimeConfigurationV2: TrafficSignShadowRuntimeConfigurationV2?
     let manifestSHA256: String?
-    let trialDetectorThreshold: Double?
+    var usesGermanD4: Bool { manifest.countries == ["DE"] && manifest.detector.componentId == "streetshots-d4" }
 
     init(
         directoryURL: URL,
@@ -135,8 +135,7 @@ struct TrafficSignVerifiedModelPack: Sendable {
         classifierArtifact: TrafficSignModelPackManifest.Artifact? = nil,
         classifierArtifactURL: URL? = nil,
         shadowRuntimeConfigurationV2: TrafficSignShadowRuntimeConfigurationV2? = nil,
-        manifestSHA256: String? = nil,
-        trialDetectorThreshold: Double? = nil
+        manifestSHA256: String? = nil
     ) {
         self.directoryURL = directoryURL
         self.manifest = manifest
@@ -146,7 +145,6 @@ struct TrafficSignVerifiedModelPack: Sendable {
         self.classifierArtifactURL = classifierArtifactURL
         self.shadowRuntimeConfigurationV2 = shadowRuntimeConfigurationV2
         self.manifestSHA256 = manifestSHA256
-        self.trialDetectorThreshold = trialDetectorThreshold
     }
 }
 
@@ -657,12 +655,14 @@ final class TrafficSignVisionTwoStageCoreMLBackend: TrafficSignShadowInferenceBa
     private let mappingsByClassID: [String: TrafficSignModelPackManifest.ClassMapping]
     private let unknownThreshold: Double
     private let detectorThreshold: Double
-    private let usesGermanTownTrial: Bool
+    private let usesGermanD4: Bool
+    private let usesS1Classifier: Bool
     static let generalTrialProposalThreshold = 0.840783
     static let townExitProposalThreshold = 0.70
     private let usesTwoDetectorWindows: Bool
     private let verifiesGermanTownFaces: Bool
     private let detectorContext = CIContext(options: [.cacheIntermediates: false])
+    private var lastAnalysisSize: CGSize?
 
     private struct DetectorPass {
         let handler: VNImageRequestHandler
@@ -683,11 +683,19 @@ final class TrafficSignVisionTwoStageCoreMLBackend: TrafficSignShadowInferenceBa
                 detail: "The bundled traffic-sign detector and classifier are incomplete."
             )
         }
+        let usesS1 = verifiedPack.manifest.classifier?.componentId == TrafficSignClassifierInput.s1ComponentID
+        let side = usesS1 ? TrafficSignClassifierInput.s1Size : TrafficSignClassifierInput.size
+        guard verifiedPack.classifierArtifact?.inputShape == [1, 3, side, side] else {
+            throw TrafficSignRuntimeUnavailability(code: .noCompatibleArtifact,
+                detail: "The bundled traffic-sign classifier has an unsupported input size.")
+        }
+        let classifierPreprocessing = usesS1 ? TrafficSignClassifierInput.s1PreprocessingVersion
+            : TrafficSignClassifierInput.preprocessingVersion
         if let shadow = verifiedPack.shadowRuntimeConfigurationV2 {
             guard shadow.detector.preprocessingVersion
                     == "vision-scale-fit-letterbox-rgb-1024-v2",
                   shadow.classifier.preprocessingVersion
-                    == TrafficSignClassifierInput.preprocessingVersion else {
+                    == classifierPreprocessing else {
                 throw TrafficSignRuntimeUnavailability(
                     code: .manifestInvalid,
                     detail: "The TSR v2 stage preprocessing does not match the installed Vision pipeline."
@@ -697,7 +705,7 @@ final class TrafficSignVisionTwoStageCoreMLBackend: TrafficSignShadowInferenceBa
 
         detectorModel = try Self.loadVisionModel(
             at: verifiedPack.detectorArtifactURL,
-            computeUnits: verifiedPack.trialDetectorThreshold == nil ? computeUnits : .cpuAndNeuralEngine,
+            computeUnits: verifiedPack.usesGermanD4 && computeUnits == .all ? .cpuAndNeuralEngine : computeUnits,
             componentName: "detector"
         )
         classifierModel = try Self.loadVisionModel(
@@ -709,9 +717,10 @@ final class TrafficSignVisionTwoStageCoreMLBackend: TrafficSignShadowInferenceBa
             uniqueKeysWithValues: verifiedPack.manifest.classMapping.map { ($0.classId, $0) }
         )
         unknownThreshold = verifiedPack.manifest.thresholds.unknown
-        usesGermanTownTrial = verifiedPack.trialDetectorThreshold != nil && verifiedPack.manifest.countries == ["DE"]
-        detectorThreshold = verifiedPack.trialDetectorThreshold ?? unknownThreshold
-        usesTwoDetectorWindows = useTwoDetectorWindows ?? (verifiedPack.trialDetectorThreshold != nil)
+        usesGermanD4 = verifiedPack.usesGermanD4
+        usesS1Classifier = usesS1
+        detectorThreshold = verifiedPack.usesGermanD4 ? Self.townExitProposalThreshold : unknownThreshold
+        usesTwoDetectorWindows = useTwoDetectorWindows ?? verifiedPack.usesGermanD4
         verifiesGermanTownFaces = verifiedPack.manifest.countries == ["DE"]
     }
 
@@ -727,7 +736,7 @@ final class TrafficSignVisionTwoStageCoreMLBackend: TrafficSignShadowInferenceBa
         orientation: CGImagePropertyOrientation
     ) throws -> TrafficSignTwoStageInferenceResultV2 {
         try shadowInference(source: CIImage(cvPixelBuffer: pixelBuffer), orientation: orientation,
-                            context: detectorContext)
+                            context: detectorContext, live: true)
     }
 
     func detections(
@@ -746,7 +755,7 @@ final class TrafficSignVisionTwoStageCoreMLBackend: TrafficSignShadowInferenceBa
     }
 
     func shadowInference(in input: TrafficSignDetectorInput) throws -> TrafficSignTwoStageInferenceResultV2 {
-        if usesTwoDetectorWindows || usesGermanTownTrial {
+        if usesTwoDetectorWindows || usesGermanD4 {
             return try shadowInference(source: input.uprightSource, orientation: .up, context: detectorContext)
         }
         return try perform(
@@ -757,9 +766,9 @@ final class TrafficSignVisionTwoStageCoreMLBackend: TrafficSignShadowInferenceBa
     }
 
     func shadowInference(source: CIImage, orientation: CGImagePropertyOrientation,
-                         context: CIContext) throws -> TrafficSignTwoStageInferenceResultV2 {
+                         context: CIContext, live: Bool = false) throws -> TrafficSignTwoStageInferenceResultV2 {
         let oriented = TrafficSignDetectorInput.upright(source: source, orientation: orientation)
-        let upright = usesGermanTownTrial ? Self.phoneAnalysisSource(oriented) : oriented
+        let upright = live || usesGermanD4 ? Self.phoneAnalysisSource(oriented) : oriented
         let width = Int(upright.extent.width), height = Int(upright.extent.height)
         guard width > 0, height > 0 else { throw TrafficSignInferenceBackendError.incompatibleOutput }
         let windows = usesTwoDetectorWindows
@@ -772,10 +781,10 @@ final class TrafficSignVisionTwoStageCoreMLBackend: TrafficSignShadowInferenceBa
             detectorPasses: inputs.map { input in
                 DetectorPass(handler: VNImageRequestHandler(cgImage: input.image, options: [:]),
                              sourceRegion: input.geometry.sourceRegion(for:))
-            })
+            }, captureSize: live ? oriented.extent.size : nil)
     }
 
-    // The combined camera can deliver a 4K image to Panoramax. Size only the independent TSR view.
+    // Apply the same pixel-size gate to Full HD camera frames and higher-resolution replay images.
     static func phoneAnalysisSource(_ upright: CIImage) -> CIImage {
         let size = upright.extent.size
         let scale = min(1920 / max(size.width, size.height), 1080 / min(size.width, size.height))
@@ -793,11 +802,18 @@ final class TrafficSignVisionTwoStageCoreMLBackend: TrafficSignShadowInferenceBa
     private func perform(
         source: CIImage,
         context: CIContext,
-        detectorPasses: [DetectorPass]
+        detectorPasses: [DetectorPass],
+        captureSize: CGSize? = nil
     ) throws -> TrafficSignTwoStageInferenceResultV2 {
         inferenceLock.lock()
         defer { inferenceLock.unlock() }
 
+        let analysisSize = source.extent.size
+        if let captureSize, analysisSize != lastAnalysisSize {
+            lastAnalysisSize = analysisSize
+            NSLog("YouSpeedTSR camera frame %dx%d, recognition frame %dx%d",
+                  Int(captureSize.width), Int(captureSize.height), Int(analysisSize.width), Int(analysisSize.height))
+        }
         let detectorStartedAt = ProcessInfo.processInfo.systemUptime
         var admittedProposals: [(confidence: Float, box: CGRect)] = []
         var proposalsTruncated = false
@@ -825,7 +841,7 @@ final class TrafficSignVisionTwoStageCoreMLBackend: TrafficSignShadowInferenceBa
             (ProcessInfo.processInfo.systemUptime - detectorStartedAt) * 1_000
         )
         let signObjects = Self.mergedProposals(admittedProposals).filter { proposal in
-            !usesGermanTownTrial || Self.meetsTownTrialMinimumSize(proposal.box, sourceSize: source.extent.size)
+            !usesGermanD4 || Self.meetsTownTrialMinimumSize(proposal.box, sourceSize: source.extent.size)
         }
         var classified: [TrafficSignSpatialAssembly.ClassifiedDetection] = []
         classified.reserveCapacity(signObjects.count)
@@ -875,12 +891,13 @@ final class TrafficSignVisionTwoStageCoreMLBackend: TrafficSignShadowInferenceBa
         classifierLatencyMs: inout Double?
     ) throws -> TrafficSignSpatialAssembly.ClassifiedDetection? {
         guard let crop = TrafficSignClassifierInput.sourceCrop(for: visionBox, in: source.extent) else { return nil }
-        let exitOnly = usesGermanTownTrial && detectorConfidence < Self.generalTrialProposalThreshold
+        let exitOnly = usesGermanD4 && detectorConfidence < Self.generalTrialProposalThreshold
         if exitOnly && !Self.matchesTownFace(source: source, context: context, box: visionBox,
                                             townExit: true, recoverRejectedExit: true) {
             return nil
         }
-        guard let image = TrafficSignClassifierInput.image(source: source, crop: crop, context: context) else {
+        guard let image = TrafficSignClassifierInput.image(source: source, crop: crop, context: context,
+                                                             usesS1: usesS1Classifier) else {
             throw TrafficSignInferenceBackendError.incompatibleOutput
         }
         let request = VNCoreMLRequest(model: classifierModel)
@@ -902,7 +919,7 @@ final class TrafficSignVisionTwoStageCoreMLBackend: TrafficSignShadowInferenceBa
         } else if verifiesGermanTownFaces && (classID == "city:start" || classID == "city:end") {
             guard Self.matchesTownFace(source: source, context: context, box: visionBox,
                                        townExit: classID == "city:end",
-                                       recoverRejectedExit: usesGermanTownTrial && classification.confidence >= 0.45) else { return nil }
+                                       recoverRejectedExit: usesGermanD4 && classification.confidence >= 0.45) else { return nil }
         }
         let mapping = mappingsByClassID[classification.identifier]
         let score = min(detectorConfidence, Double(classification.confidence))
@@ -1523,7 +1540,8 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
             components.append(TrafficSignModelComponentLineage(
                 role: "semantic_classifier",
                 artifactSHA256: classifier.sha256,
-                preprocessingVersion: TrafficSignClassifierInput.preprocessingVersion,
+                preprocessingVersion: pack.manifest.classifier?.componentId == TrafficSignClassifierInput.s1ComponentID
+                    ? TrafficSignClassifierInput.s1PreprocessingVersion : TrafficSignClassifierInput.preprocessingVersion,
                 calibrationID: calibration
             ))
         }
@@ -1743,8 +1761,10 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                 let rawDetections: [TrafficSignDetection]
                 let rawTwoStage: TrafficSignTwoStageInferenceResultV2?
                 if let twoStageBackend = self.backend as? TrafficSignVisionTwoStageCoreMLBackend {
+                    let live: Bool
+                    if case .pixelBuffer = item.image { live = true } else { live = false }
                     let result = try twoStageBackend.shadowInference(source: Self.ciImage(item.image),
-                        orientation: item.orientation, context: self.inferenceCropContext)
+                        orientation: item.orientation, context: self.inferenceCropContext, live: live)
                     rawDetections = result.legacyDetections; rawTwoStage = result
                 } else if let twoStageBackend = self.backend as? any TrafficSignShadowInferenceBackendV2 {
                     let result: TrafficSignTwoStageInferenceResultV2
@@ -2634,22 +2654,16 @@ enum TrafficSignRuntimeBootstrap {
         visualCalibrationProvider: @escaping @Sendable () -> VisualRoadCalibration? = { nil }
     ) -> TrafficSignRuntimeBootstrapResult {
         do {
-            let baseline = try TrafficSignModelPackDirectoryLoader.load(
+            let pack = try TrafficSignModelPackDirectoryLoader.load(
                 from: modelPackDirectoryURL,
                 runtimeVersion: runtimeVersion,
                 appVersion: appVersion,
                 countryCode: countryCode
             )
-            let pack: TrafficSignVerifiedModelPack
             let backend: any TrafficSignInferenceBackend
             if let backendFactory {
-                pack = baseline
                 backend = try backendFactory(pack)
-            } else if let trial = townTrial(baseline, countryCode: countryCode) {
-                pack = trial.0
-                backend = trial.1
             } else {
-                pack = baseline
                 switch pack.manifest.pipeline {
                 case .directDetection:
                     backend = try TrafficSignVisionCoreMLBackend(verifiedPack: pack)
@@ -2695,85 +2709,4 @@ enum TrafficSignRuntimeBootstrap {
         }
     }
 
-    static func townTrial(_ baseline: TrafficSignVerifiedModelPack, countryCode: String,
-                          useTwoDetectorWindows: Bool? = nil)
-        -> (TrafficSignVerifiedModelPack, TrafficSignVisionTwoStageCoreMLBackend)? {
-        #if DEBUG
-        let fileManager = FileManager.default
-        let name = "town_yolo26n_trial.mlmodelc"
-        let sha = "73a2818194be58673ba63fa7c92f6c12f9d0ef046f39649bd97d89e65578c026"
-        guard countryCode.uppercased() == "DE", baseline.manifest.pipeline == .proposalClassification,
-              let directory = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first else { return nil }
-        let bundled = baseline.directoryURL.appendingPathComponent(name, isDirectory: true)
-        let stagedModel = fileManager.fileExists(atPath: bundled.path)
-            ? bundled : directory.appendingPathComponent(name, isDirectory: true)
-        guard fileManager.fileExists(atPath: stagedModel.path) else { return nil }
-        // iOS can return /var for Documents and /private/var for enumerated URLs.
-        // Enumerate relative names; the aliases can be bind mounts, not symlinks.
-        let model = stagedModel.resolvingSymlinksInPath()
-        do {
-            let keys: [URLResourceKey] = [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey]
-            guard try stagedModel.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true,
-                  let children = fileManager.enumerator(atPath: model.path) else {
-                throw TrafficSignInferenceBackendError.incompatibleOutput
-            }
-            let files = try children.compactMap { item -> (path: String, url: URL)? in
-                guard let path = item as? String else { return nil }
-                let url = model.appendingPathComponent(path)
-                let values = try url.resourceValues(forKeys: Set(keys))
-                guard values.isSymbolicLink != true else { throw TrafficSignInferenceBackendError.incompatibleOutput }
-                return values.isRegularFile == true ? (path, url) : nil
-            }.sorted { $0.path < $1.path }
-            var digest = SHA256()
-            for file in files {
-                digest.update(data: Data(file.path.utf8))
-                digest.update(data: Data([0]))
-                digest.update(data: try Data(contentsOf: file.url, options: .mappedIfSafe))
-                digest.update(data: Data([0]))
-            }
-            let actualSHA256 = digest.finalize().map({ String(format: "%02x", $0) }).joined()
-            guard actualSHA256 == sha else {
-                throw TrafficSignRuntimeUnavailability(code: .modelLoadFailed,
-                    detail: "Town detector checksum mismatch (\(files.count) files, \(actualSHA256)).")
-            }
-            let original = baseline.detectorArtifact
-            let artifact = TrafficSignModelPackManifest.Artifact(
-                platform: original.platform, minimumRuntime: original.minimumRuntime,
-                format: original.format, precision: original.precision, inputShape: original.inputShape,
-                outputSchema: original.outputSchema, path: name, sha256: sha,
-                sourceCheckpointSha256: "f02bf99483c5ad2b79f254b1623b18593ed780c8f3c2df7051331633bb1a2a36",
-                exporter: .init(name: "Ultralytics and Core ML Tools", version: "8.4.56 and 9.0",
-                                configuration: "1024 FP16, one-to-many, NMS 0.45"),
-                calibrationDatasetSha256: original.calibrationDatasetSha256,
-                parity: .init(tolerance: 0, measuredMaxAbsDifference: 0, passed: false))
-            let shadow = baseline.shadowRuntimeConfigurationV2.map { previous in
-                TrafficSignShadowRuntimeConfigurationV2(
-                    packId: previous.packId, taxonomyVersion: previous.taxonomyVersion,
-                    initialMode: previous.initialMode, overrideEligible: previous.overrideEligible,
-                    detector: .init(componentId: "town-yolo26n-trial", artifactId: "town-yolo26n-coreml-trial",
-                                    artifactSha256: sha, artifactFormat: .coreml,
-                                    preprocessingVersion: previous.detector.preprocessingVersion,
-                                    calibrationId: "town-yolo26n-trial-uncalibrated", calibrationPassed: false),
-                    classifier: previous.classifier, classifierConfirmedThreshold: previous.classifierConfirmedThreshold,
-                    confirmationFrames: previous.confirmationFrames, minimumTrackIou: previous.minimumTrackIou,
-                    temporalWindowMs: previous.temporalWindowMs, associationPolicy: previous.associationPolicy,
-                    stableObservationHintCanOverrideIou: previous.stableObservationHintCanOverrideIou,
-                    fallbackRequiresUniqueCandidate: previous.fallbackRequiresUniqueCandidate)
-            }
-            let pack = TrafficSignVerifiedModelPack(
-                directoryURL: baseline.directoryURL, manifest: baseline.manifest,
-                detectorArtifact: artifact, detectorArtifactURL: model, classifierArtifact: baseline.classifierArtifact,
-                classifierArtifactURL: baseline.classifierArtifactURL, shadowRuntimeConfigurationV2: shadow,
-                manifestSHA256: baseline.manifestSHA256,
-                trialDetectorThreshold: TrafficSignVisionTwoStageCoreMLBackend.townExitProposalThreshold)
-            let backend = try TrafficSignVisionTwoStageCoreMLBackend(verifiedPack: pack,
-                useTwoDetectorWindows: useTwoDetectorWindows)
-            NSLog("YouSpeedTSR town YOLO26n active, minimum 32 px; exit threshold 0.70, other classes 0.840783")
-            return (pack, backend)
-        } catch {
-            NSLog("YouSpeedTSR town detector failed startup. Using SGBlur. %@", error.localizedDescription)
-        }
-        #endif
-        return nil
-    }
 }

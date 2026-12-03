@@ -83,6 +83,26 @@
       "category": "sign"
     },
     {
+      "id": "detector-d4",
+      "title": "StreetShots D4 traffic-sign detector",
+      "attribution": "StreetShots contributors; Ultralytics YOLO26n",
+      "license": "Mixed-source lineage; see the pinned model definition and Ultralytics notices",
+      "source_url": "https://huggingface.co/loffenauer/streetshots/tree/46738930baa38f0754515758047a09e6e28688ee/detector/d4",
+      "license_url": "https://huggingface.co/loffenauer/streetshots/blob/46738930baa38f0754515758047a09e6e28688ee/detector/d4/definition.json",
+      "changes": "Bundled in Germany as native Core ML and LiteRT exports. The pack records checkpoint, export and evaluation provenance.",
+      "category": "model"
+    },
+    {
+      "id": "classifier-s1-de96",
+      "title": "StreetShots S1 German traffic-sign classifier",
+      "attribution": "StreetShots contributors; Torchvision MobileNetV3-Small; see the model card for training-data credits",
+      "license": "Mixed-source lineage; Torchvision BSD-3-Clause notice included offline",
+      "source_url": "https://huggingface.co/loffenauer/streetshots/blob/46738930baa38f0754515758047a09e6e28688ee/classificator/s1/DE/README.md",
+      "license_url": "https://huggingface.co/loffenauer/streetshots/blob/46738930baa38f0754515758047a09e6e28688ee/classificator/s1/DE/README.md#sources-and-attribution",
+      "changes": "Bundled in Germany as native Core ML and LiteRT exports. The pack records checkpoint, training and evaluation provenance.",
+      "category": "model"
+    },
+    {
       "id": "detector",
       "title": "Panoramax sgblur traffic-sign detector",
       "attribution": "Copyright (c) 2022 Adrien Pavie; Panoramax contributors",
@@ -3031,6 +3051,66 @@
       "source_url": "https://commons.wikimedia.org/wiki/Special:PermanentLink/1038341267",
       "license_url": "https://www.gesetze-im-internet.de/urhg/__5.html",
       "changes": "Unmodified original SVG; rasterized to fit 256 × 256 pixels, preserving transparency."
+    },
+    {
+      "id": "sign-DE:101-10",
+      "title": "DE:101-10 · Zeichen 101-10 - Flugbetrieb, Aufstellung rechts, StVO 2017.svg",
+      "category": "sign",
+      "attribution": "Vectorization: Mediatus (Nach den amtlichen Vorgaben digital umgesetzt); Verkehrszeichenkatalog, DIN-Normen und Verkehrsblatt",
+      "license": "Public domain · German official work; § 5(1) UrhG (Commons PD-GermanGov / PD-German road signs)",
+      "source_url": "https://commons.wikimedia.org/w/index.php?title=File%3AZeichen+101-10+-+Flugbetrieb%2C+Aufstellung+rechts%2C+StVO+2017.svg&oldid=880660730",
+      "license_url": "https://www.gesetze-im-internet.de/urhg/__5.html",
+      "changes": "Unmodified original SVG; original SVG rasterized locally to fit 256 × 256 pixels, aspect ratio preserved, metadata stripped."
+    },
+    {
+      "id": "sign-DE:101-12",
+      "title": "DE:101-12 · Zeichen 101-12 - Viehtrieb, StVO 2017.svg",
+      "category": "sign",
+      "attribution": "Vectorization: Mediatus (Nach den amtlichen Vorgaben digital umgesetzt); Verkehrszeichenkatalog, DIN-Normen und Verkehrsblatt",
+      "license": "Public domain · German official work; § 5(1) UrhG (Commons PD-GermanGov / PD-German road signs)",
+      "source_url": "https://commons.wikimedia.org/w/index.php?title=File%3AZeichen+101-12+-+Viehtrieb%2C+StVO+2017.svg&oldid=971297931",
+      "license_url": "https://www.gesetze-im-internet.de/urhg/__5.html",
+      "changes": "Unmodified original SVG; original SVG rasterized locally to fit 256 × 256 pixels, aspect ratio preserved, metadata stripped."
+    },
+    {
+      "id": "sign-DE:101-13",
+      "title": "DE:101-13 · Zeichen 101-13 - Reiter, StVO 2017.svg",
+      "category": "sign",
+      "attribution": "Vectorization: Mediatus (Nach den amtlichen Vorgaben digital umgesetzt); Verkehrszeichenkatalog, DIN-Normen und Verkehrsblatt",
+      "license": "Public domain · German official work; § 5(1) UrhG (Commons PD-GermanGov / PD-German road signs)",
+      "source_url": "https://commons.wikimedia.org/w/index.php?title=File%3AZeichen+101-13+-+Reiter%2C+StVO+2017.svg&oldid=897501904",
+      "license_url": "https://www.gesetze-im-internet.de/urhg/__5.html",
+      "changes": "Unmodified original SVG; original SVG rasterized locally to fit 256 × 256 pixels, aspect ratio preserved, metadata stripped."
+    },
+    {
+      "id": "sign-DE:110-12",
+      "title": "DE:110-12 · Zeichen 110-12 - Steigung, StVO 2017.svg",
+      "category": "sign",
+      "attribution": "Vectorization: Mediatus (Nach den amtlichen Vorgaben digital umgesetzt); Verkehrszeichenkatalog, DIN-Normen und Verkehrsblatt",
+      "license": "Public domain · German official work; § 5(1) UrhG (Commons PD-GermanGov / PD-German road signs)",
+      "source_url": "https://commons.wikimedia.org/w/index.php?title=File%3AZeichen+110-12+-+Steigung%2C+StVO+2017.svg&oldid=877113280",
+      "license_url": "https://www.gesetze-im-internet.de/urhg/__5.html",
+      "changes": "Unmodified original SVG; original SVG rasterized locally to fit 256 × 256 pixels, aspect ratio preserved, metadata stripped."
+    },
+    {
+      "id": "sign-DE:365-65",
+      "title": "DE:365-65 · Zeichen 365-65 - Ladestation für Elektrofahrzeuge, StVO 2014.svg",
+      "category": "sign",
+      "attribution": "Vectorization: Mediatus (Nach den amtlichen Vorgaben digital umgesetzt); Verkehrszeichenkatalog, DIN-Normen und Verkehrsblatt",
+      "license": "Public domain · German official work; § 5(1) UrhG (Commons PD-GermanGov / PD-German road signs)",
+      "source_url": "https://commons.wikimedia.org/w/index.php?title=File%3AZeichen+365-65+-+Ladestation+f%C3%BCr+Elektrofahrzeuge%2C+StVO+2014.svg&oldid=1187111491",
+      "license_url": "https://www.gesetze-im-internet.de/urhg/__5.html",
+      "changes": "Unmodified original SVG; original SVG rasterized locally to fit 256 × 256 pixels, aspect ratio preserved, metadata stripped."
+    },
+    {
+      "id": "sign-DE:365-67",
+      "title": "DE:365-67 · Zeichen 365-67 - Wohnmobilplatz, StVO 2017.svg",
+      "category": "sign",
+      "attribution": "Vectorization: Mediatus (Nach den amtlichen Vorgaben digital umgesetzt); Verkehrszeichenkatalog, DIN-Normen und Verkehrsblatt",
+      "license": "Public domain · German official work; § 5(1) UrhG (Commons PD-GermanGov / PD-German road signs)",
+      "source_url": "https://commons.wikimedia.org/w/index.php?title=File%3AZeichen+365-67+-+Wohnmobilplatz%2C+StVO+2017.svg&oldid=906770404",
+      "license_url": "https://www.gesetze-im-internet.de/urhg/__5.html",
+      "changes": "Unmodified original SVG; original SVG rasterized locally to fit 256 × 256 pixels, aspect ratio preserved, metadata stripped."
     }
   ]
 }

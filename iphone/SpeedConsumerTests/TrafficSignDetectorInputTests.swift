@@ -43,17 +43,25 @@ final class TrafficSignDetectorInputTests: XCTestCase {
         assertPixel(fitted, x: 112, y: 175, rgb: [0, 0, 0])
         assertPixel(fitted, x: 112, y: 58, rgb: [0, 255, 0])
         assertPixel(fitted, x: 112, y: 165, rgb: [0, 255, 0])
+
+        let s1 = try XCTUnwrap(TrafficSignClassifierInput.image(
+            source: source, crop: wide, context: context, usesS1: true))
+        XCTAssertEqual(s1.width, 96)
+        XCTAssertEqual(s1.height, 96)
+        assertPixel(s1, x: 5, y: 48, rgb: [0, 0, 255])
+        assertPixel(s1, x: 93, y: 48, rgb: [255, 255, 0])
+        assertPixel(s1, x: 48, y: 5, rgb: [0, 255, 0])
+        assertPixel(s1, x: 48, y: 90, rgb: [0, 255, 0])
     }
 
     @MainActor
     func testBundledTownExitRecoveryOnDevice() throws {
         let packURL = try DriveSessionViewModel.trafficSignModelPackDirectoryURL(bundle: .main)
-        let original = try TrafficSignModelPackDirectoryLoader.load(from: packURL,
+        let pack = try TrafficSignModelPackDirectoryLoader.load(from: packURL,
             runtimeVersion: UIDevice.current.systemVersion, appVersion: "1.5", countryCode: "DE")
-        let (pack, _) = try XCTUnwrap(TrafficSignRuntimeBootstrap.townTrial(original, countryCode: "DE"))
-        XCTAssertEqual(pack.trialDetectorThreshold, 0.70)
+        XCTAssertTrue(pack.usesGermanD4)
         XCTAssertEqual(pack.detectorArtifact.sha256, "73a2818194be58673ba63fa7c92f6c12f9d0ef046f39649bd97d89e65578c026")
-        XCTAssertEqual(pack.classifierArtifact?.sha256, "9c198e7a9f9e50b686b058a0c74cb93c3db18151bbd0290afa47bf1ec55d3fe2")
+        XCTAssertEqual(pack.classifierArtifact?.sha256, "7144840905046eaf9184b3189ffa31d6d7ee5c2729226c9e534727cccd52a549")
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "bad-herrenalb-exit", withExtension: "png",
                                                            subdirectory: "tsr-town-face"))
         let exit = try XCTUnwrap(CIImage(contentsOf: url))
@@ -79,8 +87,8 @@ final class TrafficSignDetectorInputTests: XCTestCase {
         let packURL = try DriveSessionViewModel.trafficSignModelPackDirectoryURL(bundle: .main)
         let baseline = try TrafficSignModelPackDirectoryLoader.load(from: packURL,
             runtimeVersion: UIDevice.current.systemVersion, appVersion: "1.5", countryCode: "DE")
-        let (pack, backend) = try XCTUnwrap(TrafficSignRuntimeBootstrap.townTrial(baseline, countryCode: "DE"))
-        XCTAssertEqual(pack.trialDetectorThreshold, 0.70)
+        XCTAssertTrue(baseline.usesGermanD4)
+        let backend = try TrafficSignVisionTwoStageCoreMLBackend(verifiedPack: baseline)
         var rows: [[String: Any]] = []
         for url in urls {
             try autoreleasepool {
@@ -114,6 +122,8 @@ final class TrafficSignDetectorInputTests: XCTestCase {
         XCTAssertEqual(scaled.extent, hd.extent)
         let portrait = TrafficSignDetectorInput.upright(source: ultra, orientation: .right)
         XCTAssertEqual(Backend.phoneAnalysisSource(portrait).extent.size, CGSize(width: 1080, height: 1920))
+        let still = CIImage(color: .white).cropped(to: CGRect(x: 0, y: 0, width: 4032, height: 3024))
+        XCTAssertEqual(Backend.phoneAnalysisSource(still).extent.size, CGSize(width: 1440, height: 1080))
         for shortSide in [31.0, 32.0] {
             let box = CGRect(x: 0.2, y: 0.2, width: 80.0 / 3840, height: (2 * shortSide) / 2160)
             XCTAssertEqual(Backend.meetsTownTrialMinimumSize(box, sourceSize: scaled.extent.size), shortSide == 32)
@@ -144,8 +154,7 @@ final class TrafficSignDetectorInputTests: XCTestCase {
         let directory = try DriveSessionViewModel.trafficSignModelPackDirectoryURL(bundle: .main)
         let baseline = try TrafficSignModelPackDirectoryLoader.load(from: directory,
             runtimeVersion: UIDevice.current.systemVersion, appVersion: "1.5", countryCode: "DE")
-        let backend = try TrafficSignRuntimeBootstrap.townTrial(baseline, countryCode: "DE")?.1
-            ?? TrafficSignVisionTwoStageCoreMLBackend(verifiedPack: baseline)
+        let backend = try TrafficSignVisionTwoStageCoreMLBackend(verifiedPack: baseline)
         let bundle = Bundle(for: Self.self)
         let manifest = try XCTUnwrap(bundle.url(forResource: "cases", withExtension: "json", subdirectory: "tsr-town-face"))
         for sample in try JSONDecoder().decode([Case].self, from: Data(contentsOf: manifest)) {
@@ -223,8 +232,8 @@ final class TrafficSignDetectorInputTests: XCTestCase {
         let image = try XCTUnwrap(CIContext().createCGImage(pixels.composited(over: background), from: square))
         var measurements: [String: Any] = [:]
         for dual in [false, true] {
-            let (_, backend) = try XCTUnwrap(TrafficSignRuntimeBootstrap.townTrial(baseline,
-                countryCode: "DE", useTwoDetectorWindows: dual))
+            let backend = try TrafficSignVisionTwoStageCoreMLBackend(verifiedPack: baseline,
+                useTwoDetectorWindows: dual)
             var samples: [[String: Any]] = []
             for iteration in 0..<8 {
                 let start = ProcessInfo.processInfo.systemUptime
@@ -244,7 +253,7 @@ final class TrafficSignDetectorInputTests: XCTestCase {
             "detector_compute_units": "cpuAndNeuralEngine", "measurements": measurements]
         let documents = try XCTUnwrap(FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first)
         try JSONSerialization.data(withJSONObject: report, options: [.sortedKeys, .prettyPrinted])
-            .write(to: documents.appendingPathComponent("reviewed142-dual-window-latency.json"), options: .atomic)
+            .write(to: documents.appendingPathComponent("d4-s1-dual-window-latency.json"), options: .atomic)
 #endif
     }
 

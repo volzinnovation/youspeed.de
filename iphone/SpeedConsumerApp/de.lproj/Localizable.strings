@@ -101,9 +101,9 @@
 "tsr.direction.reverse" = "Entgegen der OSM-Wegrichtung";
 "tsr.direction.unknown" = "Unbekannt";
 "about.tsr_attribution.title" = "Modellnachweise zur Verkehrszeichenerkennung";
-"about.tsr_attribution.intro" = "Ausgewähltes Modellpaar für den TSR-Prototyp:";
-"about.tsr_attribution.detector" = "Detektor: Panoramax sgblur · yolo11n_panoramax.pt @ 1694519 (MIT-Lizenz)";
-"about.tsr_attribution.classifier" = "Klassifikator: Panoramax/classify_de_road_signs @ 5360aa6 (Etalab Open License 2.0)";
+"about.tsr_attribution.intro" = "Verkehrszeichenerkennung in Deutschland";
+"about.tsr_attribution.detector" = "Detektor · StreetShots D4 (YOLO26n)";
+"about.tsr_attribution.classifier" = "Klassifikator · StreetShots S1 (MobileNetV3-Small)";
 "about.tsr_attribution.training_data" = "Klassifikator-Trainingsdaten: Panoramax/classified_de_road_signs (CC BY-SA 4.0)";
 "about.tsr_attribution.exporter" = "YOLO-Architektur und Export: Ultralytics 8.4.56 (AGPL-3.0)";
 "about.tsr_attribution.coremltools" = "Core-ML-Konvertierung: Core ML Tools 9.0 (BSD-3-Clause)";

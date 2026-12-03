@@ -248,6 +248,9 @@ struct TrafficSignShadowPackProjectionV2: Codable, Equatable, Sendable {
         classifierArtifact: TrafficSignModelPackManifest.Artifact
     ) throws -> TrafficSignShadowRuntimeConfigurationV2 {
         let usesLegacyClassifierPreprocessing = classifier.preprocessing.version == Self.legacyClassifierPreprocessing
+        let usesS1 = sourceManifest.classifier?.componentId == TrafficSignClassifierInput.s1ComponentID
+        let classifierVersion = usesS1 ? TrafficSignClassifierInput.s1PreprocessingVersion
+            : TrafficSignClassifierInput.preprocessingVersion
         guard schemaVersion == 2,
               sourcePackId == sourceManifest.packId,
               sourceManifest.pipeline == .proposalClassification,
@@ -261,13 +264,12 @@ struct TrafficSignShadowPackProjectionV2: Codable, Equatable, Sendable {
                   expectedResize: "scale_fit_letterbox"
               ),
               let sourceClassifier = sourceManifest.classifier,
-              usesLegacyClassifierPreprocessing
-                || classifier.preprocessing.version == TrafficSignClassifierInput.preprocessingVersion,
+              (!usesS1 && usesLegacyClassifierPreprocessing) || classifier.preprocessing.version == classifierVersion,
               stage(
                   classifier,
                   binds: sourceClassifier,
                   artifact: classifierArtifact,
-                  expectedResize: usesLegacyClassifierPreprocessing ? "scale_fill" : TrafficSignClassifierInput.resizeMode
+                  expectedResize: usesS1 || usesLegacyClassifierPreprocessing ? "scale_fill" : TrafficSignClassifierInput.resizeMode
               ),
               detector.artifactId != classifier.artifactId,
               detector.artifactSha256 != classifier.artifactSha256,

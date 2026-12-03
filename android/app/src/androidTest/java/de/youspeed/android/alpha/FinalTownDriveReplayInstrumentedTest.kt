@@ -28,9 +28,8 @@ class FinalTownDriveReplayInstrumentedTest {
         val cache = File(context.cacheDir, name)
         val output = File(cache, "result.jsonl")
         check(output.createNewFile()) { "Replay result already exists in this cache" }
-        val baseline = AndroidTrafficSignModelPackLoader.load(context)
-        val pack = requireNotNull(AndroidTrafficSignModelPackLoader.townTrial(context, baseline))
-        require(pack.trialDetectorThreshold == GermanTownTrialOperatingPoint.DETECTOR_FLOOR)
+        val pack = AndroidTrafficSignModelPackLoader.load(context)
+        require(pack.d4DetectorThreshold == GermanTownTrialOperatingPoint.DETECTOR_FLOOR)
         val thermal = requireNotNull(context.getSystemService(PowerManager::class.java))
         fun newFusion() = TrafficSignFusionEngine(pack.modelPack.thresholds, pack.modelPack.calibration.runtimeOutput,
             pack.modelPack.classMapping.associate { it.classId to it.threshold })
@@ -75,7 +74,7 @@ class FinalTownDriveReplayInstrumentedTest {
                                 detections.put(row)
                                 if (c.rawClassId == "city:start" || c.rawClassId == "city:end") towns.put(row)
                             }
-                            val data = JSONObject().put("frame", i).put("threshold", pack.trialDetectorThreshold)
+                            val data = JSONObject().put("frame", i).put("threshold", pack.d4DetectorThreshold)
                                 .put("order", 0).put("displayLabel", display?.rawClassId ?: JSONObject.NULL)
                                 .put("fusionLabel", fused.candidate?.rawClassId ?: JSONObject.NULL)
                                 .put("fusionState", fused.state.wireValue)
@@ -107,9 +106,8 @@ class FinalTownDriveReplayInstrumentedTest {
         val cache = File(context.cacheDir, name)
         val output = File(cache, "same-verifier-timing.jsonl")
         check(output.createNewFile())
-        val baseline = AndroidTrafficSignModelPackLoader.load(context)
-        val final = requireNotNull(AndroidTrafficSignModelPackLoader.townTrial(context, baseline))
-        val strict = final.copy(trialDetectorThreshold = GermanTownTrialOperatingPoint.PREVIOUS_DETECTOR_FLOOR)
+        val final = AndroidTrafficSignModelPackLoader.load(context)
+        val strict = final.copy(d4DetectorThreshold = GermanTownTrialOperatingPoint.PREVIOUS_DETECTOR_FLOOR)
         val thermal = requireNotNull(context.getSystemService(PowerManager::class.java))
         ZipFile(File(cache, "frames.zip")).use { archive ->
             fun load(i: Int): Bitmap = archive.getInputStream(archive.getEntry("%04d.jpg".format(Locale.US, i))).use {
@@ -130,7 +128,7 @@ class FinalTownDriveReplayInstrumentedTest {
                                 for (order in 0..1) {
                                     val arm = (pair + order) % 2
                                     val s = pass(image, arm)
-                                    val floor = if (arm == 0) strict.trialDetectorThreshold else final.trialDetectorThreshold
+                                    val floor = if (arm == 0) strict.d4DetectorThreshold else final.d4DetectorThreshold
                                     val row = JSONObject().put("frame", i).put("threshold", floor).put("order", order)
                                         .put("elapsedMs", s.inferenceMs).put("calls", s.classifierInvocationCount)
                                         .put("preprocessingMs", s.detectorPreprocessingMs).put("detectorMs", s.detectorInferenceMs)

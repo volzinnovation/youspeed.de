@@ -317,7 +317,7 @@ class InventorySignRuntimeTests {
                     val decision = inventory.evaluate(InventorySignSnapshot(true, listOf(exact), localHeading = 0.0), fix(), time, false, false)
                     assertEquals(exact, decision.primaryEndEncounter)
                     assertNull(decision.display)
-                    assertEquals("tsr/sign-pictograms/png/de-278-$speed.png", decision.primaryEndEncounter?.pictogram(displayCatalog)?.imagePath)
+                    assertEquals("tsr/sign-pictograms/national/DE/png/de-278-$speed.png", decision.primaryEndEncounter?.pictogram(displayCatalog)?.imagePath)
                     assertNull(displayCatalog.pictogram("DE:278-$speed")) // Inventory evidence never expands camera vocabulary.
                 }
             }
@@ -326,18 +326,18 @@ class InventorySignRuntimeTests {
     @Test fun speedEndArtworkUsesExplicitSourceValueAndDoesNotTrustStalePictogramMetadata() {
         val generic = sign(code = "DE:278", classes = emptySet(), kind = "speed_limit_end")
             .copy(value = 70.0, unit = "km/h", parameterStatus = "parsed_source_value", pictogramPath = "tsr/sign-pictograms/png/de-278-30.png")
-        assertEquals("tsr/sign-pictograms/png/de-278-70.png", generic.pictogram(displayCatalog)?.imagePath)
-        assertEquals("tsr/sign-pictograms/png/de-278-70.png", generic.copy(unit = null).pictogram(displayCatalog)?.imagePath)
-        assertEquals("tsr/sign-pictograms/png/de-278-50.png", generic.copy(code = "DE:278-50").pictogram(displayCatalog)?.imagePath)
+        assertEquals("tsr/sign-pictograms/national/DE/png/de-278-70.png", generic.pictogram(displayCatalog)?.imagePath)
+        assertEquals("tsr/sign-pictograms/national/DE/png/de-278-70.png", generic.copy(unit = null).pictogram(displayCatalog)?.imagePath)
+        assertEquals("tsr/sign-pictograms/national/DE/png/de-278-50.png", generic.copy(code = "DE:278-50").pictogram(displayCatalog)?.imagePath)
         assertEquals("50 km/h", generic.copy(code = "DE:278-50").parameterText)
         assertNull(generic.copy(parameterStatus = "missing_value").parameterText)
         assertNull(generic.copy(parameterStatus = "annotation_unverified").parameterText)
         assertEquals("50 km/h", generic.copy(code = "DE:278-50", parameterStatus = "missing_value").parameterText)
-        assertEquals("tsr/sign-pictograms/png/de-278-50.png", generic.copy(code = "DE:278[50]").pictogram(displayCatalog)?.imagePath)
+        assertEquals("tsr/sign-pictograms/national/DE/png/de-278-50.png", generic.copy(code = "DE:278[50]").pictogram(displayCatalog)?.imagePath)
         for (missing in listOf(generic.copy(value = null), generic.copy(parameterStatus = "missing_value"),
             generic.copy(parameterStatus = "annotation_unverified"))) {
             for (source in listOf("mobidata-bw-vzk", "osm-traffic-sign")) {
-                assertEquals("tsr/sign-pictograms/png/de-282.png", missing.copy(sourceId = source).pictogram(displayCatalog)?.imagePath)
+                assertEquals("tsr/sign-pictograms/national/DE/png/de-282.png", missing.copy(sourceId = source).pictogram(displayCatalog)?.imagePath)
             }
         }
         assertNull(displayCatalog.pictogram("DE:278")) // The inventory alias is not a camera class.
@@ -364,7 +364,7 @@ class InventorySignRuntimeTests {
         val shown = assess(fix())
         assertEquals(forward, shown.primaryEndEncounter)
         assertNull(shown.display)
-        assertEquals("tsr/sign-pictograms/png/de-278-70.png", shown.primaryEndEncounter?.pictogram(displayCatalog)?.imagePath)
+        assertEquals("tsr/sign-pictograms/national/DE/png/de-278-70.png", shown.primaryEndEncounter?.pictogram(displayCatalog)?.imagePath)
         assertNull(shown.speedRule); assertNull(shown.boundary); assertNull(shown.boundaryAction)
         assertTrue(shown.permitsPostedFallback("10"))
         for (invalid in listOf(fix(10.1), fix(stable = false), fix(way = "20"), fix(direction = -1),

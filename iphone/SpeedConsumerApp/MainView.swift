@@ -2504,10 +2504,10 @@ private struct LicenseNoticesTextView: UIViewRepresentable {
 
 private enum TrafficSignModelAttributionLinks {
     static let detector = URL(
-        string: "https://github.com/cquest/sgblur/blob/169451970702aca0dde9ff3106dba0f67e0b88a8/models/yolo11n_panoramax.pt"
+        string: "https://huggingface.co/loffenauer/streetshots/tree/46738930baa38f0754515758047a09e6e28688ee/detector/d4"
     )!
     static let classifier = URL(
-        string: "https://huggingface.co/Panoramax/classify_de_road_signs/blob/5360aa6f4ef6c7b1998044b18d00b4d0b1a5a790/README.md"
+        string: "https://huggingface.co/loffenauer/streetshots/blob/46738930baa38f0754515758047a09e6e28688ee/classificator/s1/DE/README.md"
     )!
     static let trainingData = URL(
         string: "https://huggingface.co/datasets/Panoramax/classified_de_road_signs/tree/b4856947ed7cb6312587258acc90e8cf88a4aa13"

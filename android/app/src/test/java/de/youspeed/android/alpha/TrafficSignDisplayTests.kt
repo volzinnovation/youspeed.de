@@ -43,11 +43,16 @@ class TrafficSignDisplayTests {
         for (country in listOf("DE", "BE", "FR", "NL", "CH")) {
             val pack = TrafficSignModelPackJson.decode(File(root, "android/app/src/main/assets/tsr/$country.panoramax-bootstrap.tsrmodelpack/manifest.json").readText())
             val model = File(root, "shared/tsr/prolix-${country.lowercase()}-class-catalog-v1.json").readText()
-            val sharedMapping = File(root, "shared/tsr/sign-mappings/$country.json").readText()
+            val mapping = File(root, "shared/tsr/sign-mappings/$country.json").readText()
             val baseline = TrafficSignDisplayCatalog.decode(
-                TrafficSignDisplayCatalog.coreProjection(model, sharedMapping, documentation = false), country,
+                TrafficSignDisplayCatalog.coreProjection(model, mapping, documentation = false), country,
             )
-            assertEquals(pack.classMapping.map { it.classId }, baseline.classLabels)
+            val classifier = requireNotNull(pack.classifier)
+            val actualLabels = pack.classMapping.map { it.classId }
+            val national = if (classifier.componentId == TrafficSignClassifierGeometry.S1_COMPONENT_ID) {
+                baseline.withClassifier(classifier.sourceCheckpoint.sha256, actualLabels)
+            } else baseline
+            assertEquals(actualLabels, national.classLabels)
             for (mapping in pack.classMapping) {
                 val action = candidate(mapping.classId, mapping.semantic).toAction(country)
                 expected[country]?.get(mapping.classId)?.let { assertEquals("$country:${mapping.classId}", it, action.kind) }
@@ -56,9 +61,11 @@ class TrafficSignDisplayTests {
                 }
                 if (mapping.semantic.kind == TrafficSignSemanticKind.ZONE_END) assertEquals(mapping.semantic.value, action.valueKmh)
             }
-            assertNotNull(baseline.pictogram(if (country == "FR") "B31" else "no:end"))
-            assertNull(baseline.pictogram("maxheight"))
-            assertNull(baseline.pictogram("maxspeed:end"))
+            val endClass = if (country == "FR") "B31" else "no:end"
+            assertNotNull(country, baseline.pictogram(endClass))
+            assertEquals(country, endClass in actualLabels, national.pictogram(endClass) != null)
+            assertNull(national.pictogram("maxheight"))
+            assertNull(national.pictogram("maxspeed:end"))
         }
     }
 

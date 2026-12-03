@@ -25,8 +25,8 @@ class TownDetectorTrialInstrumentedTest {
         val manifest = JSONArray(File(replay, "frames.json").readText())
         require(manifest.length() > 0)
         val frames = (0 until manifest.length()).map(manifest::getJSONObject)
-        val baseline = AndroidTrafficSignModelPackLoader.load(context)
-        val candidate = checkNotNull(AndroidTrafficSignModelPackLoader.townTrial(context, baseline))
+        val baseline = AndroidTrafficSignModelPackLoader.load(context, "FR")
+        val candidate = AndroidTrafficSignModelPackLoader.load(context)
         val thermal = checkNotNull(context.getSystemService(PowerManager::class.java))
         val results = JSONObject()
         val size = 1024

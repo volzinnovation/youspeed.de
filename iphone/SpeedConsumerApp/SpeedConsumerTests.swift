@@ -1599,12 +1599,12 @@ final class SpeedConsumerTests: XCTestCase {
     func testProlixPresentationCatalogMatchesActualClassifierVocabulary() throws {
         let catalog = try XCTUnwrap(TrafficSignPresentationCatalog.bundled())
         let directory = try DriveSessionViewModel.trafficSignModelPackDirectoryURL(bundle: .main)
-        let metadata = try JSONSerialization.jsonObject(with: Data(contentsOf: directory.appendingPathComponent("classify_de_road_signs.mlmodelc/metadata.json"))) as! [[String: Any]]
+        let metadata = try JSONSerialization.jsonObject(with: Data(contentsOf: directory.appendingPathComponent("s1-de96.mlmodelc/metadata.json"))) as! [[String: Any]]
         XCTAssertEqual(catalog.classLabels, metadata[0]["classLabels"] as? [String])
-        XCTAssertEqual(catalog.classLabels.count, 142)
-        XCTAssertEqual(Array(catalog.classLabels.dropFirst(134)), [
+        XCTAssertEqual(catalog.classLabels.count, 117)
+        XCTAssertEqual(Array(catalog.classLabels.dropFirst(110)), [
             "city:start", "city:end", "bus:stop", "supplementary:plate", "maxspeed:90",
-            "DE:156-10", "DE:325.1", "DE:325.2",
+            "DE:325.1", "DE:325.2",
         ])
         for alias in ["DE:278-50", "DE:281", "DE:310", "DE:311", "DE:625-20"] {
             XCTAssertFalse(catalog.canRecognize(alias), "Reference aliases must not claim recognition capability")
@@ -1617,10 +1617,10 @@ final class SpeedConsumerTests: XCTestCase {
         XCTAssertEqual(pedestrianCrossing.signCode, "DE:350")
         XCTAssertTrue(pedestrianCrossing.displayEligible)
         XCTAssertNotNil(pedestrianCrossing.imageURL())
-        XCTAssertEqual(catalog.sign(for: "hazard:school")?.imagePath, "tsr/sign-pictograms/png/de-136-10.png")
-        XCTAssertEqual(catalog.sign(for: "hazard:bicycle")?.imagePath, "tsr/sign-pictograms/png/de-138-10.png")
-        XCTAssertEqual(catalog.sign(for: "hazard:wild_animals")?.imagePath, "tsr/sign-pictograms/png/de-142-10.png")
-        XCTAssertEqual(catalog.sign(for: "hazard:wind")?.imagePath, "tsr/sign-pictograms/png/de-117-10.png")
+        XCTAssertEqual(catalog.sign(for: "hazard:school")?.imagePath, "tsr/sign-pictograms/national/DE/png/de-136-10.png")
+        XCTAssertEqual(catalog.sign(for: "hazard:bicycle")?.imagePath, "tsr/sign-pictograms/national/DE/png/de-138-10.png")
+        XCTAssertEqual(catalog.sign(for: "hazard:wild_animals")?.imagePath, "tsr/sign-pictograms/national/DE/png/de-142-10.png")
+        XCTAssertEqual(catalog.sign(for: "hazard:wind")?.imagePath, "tsr/sign-pictograms/national/DE/png/de-117-10.png")
     }
 
     @MainActor
@@ -1742,7 +1742,7 @@ final class SpeedConsumerTests: XCTestCase {
         await model.testRefreshActiveBundleCountry(preferredCountryCode: "BEL")
         await model.testRefreshActiveBundleCountry(preferredCountryCode: "DEU")
         try await model.testWaitForTrafficSignModelLoad()
-        XCTAssertEqual(model.trafficSignRecognitionModelPackID, "de-youspeed-reviewed142-v1")
+        XCTAssertEqual(model.trafficSignRecognitionModelPackID, "de-streetshots-d4-s1-v1")
         await model.testRefreshActiveBundleCountry(preferredCountryCode: "BEL")
         try await model.testWaitForTrafficSignModelLoad()
         XCTAssertEqual(model.trafficSignRecognitionModelPackID, "be-panoramax-bootstrap-evaluation-v1")
@@ -1774,7 +1774,7 @@ final class SpeedConsumerTests: XCTestCase {
         XCTAssertTrue(model.activeDBPath.isEmpty)
         XCTAssertEqual(model.testRequestedTrafficSignModelCountryCode, "DE")
         XCTAssertEqual(model.testTrafficSignCatalogCountryCode, "DE")
-        XCTAssertEqual(model.trafficSignRecognitionModelPackID, "de-youspeed-reviewed142-v1")
+        XCTAssertEqual(model.trafficSignRecognitionModelPackID, "de-streetshots-d4-s1-v1")
     }
 
     @MainActor
@@ -2007,13 +2007,13 @@ final class SpeedConsumerTests: XCTestCase {
 
         XCTAssertEqual(
             pack.manifest.packId,
-            "de-youspeed-reviewed142-v1"
+            "de-streetshots-d4-s1-v1"
         )
         XCTAssertEqual(pack.manifest.pipeline, .proposalClassification)
-        XCTAssertEqual(pack.detectorArtifact.path, "yolo11n_panoramax.mlmodelc")
+        XCTAssertEqual(pack.detectorArtifact.path, "d4.mlmodelc")
         XCTAssertEqual(
             pack.classifierArtifact?.path,
-            "classify_de_road_signs.mlmodelc"
+            "s1-de96.mlmodelc"
         )
         XCTAssertNotNil(pack.classifierArtifactURL)
         let shadow = try XCTUnwrap(pack.shadowRuntimeConfigurationV2)

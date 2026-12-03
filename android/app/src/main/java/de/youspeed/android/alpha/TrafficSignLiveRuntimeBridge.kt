@@ -42,7 +42,7 @@ class TrafficSignLiveRuntimeBridge<F : TrafficSignNormalizedFrameHandle>(
         require(detectorArtifact != null) {
             "The live TSR bridge requires Android detector lineage"
         }
-        require(runtimeArtifact == detectorArtifact || AndroidTrafficSignModelPackLoader.isTownTrialArtifact(modelPack, runtimeArtifact)) {
+        require(runtimeArtifact == detectorArtifact) {
             "The live TSR bridge runtime artifact must be the pack's Android detector"
         }
         if (modelPack.pipeline == TrafficSignPipeline.PROPOSAL_CLASSIFICATION) {

@@ -1,17 +1,17 @@
 {
   "schema_version": 2,
-  "source_pack_id": "de-youspeed-reviewed142-v1",
-  "pack_id": "de-youspeed-reviewed142-shadow-v2",
+  "source_pack_id": "de-streetshots-d4-s1-v1",
+  "pack_id": "de-streetshots-d4-s1-shadow-v2",
   "taxonomy_version": "tsr-semantic-v2",
   "execution_policy": {
     "mode": "shadow",
     "override_eligible": false
   },
   "detector": {
-    "component_id": "sgblur-yolo11n-panoramax-169451970702aca0",
-    "artifact_id": "sgblur-yolo11n-panoramax-ios-2834e2b7-1024-v2",
-    "artifact_path": "yolo11n_panoramax.mlmodelc",
-    "artifact_sha256": "2834e2b7647c82cd4ded310f0e7ff163d3af54c0762c22a51495915e0811af54",
+    "component_id": "streetshots-d4",
+    "artifact_id": "streetshots-d4-coreml",
+    "artifact_path": "d4.mlmodelc",
+    "artifact_sha256": "73a2818194be58673ba63fa7c92f6c12f9d0ef046f39649bd97d89e65578c026",
     "artifact_format": "coreml",
     "preprocessing": {
       "version": "vision-scale-fit-letterbox-rgb-1024-v2",
@@ -22,29 +22,29 @@
       "orientation": "normalize_exif_and_mirroring"
     },
     "calibration": {
-      "id": "sgblur-detector-uncalibrated-v1",
-      "dataset_sha256": "0a7cc5895afd76a4dc98e70efc9421ae82a6f580e6d60da3904911155e424853",
+      "id": "streetshots-d4-coreml-uncalibrated",
+      "dataset_sha256": "92904946d4869ebd0baa4aad3200e4dfea4b4b77bbb6129c6fc260e1900b2089",
       "passed": false,
       "runtime_output": "raw_score"
     }
   },
   "classifier": {
-    "component_id": "youspeed-de-reviewed142-v1",
-    "artifact_id": "youspeed-de142-reviewed-coreml-9c198e7a",
-    "artifact_path": "classify_de_road_signs.mlmodelc",
-    "artifact_sha256": "9c198e7a9f9e50b686b058a0c74cb93c3db18151bbd0290afa47bf1ec55d3fe2",
+    "component_id": "streetshots-s1-de96",
+    "artifact_id": "streetshots-s1-de96-coreml",
+    "artifact_path": "s1-de96.mlmodelc",
+    "artifact_sha256": "7144840905046eaf9184b3189ffa31d6d7ee5c2729226c9e534727cccd52a549",
     "artifact_format": "coreml",
     "preprocessing": {
-      "version": "crop-fit-letterbox-rgb-224-min-aspect-0.8-v1",
-      "input_width": 224,
-      "input_height": 224,
+      "version": "crop-fill-rgb-96-min-aspect-0.8-v1",
+      "input_width": 96,
+      "input_height": 96,
       "color_space": "rgb",
-      "resize": "scale_fit_letterbox",
+      "resize": "scale_fill",
       "orientation": "normalize_exif_and_mirroring"
     },
     "calibration": {
-      "id": "youspeed-de142-reviewed-uncalibrated-v1",
-      "dataset_sha256": "2b9330141f2d43547d9b15a5b6b10a325f6d42cebce0533b56bcd5017ac3072b",
+      "id": "streetshots-s1-de96-coreml-uncalibrated",
+      "dataset_sha256": "50a15cd907345f35ba8046d94de1524451bca5ce9e4d43e994d28aa4a6e74d94",
       "passed": false,
       "runtime_output": "raw_score"
     }

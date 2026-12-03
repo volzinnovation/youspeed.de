@@ -1,0 +1,14 @@
+{
+  "crops": 486,
+  "top1_agreement": 486,
+  "max_abs_probability_difference": 2.1338462829589844e-05,
+  "float32_abs_tolerance": 0.0001,
+  "tensorflow": "2.18.0",
+  "torch": "2.8.0",
+  "input": "float32 RGB NHWC [1,96,96,3] in [0,1]",
+  "output": "float32 [1,117] probabilities",
+  "weights_sha256": "abedeca8cda8dab0b40887e74b8fc08e9c311be672edaf83002178bbf7e931de",
+  "torchscript_sha256": "5ed25a350282a488fd9c6326f00cdea82d7c2d5f2d464935f042e9893ab191a9",
+  "fixtures_manifest_sha256": "50a15cd907345f35ba8046d94de1524451bca5ce9e4d43e994d28aa4a6e74d94",
+  "tflite_sha256": "1130fae2dd11f68d23201f333f842dc8603a602fbf9f89a591a9fa791be4a756"
+}

@@ -23,6 +23,15 @@ class TrafficSignDetectorGeometryTests {
         assertEquals(112.0, wide.scaledHeight, 1e-9)
         assertEquals(0.0, wide.left, 1e-9)
         assertEquals(56.0, wide.top, 1e-9)
+
+        assertNull(TrafficSignClassifierGeometry.from(boundary.copy(width = 79.0 / 400), 400, 200, usesS1 = true))
+        val s1 = requireNotNull(TrafficSignClassifierGeometry.from(boundary.copy(width = 0.5), 400, 200, usesS1 = true))
+        assertEquals(0.48, s1.scaleX, 1e-9)
+        assertEquals(0.96, s1.scaleY, 1e-9)
+        assertEquals(96.0, s1.scaledWidth, 1e-9)
+        assertEquals(96.0, s1.scaledHeight, 1e-9)
+        assertEquals(0.0, s1.left, 1e-9)
+        assertEquals(0.0, s1.top, 1e-9)
     }
 
     @Test fun townTrialSkipsUndersizedCropsBeforeClassification() {
@@ -80,6 +89,14 @@ class TrafficSignDetectorGeometryTests {
             assertEquals(0.0, geometry.left, 1e-9)
             assertEquals(224.0, geometry.top, 1e-9)
         }
+    }
+
+    @Test fun liveAnalysisFitsFullHDInEitherOrientationWithoutUpscaling() {
+        assertEquals(1920 to 1080, TrafficSignDetectorGeometry.fullHDSize(3840, 2160))
+        assertEquals(1080 to 1920, TrafficSignDetectorGeometry.fullHDSize(2160, 3840))
+        assertEquals(1440 to 1080, TrafficSignDetectorGeometry.fullHDSize(4032, 3024))
+        assertEquals(1920 to 1080, TrafficSignDetectorGeometry.fullHDSize(1920, 1080))
+        assertEquals(1280 to 720, TrafficSignDetectorGeometry.fullHDSize(1280, 720))
     }
 
     @Test fun squareAndPortraitRemainUndistortedAndCentered() {

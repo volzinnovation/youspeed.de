@@ -1408,3 +1408,8 @@ manual annotations and historical replay. Public source attribution is
 retained with the predecessor notices and reviewed142 attribution record.
 Aggregate training, evaluation and native device parity are recorded in
 provenance/reviewed142-*.json. Raw scores remain uncalibrated.
+
+Active German recognition models
+StreetShots D4 detector: https://huggingface.co/loffenauer/streetshots/blob/46738930baa38f0754515758047a09e6e28688ee/detector/d4/manifest.json
+StreetShots S1 classifier: https://huggingface.co/loffenauer/streetshots/blob/46738930baa38f0754515758047a09e6e28688ee/classificator/s1/DE/README.md
+See provenance/s1-third-party-notices.txt for the Torchvision license. The Panoramax and SGBlur notices above retain source lineage.

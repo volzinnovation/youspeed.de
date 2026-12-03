@@ -130,6 +130,13 @@ internal class TrafficSignDisplayCatalog private constructor(
     val classLabels: List<String>,
     private val pictograms: Map<String, TrafficSignPictogram>,
 ) {
+    fun withClassifier(checkpoint: String, labels: List<String>): TrafficSignDisplayCatalog {
+        require(labels.isNotEmpty() && labels.distinct().size == labels.size && classLabels.containsAll(labels)) {
+            "TSR classifier classes do not match the sign catalog"
+        }
+        return TrafficSignDisplayCatalog(country, checkpoint, labels, pictograms)
+    }
+
     fun classId(index: Int): String = classLabels.getOrNull(index) ?: "classifier:$index"
     fun pictogram(classId: String): TrafficSignPictogram? = pictograms[classId].takeIf { classId in classLabels }
 

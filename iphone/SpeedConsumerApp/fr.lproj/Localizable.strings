@@ -101,9 +101,9 @@
 "tsr.direction.reverse" = "En sens inverse du chemin OSM";
 "tsr.direction.unknown" = "Inconnu";
 "about.tsr_attribution.title" = "Crédits des modèles de reconnaissance des panneaux";
-"about.tsr_attribution.intro" = "Paire de modèles sélectionnée pour le prototype TSR :";
-"about.tsr_attribution.detector" = "Détecteur : Panoramax sgblur · yolo11n_panoramax.pt @ 1694519 (licence MIT)";
-"about.tsr_attribution.classifier" = "Classificateur : Panoramax/classify_de_road_signs @ 5360aa6 (Licence Ouverte Etalab 2.0)";
+"about.tsr_attribution.intro" = "Reconnaissance des panneaux en Allemagne";
+"about.tsr_attribution.detector" = "Détecteur · StreetShots D4 (YOLO26n)";
+"about.tsr_attribution.classifier" = "Classificateur · StreetShots S1 (MobileNetV3-Small)";
 "about.tsr_attribution.training_data" = "Données d’entraînement du classificateur : Panoramax/classified_de_road_signs (CC BY-SA 4.0)";
 "about.tsr_attribution.exporter" = "Architecture YOLO et export : Ultralytics 8.4.56 (AGPL-3.0)";
 "about.tsr_attribution.coremltools" = "Conversion Core ML : Core ML Tools 9.0 (BSD-3-Clause)";

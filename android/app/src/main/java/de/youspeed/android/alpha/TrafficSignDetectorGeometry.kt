@@ -10,31 +10,54 @@ internal data class TrafficSignDetectorGeometry(val sourceWidth: Int, val source
     val left: Double get() = (SIZE - scaledWidth) / 2
     val top: Double get() = (SIZE - scaledHeight) / 2
 
-    companion object { const val SIZE = 1024 }
+    companion object {
+        const val SIZE = 1024
+        const val FULL_HD_LONG_EDGE = 1920
+        const val FULL_HD_SHORT_EDGE = 1080
+
+        fun fullHDSize(width: Int, height: Int): Pair<Int, Int> {
+            val scale = minOf(
+                1.0,
+                FULL_HD_LONG_EDGE.toDouble() / maxOf(width, height),
+                FULL_HD_SHORT_EDGE.toDouble() / minOf(width, height),
+            )
+            return (width * scale).toInt().coerceAtLeast(1) to (height * scale).toInt().coerceAtLeast(1)
+        }
+    }
 }
 
-/** Tight classifier crop in upright source pixels, centered in the tensor at a uniform scale. */
+/** Tight classifier crop in upright source pixels. */
 internal class TrafficSignClassifierGeometry private constructor(
     val sourceLeft: Double,
     val sourceTop: Double,
     width: Double,
     height: Double,
+    size: Int,
+    usesS1: Boolean,
 ) {
-    val scale = SIZE / maxOf(width, height)
-    val scaledWidth = width * scale
-    val scaledHeight = height * scale
-    val left = (SIZE - scaledWidth) / 2
-    val top = (SIZE - scaledHeight) / 2
+    val scale = size / maxOf(width, height)
+    val scaleX = if (usesS1) size / width else scale
+    val scaleY = if (usesS1) size / height else scale
+    val scaledWidth = width * scaleX
+    val scaledHeight = height * scaleY
+    val left = (size - scaledWidth) / 2
+    val top = (size - scaledHeight) / 2
 
     companion object {
         const val SIZE = 224
         const val PREPROCESSING_VERSION = "crop-fit-letterbox-rgb-224-min-aspect-0.8-v1"
+        const val S1_COMPONENT_ID = "streetshots-s1-de96"
+        const val S1_SIZE = 96
+        const val S1_PREPROCESSING_VERSION = "crop-fill-rgb-96-min-aspect-0.8-v1"
 
-        fun from(box: NormalizedTrafficSignBoundingBox, sourceWidth: Int, sourceHeight: Int): TrafficSignClassifierGeometry? {
+        fun from(
+            box: NormalizedTrafficSignBoundingBox, sourceWidth: Int, sourceHeight: Int, usesS1: Boolean = false,
+        ): TrafficSignClassifierGeometry? {
             val width = box.width * sourceWidth
             val height = box.height * sourceHeight
             if (width <= 0 || height <= 0 || width < height * 0.8) return null
-            return TrafficSignClassifierGeometry(box.x * sourceWidth, box.y * sourceHeight, width, height)
+            val size = if (usesS1) S1_SIZE else SIZE
+            return TrafficSignClassifierGeometry(box.x * sourceWidth, box.y * sourceHeight, width, height, size, usesS1)
         }
     }
 }

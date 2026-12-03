@@ -1316,6 +1316,8 @@ final class DriveCaptureCoordinator: NSObject, ObservableObject {
         panoramaxEnabled: Bool,
         manualPhotosEnabled: Bool
     ) throws -> CaptureOutputs {
+        // The session format supports Dashcam and native Panoramax stills.
+        // The TSR backend sizes its own video frame independently.
         let supports4K = session.canSetSessionPreset(.hd4K3840x2160)
         var outputs = try configureSessionGraph(
             preset: supports4K ? .hd4K3840x2160 : .high,
@@ -1425,6 +1427,7 @@ final class DriveCaptureCoordinator: NSObject, ObservableObject {
                 Int64($0.width) * Int64($0.height) < Int64($1.width) * Int64($1.height)
             }) {
                 photoOutput.maxPhotoDimensions = dimensions
+                Self.logger.notice("still output maximum width=\(dimensions.width) height=\(dimensions.height)")
             }
             outputs.photo = true
         }

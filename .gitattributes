@@ -6,3 +6,5 @@ iphone/SpeedConsumerApp/TSRModelPacks/FR.panoramax-bootstrap.tsrmodelpack/classi
 shared/packed-runtime/releases/**/size-comparison.csv -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
 # Keep the verified official SVG source byte-for-byte, including its whitespace.
 shared/tsr/sign-pictograms/originals/de-224.svg -text whitespace=-blank-at-eol,cr-at-eol
+# Preserve the S1 notice bytes pinned by the source manifest.
+**/DE.panoramax-bootstrap.tsrmodelpack/provenance/s1-third-party-notices.txt -text whitespace=-blank-at-eol

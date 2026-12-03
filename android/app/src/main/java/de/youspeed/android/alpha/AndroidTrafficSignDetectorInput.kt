@@ -43,18 +43,16 @@ internal class AndroidTrafficSignDetectorInput : AutoCloseable {
     override fun close() { bitmap.recycle() }
 }
 
-internal class AndroidTrafficSignClassifierInput : AutoCloseable {
-    private val size = TrafficSignClassifierGeometry.SIZE
+internal class AndroidTrafficSignClassifierInput(size: Int = TrafficSignClassifierGeometry.SIZE) : AutoCloseable {
     val bitmap: Bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     private val canvas = Canvas(bitmap)
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val transform = Matrix()
 
     fun prepare(source: Bitmap, crop: TrafficSignClassifierGeometry) {
-        val scale = crop.scale.toFloat()
-        transform.setScale(scale, scale)
-        transform.postTranslate((crop.left - crop.sourceLeft * crop.scale).toFloat(),
-            (crop.top - crop.sourceTop * crop.scale).toFloat())
+        transform.setScale(crop.scaleX.toFloat(), crop.scaleY.toFloat())
+        transform.postTranslate((crop.left - crop.sourceLeft * crop.scaleX).toFloat(),
+            (crop.top - crop.sourceTop * crop.scaleY).toFloat())
         canvas.drawColor(Color.BLACK)
         val saveCount = canvas.save()
         canvas.clipRect(crop.left.toFloat(), crop.top.toFloat(),

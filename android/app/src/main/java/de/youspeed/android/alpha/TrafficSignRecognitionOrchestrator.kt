@@ -235,8 +235,7 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
         }
         require(
             modelPack.detector.artifacts.contains(runtimeArtifact) ||
-                modelPack.classifier?.artifacts?.contains(runtimeArtifact) == true ||
-                AndroidTrafficSignModelPackLoader.isTownTrialArtifact(modelPack, runtimeArtifact),
+                modelPack.classifier?.artifacts?.contains(runtimeArtifact) == true,
         ) { "Traffic-sign runtime artifact does not belong to the model pack" }
 
         val confirmationWindowMs = confirmationWindowMsOverride ?: modelPack.thresholds.confirmationWindowMs
@@ -947,7 +946,11 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
                             TrafficSignModelComponentLineage(
                                 role = "semantic_classifier",
                                 artifactSha256 = artifact.sha256,
-                                preprocessingVersion = TrafficSignClassifierGeometry.PREPROCESSING_VERSION,
+                                preprocessingVersion = if (classifier.componentId == TrafficSignClassifierGeometry.S1_COMPONENT_ID) {
+                                    TrafficSignClassifierGeometry.S1_PREPROCESSING_VERSION
+                                } else {
+                                    TrafficSignClassifierGeometry.PREPROCESSING_VERSION
+                                },
                                 calibrationId = modelPack.calibration.revision,
                             ),
                         )

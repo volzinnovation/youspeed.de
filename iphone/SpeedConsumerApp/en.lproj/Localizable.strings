@@ -101,9 +101,9 @@
 "tsr.direction.reverse" = "Against OSM way";
 "tsr.direction.unknown" = "Unknown";
 "about.tsr_attribution.title" = "Traffic-sign recognition model credits";
-"about.tsr_attribution.intro" = "Selected model pair for the TSR prototype:";
-"about.tsr_attribution.detector" = "Detector: Panoramax sgblur · yolo11n_panoramax.pt @ 1694519 (MIT License)";
-"about.tsr_attribution.classifier" = "Classifier: Panoramax/classify_de_road_signs @ 5360aa6 (Etalab Open License 2.0)";
+"about.tsr_attribution.intro" = "Traffic-sign recognition in Germany";
+"about.tsr_attribution.detector" = "Detector · StreetShots D4 (YOLO26n)";
+"about.tsr_attribution.classifier" = "Classifier · StreetShots S1 (MobileNetV3-Small)";
 "about.tsr_attribution.training_data" = "Classifier training data: Panoramax/classified_de_road_signs (CC BY-SA 4.0)";
 "about.tsr_attribution.exporter" = "YOLO architecture and export: Ultralytics 8.4.56 (AGPL-3.0)";
 "about.tsr_attribution.coremltools" = "Core ML conversion: Core ML Tools 9.0 (BSD-3-Clause)";

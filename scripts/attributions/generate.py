@@ -7,6 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "shared/attributions"
 SIGNS = ROOT / "shared/tsr/sign-pictograms"
+GERMAN_TSR_PACK = ROOT / "android/app/src/main/assets/tsr/DE.panoramax-bootstrap.tsrmodelpack"
 APACHE = "https://www.apache.org/licenses/LICENSE-2.0"
 REPO = "https://github.com/volzinnovation/youspeed.de"
 
@@ -75,11 +76,15 @@ def generate():
         ("Android dependency notices extracted from resolved release artifacts", OUT / "licenses/ANDROID_ARTIFACT_NOTICES.txt"),
         ("Vosk Android native dependencies", OUT / "licenses/VOSK_NATIVE_NOTICES.txt"),
         ("Android traffic-sign model conversion tools", OUT / "licenses/ANDROID_CONVERSION_NOTICES.txt"),
+        ("StreetShots S1 classifier: Torchvision copyright and BSD 3-Clause License", GERMAN_TSR_PACK / "provenance/s1-third-party-notices.txt"),
         ("Ultralytics source and redistribution record", OUT / "licenses/ULTRALYTICS_SOURCE_NOTICE.txt"),
         ("Vosk German speech model: Apache License 2.0", ROOT / "android/app/src/main/assets/vosk-model-small-de-0.15/COPYING"),
         ("YouSpeed source code: GNU AGPL v3", ROOT / "LICENSE"),
     ]:
-        parts.append(label + "\n\n" + path.read_text())
+        text = path.read_text()
+        if path.name == "s1-third-party-notices.txt":
+            text = "\n".join(line.rstrip() for line in text.split("\n"))
+        parts.append(label + "\n\n" + text)
     return {OUT / "sources.json": sources, OUT / "THIRD_PARTY_NOTICES.txt": "\n\n" + ("\n\n" + "=" * 80 + "\n\n").join(parts) + "\n"}
 
 

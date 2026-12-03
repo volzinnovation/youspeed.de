@@ -43,11 +43,10 @@ class AndroidLiteRtTrafficSignInstrumentedTest {
     fun bundledGermanTrialExitRecoveryDistinguishesFixtureBoards() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        val baseline = AndroidTrafficSignModelPackLoader.load(context)
-        val trial = requireNotNull(AndroidTrafficSignModelPackLoader.townTrial(context, baseline))
-        assertEquals(GermanTownTrialOperatingPoint.DETECTOR_FLOOR, trial.trialDetectorThreshold!!, 0.0)
+        val trial = AndroidTrafficSignModelPackLoader.load(context)
+        assertEquals(GermanTownTrialOperatingPoint.DETECTOR_FLOOR, trial.d4DetectorThreshold!!, 0.0)
         assertEquals("9bf554f86b0e8e695430905e97bfd7eabdb713941d94c5ea1dcaaab7cb692041", trial.detectorArtifact.sha256)
-        assertEquals("d33963edc6413b158f60bacae87e7ea6c552d0e9784f2de0bafa364bfd258bf6", trial.classifierArtifact.sha256)
+        assertEquals("1130fae2dd11f68d23201f333f842dc8603a602fbf9f89a591a9fa791be4a756", trial.classifierArtifact.sha256)
         val fixtures = mapOf("bad-herrenalb-exit.png" to true, "dobel-entry.png" to false,
             "wildbader-detour.png" to false)
         val width = GermanTownSignFace.RESCUE_WIDTH
@@ -126,8 +125,7 @@ class AndroidLiteRtTrafficSignInstrumentedTest {
     fun germanTownFacesRejectPhotographedDirectionSigns() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        val baseline = AndroidTrafficSignModelPackLoader.load(context)
-        val pack = AndroidTrafficSignModelPackLoader.townTrial(context, baseline) ?: baseline
+        val pack = AndroidTrafficSignModelPackLoader.load(context)
         val fixtures = instrumentation.context.assets
         val rows = JSONArray(fixtures.open("tsr-town-face/cases.json").bufferedReader().use { it.readText() })
         AndroidLiteRtTrafficSignInferenceEngine(pack).use { engine ->
@@ -164,8 +162,7 @@ class AndroidLiteRtTrafficSignInstrumentedTest {
     @Test
     fun verifiedTownDetectorIsAcceptedByTheLiveOrchestrator() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val baseline = AndroidTrafficSignModelPackLoader.load(context)
-        val pack = requireNotNull(AndroidTrafficSignModelPackLoader.townTrial(context, baseline))
+        val pack = AndroidTrafficSignModelPackLoader.load(context)
         TrafficSignRecognitionOrchestrator(
             modelPack = pack.modelPack,
             runtimeArtifact = pack.detectorArtifact,
@@ -181,8 +178,7 @@ class AndroidLiteRtTrafficSignInstrumentedTest {
     fun townTwoWindowLatencyUsesGpuAndOriginalCoordinates() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        val baseline = AndroidTrafficSignModelPackLoader.load(context)
-        val pack = requireNotNull(AndroidTrafficSignModelPackLoader.townTrial(context, baseline))
+        val pack = AndroidTrafficSignModelPackLoader.load(context)
         val reference = requireNotNull(instrumentation.context.assets
             .open("tsr-panoramax-0906fc23.jpg").use(BitmapFactory::decodeStream))
         val source = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888)
@@ -220,7 +216,7 @@ class AndroidLiteRtTrafficSignInstrumentedTest {
                 }
                 results.put(if (dual) "dual" else "single", samples)
             }
-            File(context.filesDir, "reviewed142-dual-window-latency.json").writeText(JSONObject()
+            File(context.filesDir, "d4-s1-dual-window-latency.json").writeText(JSONObject()
                 .put("source_width", source.width).put("source_height", source.height)
                 .put("measurements", results).toString(2))
         } finally { source.recycle() }
@@ -455,7 +451,7 @@ class AndroidLiteRtTrafficSignInstrumentedTest {
             val full = fullResult.detections
             val classifiedCrop = engine.classifyCropForDiagnostic(crop)
             val classifiedProlixCrop = engine.classifyCropForDiagnostic(prolixCrop)
-            assertEquals(142, pack.displayCatalog.classLabels.size)
+            assertEquals(117, pack.displayCatalog.classLabels.size)
             assertTrue("Current classifier supports city entry", "city:start" in pack.displayCatalog.classLabels)
             assertTrue("Current classifier supports city exit", "city:end" in pack.displayCatalog.classLabels)
             if (InstrumentationRegistry.getArguments().getString("requireGpu") == "true") {
@@ -494,10 +490,10 @@ class AndroidLiteRtTrafficSignInstrumentedTest {
     fun verifiedLiteRtPackRecognizesPinnedPanoramaxFixture() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val pack = AndroidTrafficSignModelPackLoader.load(instrumentation.targetContext)
-        assertEquals("de-youspeed-reviewed142-v1", pack.modelPack.packId)
-        assertEquals(142, pack.modelPack.classMapping.size)
-        assertEquals("bus:stop", pack.modelPack.classMapping[136].classId)
-        assertEquals("supplementary:plate", pack.modelPack.classMapping[137].classId)
+        assertEquals("de-streetshots-d4-s1-v1", pack.modelPack.packId)
+        assertEquals(117, pack.modelPack.classMapping.size)
+        assertEquals("bus:stop", pack.modelPack.classMapping[112].classId)
+        assertEquals("supplementary:plate", pack.modelPack.classMapping[113].classId)
         val bitmap = instrumentation.context.assets
             .open("tsr-panoramax-0906fc23.jpg")
             .use(BitmapFactory::decodeStream)
@@ -511,7 +507,7 @@ class AndroidLiteRtTrafficSignInstrumentedTest {
                 assertEquals(null, result.accelerationFallbackReason)
             }
             val detection = requireNotNull(primaryDetection(result.detections))
-            Log.i("YouSpeedTSR", "DE142 packaged model verified: backend=${result.executionBackend}, " +
+            Log.i("YouSpeedTSR", "D4/S1 packaged model verified: backend=${result.executionBackend}, " +
                 "classifierMs=${result.classifierInferenceMs}, class=${detection.candidate.rawClassId}")
             assertEquals("maxspeed:70", detection.candidate.rawClassId)
             assertEquals(TrafficSignSemanticKind.MAXIMUM_SPEED, detection.candidate.semantic.kind)

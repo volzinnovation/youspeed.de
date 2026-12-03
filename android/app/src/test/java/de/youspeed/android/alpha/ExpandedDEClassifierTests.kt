@@ -9,7 +9,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.*
 import org.junit.Test
 
-/** The deployed vocabulary and mappings must agree on the actual 142 outputs. */
+/** The reference artwork catalog and deployed S1 mappings must agree. */
 class ExpandedDEClassifierTests {
     private val root = listOf(File("../.."), File(".."), File(".")).first { File(it, "shared/tsr").isDirectory }
     private val source = Json.parseToJsonElement(File(root, "shared/tsr/prolix-de-class-catalog-v1.json").readText()).jsonObject
@@ -19,7 +19,7 @@ class ExpandedDEClassifierTests {
         val record = source.getValue("signs").jsonArray.map { it.jsonObject }
             .first { it.getValue("class_id").jsonPrimitive.content == "DE:625-20" }
         val path = record.getValue("image_path").jsonPrimitive.content
-        assertEquals("tsr/sign-pictograms/png/de-625-20.png", path)
+        assertEquals("tsr/sign-pictograms/national/DE/png/de-625-20.png", path)
         assertTrue(File(root, "shared/$path").isFile)
         assertEquals("Richtungstafel in Kurven – rechtsweisend",
             record.getValue("label").jsonObject.getValue("de").jsonPrimitive.content)
@@ -38,9 +38,9 @@ class ExpandedDEClassifierTests {
             "DE:156-10", "DE:325.1", "DE:325.2"), candidate.classLabels.drop(134))
         assertEquals("bus:stop", candidate.classId(136))
         assertEquals("supplementary:plate", candidate.classId(137))
-        assertEquals("tsr/sign-pictograms/png/de-224.png", candidate.pictogram("bus:stop")?.imagePath)
+        assertEquals("tsr/sign-pictograms/national/DE/png/de-224.png", candidate.pictogram("bus:stop")?.imagePath)
         assertEquals("Haltestelle", candidate.pictogram("bus:stop")?.label(Locale.GERMAN))
-        assertEquals("tsr/sign-pictograms/png/de-274-90.png", candidate.pictogram("maxspeed:90")?.imagePath)
+        assertEquals("tsr/sign-pictograms/national/DE/png/de-274-90.png", candidate.pictogram("maxspeed:90")?.imagePath)
         assertNull(candidate.pictogram("supplementary:plate"))
         assertNull(candidate.pictogram("exit")) // A diversion family does not determine its arrow.
         assertNull(candidate.pictogram("lanes")) // A lane family does not determine shoulder permission.
@@ -50,7 +50,7 @@ class ExpandedDEClassifierTests {
         val pack = TrafficSignModelPackJson.decode(File(root,
             "android/app/src/main/assets/tsr/DE.panoramax-bootstrap.tsrmodelpack/manifest.json").readText())
         assertTrue(TrafficSignModelPackValidator.validate(pack).isEmpty())
-        assertEquals(142, pack.classMapping.size)
+        assertEquals(117, pack.classMapping.size)
         val mapping = pack.classMapping.single { it.classId == "supplementary:plate" }
         assertEquals(TrafficSignRole.SUPPLEMENTARY_PLATE, mapping.signRole)
         assertEquals(TrafficSignSemanticKind.UNKNOWN, mapping.semantic.kind)
