@@ -54,6 +54,17 @@ def preview_model(inspector, candidate, qualification, expected_qualification_sh
         ontology_sha256=card["ontology_sha256"],
         qualification_sha256=expected_qualification_sha,
     )
+    if card.get("schema") == "de-plain-recovery-v1":
+        model.require(
+            report.get("parent_manifest_sha256") == card["parent_manifest_sha256"]
+            and report.get("first_checkpoint_sha256")
+            == card["first_checkpoint_sha256"],
+            "Recovery qualification has different reference models",
+        )
+        identity.update(
+            parent_manifest_sha256=card["parent_manifest_sha256"],
+            first_checkpoint_sha256=card["first_checkpoint_sha256"],
+        )
     identity["checkpoint_sha256"] = model.sha(model.canon(identity))
     allow = sorted(
         code for code in labels if decisions[code]["decision"] == "review_only_preview"
@@ -86,21 +97,61 @@ def proposal(row, raw, base, allowed):
     return result
 
 
-def predict(inspector, candidate, weights, info, allowed, inventory, output):
+def predict(
+    inspector,
+    candidate,
+    weights,
+    info,
+    allowed,
+    inventory,
+    output,
+    *,
+    parent_candidate=None,
+    first_specialist=None,
+):
     catalog = model.catalogue(inspector)
     rows, sha = model.frozen_inventory(inventory, info["checkpoint_sha256"], catalog)
+    if "parent_manifest_sha256" in info:
+        if __package__:
+            from .train_de_plain_recovery import load_candidate as load_recovery
+        else:
+            from train_de_plain_recovery import load_candidate as load_recovery
+        model.require(
+            parent_candidate is not None and first_specialist is not None,
+            "The plain-sign recovery model requires its parent and first specialist",
+        )
+        model.file_bytes(
+            parent_candidate / "candidate.json",
+            1_000_000,
+            info["parent_manifest_sha256"],
+        )
+        model.require(
+            model.model_info(inspector, first_specialist)["checkpoint_sha256"]
+            == info["first_checkpoint_sha256"],
+            "First specialist differs from the qualified checkpoint",
+        )
+        predict_face = load_recovery(candidate, parent_candidate)
+    else:
+        model.require(
+            parent_candidate is None and first_specialist is None,
+            "Unexpected recovery models for this checkpoint",
+        )
+        parent = field.load_candidate(candidate)
+
+        def predict_face(face, base, head):
+            return parent(face, base)
+
     incumbent = model.load_predictor(
-        inspector, weights, None, catalog["output_labels"][model.C7]
+        inspector, weights, first_specialist, catalog["output_labels"][model.C7]
     )
-    predict_face = field.load_candidate(candidate)
     proposals = []
     for row in rows:
         model.require(
             model.end_limit_source(row["source_label"]), "End-sign-only preview"
         )
         face = model.face_pixels(inventory.parent.resolve(), row)
-        base, _ = incumbent(face, True)
-        proposals.append(proposal(row, predict_face(face, base), base, allowed))
+        base, head = incumbent(face, True)
+        proposals.append(proposal(row, predict_face(face, base, head), base, allowed))
     doc = dict(
         schema="panoramax-reclassification-predictions-v1",
         input_sha256=sha,
@@ -117,6 +168,8 @@ if __name__ == "__main__":
     for name in ("inspector", "candidate", "qualification"):
         parser.add_argument("--" + name, required=True, type=Path)
     parser.add_argument("--qualification-sha256", required=True)
+    parser.add_argument("--parent-candidate", type=Path)
+    parser.add_argument("--first-specialist", type=Path)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("model-info")
     run = commands.add_parser("predict")
@@ -135,5 +188,7 @@ if __name__ == "__main__":
             allowed,
             args.inventory,
             args.output,
+            parent_candidate=args.parent_candidate,
+            first_specialist=args.first_specialist,
         )
     print(json.dumps(dict(model=info, review_only_classes=allowed), indent=2))

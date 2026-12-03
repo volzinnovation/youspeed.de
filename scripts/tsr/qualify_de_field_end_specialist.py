@@ -199,6 +199,10 @@ def summarize(rows, codes):
 
 def score_face(row, face, incumbent, first, new):
     base, head = first(face, True)
+    return describe_face(row, face, incumbent, base, head, new(face, base))
+
+
+def describe_face(row, face, incumbent, base, head, c):
     ident = model.sha(face.tobytes())
     binding = dict(
         crop_id=row["id"],
@@ -209,7 +213,6 @@ def score_face(row, face, incumbent, first, new):
     )
     a = model.classify(binding, base, None, incumbent)
     b = model.classify(binding, base, head, incumbent)
-    c = new(face, base)
     if "prior_reference" in row:
         model.require(
             row.pop("prior_reference") == b["code"],

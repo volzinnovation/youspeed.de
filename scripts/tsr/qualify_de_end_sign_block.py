@@ -28,6 +28,39 @@ def class_decisions(rows, history, codes, rules):
     return decisions
 
 
+def sealed_faces(cases, root):
+    model.require(
+        cases and len({r["id"] for r in cases}) == len(cases),
+        "No cases or duplicate evidence identity",
+    )
+    for case in cases:
+        model.require(
+            case["role"] in {"fresh", "diagnostic", "ambiguous"},
+            "Invalid exposure disposition",
+        )
+        if case["role"] == "fresh":
+            model.require(
+                all(
+                    case.get(k)
+                    for k in ("truth", "group", "route", "source_url", "coordinates")
+                ),
+                "Fresh case lacks site, route, independently established truth or provenance",
+            )
+        raw = model.file_bytes(root / case["path"], 32_000_000, case["sha256"])
+        with Image.open(BytesIO(raw)) as im:
+            face = im.convert("RGB")
+        model.require(
+            list(face.size) == case["size"]
+            and model.sha(face.tobytes()) == case["rgb_sha256"],
+            "Adjudicated face pixels changed",
+        )
+        row = {
+            k: case[k]
+            for k in ("id", "truth", "group", "route", "cohort", "role", "source_url")
+        }
+        yield row, face
+
+
 def evaluate(issue20, inspector, weights, seal_path, expected_sha, output):
     seal = json.loads(model.file_bytes(seal_path, 8_000_000, expected_sha))
     protocol = json.loads(
@@ -74,40 +107,10 @@ def evaluate(issue20, inspector, weights, seal_path, expected_sha, output):
         inspector, weights, specialist, catalog["output_labels"][model.C7]
     )
     new = load_candidate(candidate)
-    cases = seal["cases"]
-    model.require(
-        cases and len({r["id"] for r in cases}) == len(cases),
-        "No cases or duplicate evidence identity",
-    )
-    rows = []
-    for case in cases:
-        model.require(
-            case["role"] in {"fresh", "diagnostic", "ambiguous"},
-            "Invalid exposure disposition",
-        )
-        if case["role"] == "fresh":
-            model.require(
-                all(
-                    case.get(k)
-                    for k in ("truth", "group", "route", "source_url", "coordinates")
-                ),
-                "Fresh case lacks site, route, independently established truth or provenance",
-            )
-        raw = model.file_bytes(
-            seal_path.parent / case["path"], 32_000_000, case["sha256"]
-        )
-        with Image.open(BytesIO(raw)) as im:
-            face = im.convert("RGB")
-        model.require(
-            list(face.size) == case["size"]
-            and model.sha(face.tobytes()) == case["rgb_sha256"],
-            "Adjudicated face pixels changed",
-        )
-        row = {
-            k: case[k]
-            for k in ("id", "truth", "group", "route", "cohort", "role", "source_url")
-        }
-        rows.append(previous.score_face(row, face, catalog, first, new))
+    rows = [
+        previous.score_face(row, face, catalog, first, new)
+        for row, face in sealed_faces(seal["cases"], seal_path.parent)
+    ]
     report = {
         k: prior[k]
         for k in (
