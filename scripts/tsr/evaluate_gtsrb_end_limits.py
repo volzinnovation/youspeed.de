@@ -35,6 +35,26 @@ def archive_hash(path):
     return digest.hexdigest()
 
 
+def publisher_roi(data, r):
+    name = r["Filename"]
+    with Image.open(BytesIO(data)) as frame:
+        w, h = frame.size
+        model.require(
+            (w, h) == (int(r["Width"]), int(r["Height"])),
+            f"Invalid dimensions: {name}",
+        )
+        # The published ROI coordinates describe the first and last sign pixels.
+        x1, y1, x2, y2 = (
+            int(r["Roi." + axis]) for axis in ("X1", "Y1", "X2", "Y2")
+        )
+        model.require(
+            0 <= x1 <= x2 < w and 0 <= y1 <= y2 < h, f"Invalid sign ROI: {name}"
+        )
+        box = (x1, y1, x2 + 1, y2 + 1)
+        face = frame.convert("RGB").crop(box)
+    return box, face
+
+
 def review_examples(rows, archives, stage):
     """Show every false all-restrictions end or false admission from a control class,
     plus the highest-confidence reversal for each of the two mandatory turns."""
@@ -133,21 +153,7 @@ def evaluate(archives, core, inspector, weights, specialist, output):
                 continue
             name = r["Filename"]
             data = photos.read("GTSRB/Final_Test/Images/" + name)
-            with Image.open(BytesIO(data)) as frame:
-                w, h = frame.size
-                model.require(
-                    (w, h) == (int(r["Width"]), int(r["Height"])),
-                    f"Invalid dimensions: {name}",
-                )
-                # The published ROI coordinates describe the first and last sign pixels.
-                x1, y1, x2, y2 = (
-                    int(r["Roi." + axis]) for axis in ("X1", "Y1", "X2", "Y2")
-                )
-                model.require(
-                    0 <= x1 <= x2 < w and 0 <= y1 <= y2 < h, f"Invalid sign ROI: {name}"
-                )
-                box = (x1, y1, x2 + 1, y2 + 1)
-                face = frame.convert("RGB").crop(box)
+            box, face = publisher_roi(data, r)
             target = truth.startswith("DE:278-") or truth == "DE:282"
             # Every record, even a stop sign, is offered to the same family gate.
             # Force-running the head for known target examples is a separate diagnostic.
