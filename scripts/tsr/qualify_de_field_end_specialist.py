@@ -197,6 +197,40 @@ def summarize(rows, codes):
     return output
 
 
+def score_face(row, face, incumbent, first, new):
+    base, head = first(face, True)
+    ident = model.sha(face.tobytes())
+    binding = dict(
+        crop_id=row["id"],
+        crop_sha256=ident,
+        source_fingerprint=ident,
+        render_key=ident,
+        source_label="maxspeed:end",
+    )
+    a = model.classify(binding, base, None, incumbent)
+    b = model.classify(binding, base, head, incumbent)
+    c = new(face, base)
+    if "prior_reference" in row:
+        model.require(
+            row.pop("prior_reference") == b["code"],
+            "Frozen baseline did not reproduce",
+        )
+    return dict(
+        **row,
+        native_size=face.size,
+        rgb_sha256=ident,
+        base_label=base[0],
+        base_score=base[1],
+        incumbent=a["code"],
+        first=b["code"],
+        new=c["code"],
+        new_reason=c["reason"],
+        raw_new=c["raw_code"],
+        new_score=c["score"],
+        new_margin=c["margin"],
+    )
+
+
 def evaluate(issue, core, inspector, weights, output):
     seal_path = issue / "partition.json"
     seal = json.loads(seal_path.read_bytes())
@@ -241,39 +275,7 @@ def evaluate(issue, core, inspector, weights, output):
     for row, face in cases():
         if row["cohort"] == "commons" and row["id"] in demoted:
             row["role"] = "ancestry_uncertain"
-        base, head = first(face, True)
-        ident = model.sha(face.tobytes())
-        binding = dict(
-            crop_id=row["id"],
-            crop_sha256=ident,
-            source_fingerprint=ident,
-            render_key=ident,
-            source_label="maxspeed:end",
-        )
-        a = model.classify(binding, base, None, incumbent)
-        b = model.classify(binding, base, head, incumbent)
-        c = new(face, base)
-        if "prior_reference" in row:
-            model.require(
-                row.pop("prior_reference") == b["code"],
-                "Frozen baseline did not reproduce",
-            )
-        rows.append(
-            dict(
-                **row,
-                native_size=face.size,
-                rgb_sha256=ident,
-                base_label=base[0],
-                base_score=base[1],
-                incumbent=a["code"],
-                first=b["code"],
-                new=c["code"],
-                new_reason=c["reason"],
-                raw_new=c["raw_code"],
-                new_score=c["score"],
-                new_margin=c["margin"],
-            )
-        )
+        rows.append(score_face(row, face, incumbent, first, new))
     ids = {(r["cohort"], r["id"]) for r in rows}
     model.require(len(ids) == len(rows), "Duplicate field identity")
     rules = json.loads((issue / "protocol.json").read_bytes())["acceptance"]
