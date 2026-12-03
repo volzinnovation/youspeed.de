@@ -4,7 +4,6 @@
 import argparse
 from collections import Counter, defaultdict
 import csv
-import hashlib
 from io import BytesIO, TextIOWrapper
 import json
 from pathlib import Path
@@ -16,24 +15,29 @@ from PIL import Image
 
 if __package__:
     from . import predict_panoramax_reclassification as model
+    from .evaluate_gtsrb_end_limits import ARCHIVE, CROSSWALK, DIGESTS, archive_hash
 else:
     import predict_panoramax_reclassification as model
+    from evaluate_gtsrb_end_limits import ARCHIVE, CROSSWALK, DIGESTS, archive_hash
 
 ARCHIVE_SHA256 = 'd32ac4b5fa9a1cbd1994768413902e8193599d9434cf0a8eb9cfd00a6d3a290c'
-PUBLISHER = 'https://sid.erda.dk/public/archives/daaeac0d7ce1152aea9b61d9f1e19370/'
-CLASS_MAP = {6: 'DE:278-80', 32: 'DE:282'}
 TRACK_COUNTS = {6: 14, 32: 8}
 ABSTAIN = 'abstain'
 
 
-def publisher_faces(archive):
-    with archive.open('rb') as f:
-        digest = hashlib.sha256()
-        for chunk in iter(lambda: f.read(1024 * 1024), b''):
-            digest.update(chunk)
-    model.require(digest.hexdigest() == ARCHIVE_SHA256, 'Publisher training archive hash differs')
+def assessment_classes(core):
+    path = core / CROSSWALK
+    model.require(archive_hash(path) == DIGESTS[CROSSWALK], 'Publisher field-class crosswalk hash differs')
+    with path.open(encoding='ascii') as f:
+        classes = {int(row['gtsrb_class_id']): row['vzkat_code'] for row in csv.DictReader(f)}
+    model.require(TRACK_COUNTS.keys() <= classes.keys(), 'Missing track assessment class in crosswalk')
+    return {class_id: classes[class_id] for class_id in TRACK_COUNTS}
+
+
+def publisher_faces(archive, classes):
+    model.require(archive_hash(archive) == ARCHIVE_SHA256, 'Publisher training archive hash differs')
     with ZipFile(archive) as images:
-        for class_id, printed in CLASS_MAP.items():
+        for class_id, printed in classes.items():
             directory = f'GTSRB/Final_Training/Images/{class_id:05}/'
             seen = defaultdict(set)
             with images.open(directory + f'GT-{class_id:05}.csv') as stream:
@@ -98,16 +102,17 @@ def summarize_tracks(rows):
     return tracks, totals
 
 
-def evaluate(archive, inspector, weights, specialist, output):
+def evaluate(archive, core, inspector, weights, specialist, output):
     model.require(not output.exists(), 'Choose a new results directory')
+    classes = assessment_classes(core)
     catalogue = model.catalogue(inspector)
     identity = model.model_info(inspector, specialist)
     codes = json.loads((specialist / 'classes.json').read_bytes())
-    model.require(set(CLASS_MAP.values()) <= set(codes), 'Specialist lacks one or both assessment classes')
+    model.require(set(classes.values()) <= set(codes), 'Specialist lacks one or both assessment classes')
     predict = model.load_predictor(inspector, weights, specialist, catalogue['output_labels'][model.C7])
     rows = []
     incumbent_labels = defaultdict(Counter)
-    for row, face in publisher_faces(archive):
+    for row, face in publisher_faces(archive, classes):
         base, head = predict(face, True)
         binding = dict(crop_id=row['member'], crop_sha256=row['rgb_face_sha256'], source_label='maxspeed:end',
                        source_fingerprint=row['ppm_sha256'], render_key=str(row['roi_xyxy']))
@@ -124,7 +129,8 @@ def evaluate(archive, inspector, weights, specialist, output):
     for track, base_track in zip(tracks, base_tracks):
         track.update(incumbent_face_results=base_track['face_results'], incumbent_track_result=base_track['track_result'])
     report = dict(schema='gtsrb-end-limit-tracks-v1', publisher='Stallkamp et al., IJCNN 2011',
-                  archive=PUBLISHER + 'GTSRB_Final_Training_Images.zip', archive_sha256=ARCHIVE_SHA256, model=identity,
+                  archive=ARCHIVE + 'GTSRB_Final_Training_Images.zip', archive_sha256=ARCHIVE_SHA256,
+                  crosswalk=CROSSWALK, crosswalk_sha256=DIGESTS[CROSSWALK], model=identity,
                   split='GTSRB Final Training, evaluation only in this study', faces=len(rows), tracks=len(tracks),
                   rule='A printed code needs a strict majority of all 30 frames. Otherwise the track abstains.',
                   scenario='Every image is offered as a historical end-limit candidate; all production gates are retained.',
@@ -143,7 +149,7 @@ def evaluate(archive, inspector, weights, specialist, output):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ('archive', 'inspector', 'weights', 'specialist', 'output'):
+    for name in ('archive', 'core', 'inspector', 'weights', 'specialist', 'output'):
         parser.add_argument('--' + name, required=True, type=Path)
     report = evaluate(**{k: p.resolve() for k, p in vars(parser.parse_args()).items()})
     print(json.dumps({k: report[k] for k in ('faces', 'tracks', 'incumbent', 'candidate', 'promotion')}, indent=2))

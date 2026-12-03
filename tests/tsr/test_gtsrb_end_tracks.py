@@ -1,9 +1,20 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
-from scripts.tsr.evaluate_gtsrb_end_tracks import summarize_tracks
+from scripts.tsr.evaluate_gtsrb_end_tracks import CROSSWALK, assessment_classes, summarize_tracks
 
 
 class GtsrbEndTracksTest(unittest.TestCase):
+    def test_changed_source_crosswalk_fails_before_scoring(self):
+        with TemporaryDirectory() as tmp:
+            core = Path(tmp)
+            path = core / CROSSWALK
+            path.parent.mkdir(parents=True)
+            path.write_text('gtsrb_class_id,vzkat_code\n6,DE:282\n32,DE:278-80\n')
+            with self.assertRaisesRegex(ValueError, 'crosswalk hash differs'):
+                assessment_classes(core)
+
     def test_strict_majority_counts_abstentions_and_wrong_proposals_on_same_track(self):
         rows = []
         for track, truth, counts in [
