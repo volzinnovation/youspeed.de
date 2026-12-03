@@ -19,6 +19,7 @@ from .train_de_field_end_specialist import load_candidate
 
 ABSTAIN = "abstain"
 PROTOCOL_SHA = "4938d4d1582840de8a0505ba570b1c8a6bbfb6b3c7f312f5d30fa93ce1639db6"
+DISPOSITION_SHA = "273e8bf19b8ddfdd03a364a9601569474d8565cbe97237ae5fbbab063f5110aa"
 
 
 def manifest_faces(path, cohort):
@@ -174,6 +175,14 @@ def summarize(rows, codes):
                     non_end_proposals += 1
             summary[predictor] = dict(
                 target_faces=counts,
+                numbered_vs_unlimited=dict(
+                    correct=counts["correct"]
+                    + counts["wrong"]
+                    - into_unlimited
+                    - into_numbered,
+                    wrong=into_unlimited + into_numbered,
+                    abstained=counts["abstain"],
+                ),
                 numbered_to_DE282=into_unlimited,
                 DE282_to_numbered=into_numbered,
                 wrong_control_proposals=non_end_proposals,
@@ -213,6 +222,16 @@ def evaluate(issue, core, inspector, weights, output):
     )
     new = load_candidate(candidate_dir)
 
+    # A post-membership provenance audit may only demote a site to diagnostic.
+    # It must have been frozen before the candidate is scored.
+    exposure_path = issue / "holdout/commons/pre-score-disposition.json"
+    provenance = json.loads(model.file_bytes(exposure_path, 64_000, DISPOSITION_SHA))
+    model.require(
+        provenance["partition_sha256"] == final.archive_hash(seal_path),
+        "Site disposition belongs to another partition",
+    )
+    demoted = set(provenance["diagnostic_ids"])
+
     def cases():
         for cohort, path in seal["evaluation_manifests"].items():
             yield from manifest_faces(issue / path, cohort)
@@ -220,6 +239,8 @@ def evaluate(issue, core, inspector, weights, output):
 
     rows = []
     for row, face in cases():
+        if row["cohort"] == "commons" and row["id"] in demoted:
+            row["role"] = "ancestry_uncertain"
         base, head = first(face, True)
         ident = model.sha(face.tobytes())
         binding = dict(
@@ -269,6 +290,8 @@ def evaluate(issue, core, inspector, weights, output):
         new_checkpoint_manifest_sha256=final.archive_hash(
             candidate_dir / "candidate.json"
         ),
+        site_disposition_sha256=final.archive_hash(exposure_path),
+        fresh_only=summarize([r for r in rows if r["role"] == "fresh"], codes),
         cohorts=summarize(rows, codes),
         decisions=decide(rows, codes, rules),
     )
