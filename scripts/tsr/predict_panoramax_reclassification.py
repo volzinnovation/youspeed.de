@@ -144,6 +144,11 @@ def rank(labels, probabilities):
     )
 
 
+def route_to_end_specialist(end_source, base):
+    label, score, margin = base
+    return end_source and label == "maxspeed:end" and score >= MIN_SCORE and margin >= MIN_MARGIN
+
+
 def load_predictor(inspector, weights, specialist, labels):
     # Reuse the production-fixture recipe and its pinned component verification.
     import numpy as np
@@ -160,19 +165,13 @@ def load_predictor(inspector, weights, specialist, labels):
         expert, codes, expert_size = load_specialist(specialist, weights)
         require(expert_size == size, "Mismatched family specialist preprocessing")
 
-    def predict(face, end_source):
+    def predict(face, end_source, *, force_specialist=False):
         rgb = face.resize((size, size), Image.Resampling.BILINEAR)
         tensor = torch.from_numpy(np.array(rgb)).permute(2, 0, 1).float().div_(255).unsqueeze(0)
         with torch.inference_mode():
             base = rank(labels, model(tensor).softmax(1)[0].tolist())
             family = None
-            if (
-                end_source
-                and expert
-                and base[0] == "maxspeed:end"
-                and base[1] >= MIN_SCORE
-                and base[2] >= MIN_MARGIN
-            ):
+            if expert and (force_specialist or route_to_end_specialist(end_source, base)):
                 family = rank(codes, expert(tensor).softmax(1)[0].tolist())
         return base, family
 
