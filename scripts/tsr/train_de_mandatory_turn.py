@@ -136,6 +136,8 @@ def load_training(intake):
 
 
 def fit(args):
+    from .inventory_gtsign import require_training_receipt
+
     seal = json.loads(model.file_bytes(args.seal, 5_000_000, args.seal_sha256))
     model.require(
         seal["schema"] == "de-mandatory-turn-training-split-v1"
@@ -151,6 +153,15 @@ def fit(args):
         "Core class routing differs",
     )
     rows, data = load_training(args.intake)
+    source_receipt = require_training_receipt(
+        args.gtsign_receipt,
+        args.intake,
+        rows,
+        reserved_partition_sha256=seal["independent_partition_sha256"],
+    )
+    model.require(
+        source_receipt == args.gtsign_receipt_sha256, "GTSIGN intake receipt changed"
+    )
     indices = defaultdict(list)
     for i, r in enumerate(rows):
         indices[r["code"]].append(i)
@@ -209,6 +220,7 @@ def fit(args):
             physical_partition_seal_sha256=args.seal_sha256,
             independent_partition_sha256=seal["independent_partition_sha256"],
             intake_sha256=seal["train_sha256"],
+            gtsign_intake_receipt_sha256=source_receipt,
             weights_sha256=field.digest(stage / "weights.pt"),
             seed=SEED,
             epochs=EPOCHS,
@@ -226,7 +238,10 @@ def fit(args):
         model.write_json(stage / "candidate.json", meta)
         restored = load_candidate(stage)
         for i in [indices[c][0] for c in LABELS]:
-            with Image.open(rows[i]["path"]) as probe, torch.inference_mode():
+            with (
+                Image.open(args.intake.parent / rows[i]["path"]) as probe,
+                torch.inference_mode(),
+            ):
                 views = [
                     model.rank(LABELS, v)
                     for v in net(numbered.shifted_views(probe)).softmax(1).tolist()
@@ -241,7 +256,15 @@ def fit(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("seal", "intake", "test-partition", "catalogue", "output"):
+    for name in (
+        "seal",
+        "intake",
+        "test-partition",
+        "catalogue",
+        "gtsign-receipt",
+        "output",
+    ):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--seal-sha256", required=True)
+    parser.add_argument("--gtsign-receipt-sha256", required=True)
     fit(parser.parse_args())
