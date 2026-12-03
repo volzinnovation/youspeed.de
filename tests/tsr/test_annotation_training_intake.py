@@ -98,6 +98,31 @@ class AnnotationTrainingIntakeTests(unittest.TestCase):
                                          classes=kwargs.pop("classes", CLASSES),
                                          output=self.output, **kwargs)
 
+    def test_reviewed_phone_crops_share_physical_groups_across_sources(self):
+        survey = dict(self.city(crop="face", color="blue"), training_eligible=True,
+                      physical_group_id="fixture-sign")
+        mobile = dict(survey, **self.city(crop="face", color="red"), verified_code="DE:311",
+                      training_authorization_sha256="1" * 64, review_export_sha256="2" * 64)
+        pan = dict(self.city(crop="face", color="orange"), source_id="images.streetshots.io",
+                   physical_group_id="fixture-sign")
+        unreviewed = self.build([], survey_records=[survey], mobile_records=[mobile], include_source_labels=True)
+        self.assertEqual(unreviewed["training_sample_count"], 0)
+        reviews = self.root / "approved.csv"
+        reviews.write_text("sample_id,label,reviewer\nsurvey-face,city:start,person\nmobile-face,city:end,person\n")
+        joined = self.build([pan], survey_records=[survey], mobile_records=[mobile], reviewed_csv=reviews)
+        samples = {row["sample_id"]: row for row in joined["samples"]}
+        self.assertEqual({name: row["label"] for name, row in samples.items() if row["training_ready"]},
+                         {"survey-face": "city:start", "mobile-face": "city:end"})
+        self.assertEqual(len({row["group_id"] for row in samples.values()}), 1)
+        self.assertIn("physical-group:fixture-sign", samples["survey-face"]["group_identities"])
+        self.assertIn("sequence:owned-panoramax:sequence", samples["panoramax-face"]["group_identities"])
+        for field in ("physical_group_id", "verified_code", "training_authorization_sha256", "review_export_sha256"):
+            with self.subTest(field=field), self.assertRaises(intake.IntakeError):
+                self.build([], mobile_records=[{k: v for k, v in mobile.items() if k != field}])
+        for kind, record in (("mobile_records", mobile), ("survey_records", survey)):
+            with self.subTest(kind=kind), self.assertRaises(intake.IntakeError):
+                self.build([], **{kind: [dict(record, training_eligible=False)]})
+
     def test_manual_city_and_generic_yes_preserve_native_image_and_source_origin(self):
         labels = [source_label(), {"raw_tag": "yes", "parsed": {"raw": "yes", "code": "yes"}}]
         current = self.city(labels=labels)

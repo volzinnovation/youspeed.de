@@ -23,17 +23,20 @@ from urllib.parse import urlsplit
 from PIL import Image, UnidentifiedImageError
 
 ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
+if __package__:
+    from .source_annotation_labels import resolve_crop_labels
+    from . import student_crop_intake
+else:
     sys.path.insert(0, str(ROOT))
-from scripts.tsr.source_annotation_labels import resolve_crop_labels
-from scripts.tsr import student_crop_intake
+    from scripts.tsr.source_annotation_labels import resolve_crop_labels
+    from scripts.tsr import student_crop_intake
 
 
 SCHEMA = "youspeed-annotation-training-intake-v1"
 SHA256 = re.compile(r"[a-f0-9]{64}\Z")
 BASE_ARCHIVE = "panoramax-studenten-2026-10-19.zip"
 DE_CATALOG = ROOT / "shared/tsr/prolix-de-class-catalog-v1.json"
-OWNED_PANORAMAX_HOSTS = {"panoramax.woladen.de", "panoramax.youspeed.de"}
+OWNED_PANORAMAX_HOSTS = {"images.streetshots.io", "panoramax.woladen.de", "panoramax.youspeed.de"}
 LICENSES = {
     "CC-BY-SA-4.0": "CC-BY-SA-4.0",
     "CC-BY-4.0": "CC-BY-4.0",
@@ -126,7 +129,10 @@ def _source_labels(codes, code_classes):
 
 
 def _resolve(record, source_kind, catalogs, models, code_classes):
-    if source_kind == "panoramax":
+    if source_kind in {"survey", "mobile"}:
+        # A phone prediction or reference match alone cannot label a training crop.
+        labels = []
+    elif source_kind == "panoramax":
         labels = record.get("labels", [])
     elif record.get("archive_name") == BASE_ARCHIVE:
         labels = _source_labels(record.get("source_annotation_labels", []), code_classes)
@@ -169,6 +175,8 @@ def _rights(record):
 
 
 def _namespace(record, source_kind):
+    if source_kind in {"survey", "mobile"}:
+        return "streetshots-" + source_kind
     host = record.get("source_id") if source_kind == "panoramax" else None
     url = record.get("source_url") or record.get("source_base_url")
     if not host and isinstance(url, str):
@@ -251,7 +259,7 @@ def _csv(path, rows, columns):
 
 
 def build_from_records(panoramax_records, student_records, *, panoramax_images, classes,
-                       output, include_source_labels=False, reviewed_csv=None, as_of=None):
+                       output, include_source_labels=False, reviewed_csv=None, as_of=None, survey_records=(), mobile_records=()):
     """Retain all records/valid PNGs and create a deduplicated train-only CSV.
 
     Student records must come from ``read_student_archives``; crop bytes are
@@ -268,15 +276,23 @@ def build_from_records(panoramax_records, student_records, *, panoramax_images, 
     entries, identities, duplicate_tokens, connection_tokens = [], [], [], []
     objects = {}
     seen_ids = set()
-    for source_kind, records in (("panoramax", panoramax_records), ("hf_student", student_records)):
+    for source_kind, records in (("panoramax", panoramax_records), ("hf_student", student_records), ("survey", survey_records),
+                                 ("mobile", mobile_records)):
         for original in records:
             record = copy.deepcopy(original)
+            if source_kind in {"survey", "mobile"} and record.get("training_eligible") is not True:
+                raise IntakeError(f"{source_kind.title()} crop is missing explicit training eligibility")
+            if source_kind == "mobile" and not (record.get("physical_group_id") and record.get("verified_code")
+                    and SHA256.fullmatch(str(record.get("training_authorization_sha256")))
+                    and SHA256.fullmatch(str(record.get("review_export_sha256")))):
+                raise IntakeError("Mobile crop requires a verified group, reviewed class and separate training authorization")
             if source_kind == "hf_student" and record.get("archive_name") not in student_crop_intake.PACKAGE_SCHEMAS:
                 raise IntakeError("Student record is outside the five admitted learning archives")
-            identifier = record.get("crop_id") if source_kind == "panoramax" else record.get("sample_id")
+            native = source_kind in {"panoramax", "survey", "mobile"}
+            identifier = record.get("crop_id") if native else record.get("sample_id")
             if not isinstance(identifier, str) or not identifier or any(c in identifier for c in "/\\\0\r\n"):
                 raise IntakeError("Invalid crop/sample identity")
-            sample_id = "panoramax-" + identifier if source_kind == "panoramax" else identifier
+            sample_id = f"{source_kind}-{identifier}" if native else identifier
             if sample_id in seen_ids:
                 raise IntakeError("Input sample identity is repeated")
             seen_ids.add(sample_id)
@@ -289,7 +305,7 @@ def build_from_records(panoramax_records, student_records, *, panoramax_images, 
             digest = record.get("crop_sha256")
             image = {"valid": False, "path": None, "sha256": digest, "width": None, "height": None, "error": None}
             try:
-                if source_kind == "panoramax":
+                if native:
                     if not isinstance(digest, str) or not SHA256.fullmatch(digest):
                         raise IntakeError("invalid_crop_sha256")
                     path = panoramax_images / (digest + ".png")
@@ -314,6 +330,8 @@ def build_from_records(panoramax_records, student_records, *, panoramax_images, 
                 groups.append(f"picture:{namespace}:{picture}")
             if record.get("group_id"):
                 groups.append(f"declared-group:{namespace}:{record['group_id']}")
+            if native and record.get("physical_group_id"):
+                groups.append(f"physical-group:{record['physical_group_id']}")
             if image["valid"]:
                 groups.append("crop-sha256:" + digest)
             duplicate_tokens.append(([identity] if identity else []) + (["crop-sha256:" + digest] if image["valid"] else []))
@@ -414,8 +432,8 @@ def build_from_records(panoramax_records, student_records, *, panoramax_images, 
                 "training_sample_count": len(train_rows), "training_by_class": dict(Counter(row["label"] for row in train_rows)),
                 "review_queue_sample_count": sum(not sample["training_ready"] for sample in samples),
                 "records": entries, "samples": samples, "native_image_objects": sorted(objects.values(), key=lambda item: item["sha256"]),
-                "validation": {"input_record_count": len(panoramax_records) + len(student_records),
-                               "all_input_records_retained": len(entries) == len(panoramax_records) + len(student_records),
+                "validation": {"input_record_count": len(panoramax_records) + len(student_records) + len(survey_records) + len(mobile_records),
+                               "all_input_records_retained": len(entries) == len(panoramax_records) + len(student_records) + len(survey_records) + len(mobile_records),
                                "deduplicated_record_sum": sum(sample["source_record_count"] for sample in samples),
                                "all_training_images_valid": all(row["crop_sha256"] in objects for row in train_rows),
                                "all_training_rights_valid": all(sample["rights"]["valid"] for sample in samples if sample["training_ready"]),
