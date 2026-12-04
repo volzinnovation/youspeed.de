@@ -1,5 +1,7 @@
 # Repository guidance
 
+For repository ownership, shared services and models, see the [StreetShots portfolio guide](https://github.com/volzinnovation/opensign-core/blob/HEAD/docs/STREETSHOTS_PORTFOLIO.md). In sibling checkouts, open `../opensign-core/docs/STREETSHOTS_PORTFOLIO.md`.
+
 ## Cross-platform feature parity
 
 - iPhone is the behavioral reference for the Android app. When a feature exists on iPhone, Android must provide the same user-visible behavior, controls, settings, defaults, capture outputs, and important runtime states unless a platform limitation is documented.
