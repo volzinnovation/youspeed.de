@@ -38,6 +38,7 @@ BASE_ARCHIVE = "panoramax-studenten-2026-10-19.zip"
 DE_CATALOG = ROOT / "shared/tsr/prolix-de-class-catalog-v1.json"
 OWNED_PANORAMAX_HOSTS = {"images.streetshots.io", "panoramax.woladen.de", "panoramax.youspeed.de"}
 SURVEY_INTERNAL_LICENSE = "LicenseRef-Survey-Internal-Training"
+INTERNAL_TRAINING = "internal_classifier_training"
 LICENSES = {
     "CC-BY-SA-4.0": "CC-BY-SA-4.0",
     "CC-BY-4.0": "CC-BY-4.0",
@@ -189,6 +190,9 @@ def _rights(record, source_kind=None):
     normalized = LICENSES.get(license_name) if isinstance(license_name, str) else None
     reasons = []
     private = license_name == SURVEY_INTERNAL_LICENSE
+    internal = evidence.get("purpose") == INTERNAL_TRAINING
+    if internal and evidence.get("public_redistribution") is not False:
+        raise IntakeError("Internal training use requires public_redistribution=false")
     grant = evidence.get("grant")
     if isinstance(grant, dict) and grant.get("schema") == "streetshots-survey-owner-training-grant-v1" and not private:
         raise IntakeError("Internal Survey grant cannot be relabelled with another license")
@@ -206,8 +210,10 @@ def _rights(record, source_kind=None):
     return {"license": license_name, "normalized_license": normalized, "author": author or None,
             "source_url": source_url, "license_evidence_url": evidence.get("license_evidence_url") or source_url,
             "valid": not reasons, "reasons": reasons,
-            **({"grant": copy.deepcopy(evidence.get("grant")), "training_only": True,
-                "public_redistribution": False, "evaluation_eligible": False} if private else {})}
+            **({"purpose": INTERNAL_TRAINING} if internal else {}),
+            **({"grant": copy.deepcopy(grant)} if private else {}),
+            **({"training_only": True, "public_redistribution": False, "evaluation_eligible": False}
+               if private or internal else {})}
 
 
 def _namespace(record, source_kind):
@@ -303,14 +309,19 @@ def build_from_records(panoramax_records, student_records, *, panoramax_images, 
     in the manifest and never enter training. The CLI returns failure when any
     such record exists so an incomplete image copy cannot be mistaken for success.
     """
+    panoramax_records, student_records, survey_records, mobile_records = (
+        tuple(records) for records in (panoramax_records, student_records, survey_records, mobile_records)
+    )
     class_index, catalogs, models, code_classes, mapping_provenance = _classes(classes)
     output, panoramax_images = Path(output), Path(panoramax_images)
     if output.exists() and any(output.iterdir()):
         raise IntakeError("Output directory must be empty; preserve previous intake builds")
-    owner_only = any(isinstance(row.get("rights"), dict) and row["rights"].get("license") == SURVEY_INTERNAL_LICENSE
-                     for row in survey_records)
+    owner_only = any(isinstance(row.get("rights"), dict)
+                     and (row["rights"].get("license") == SURVEY_INTERNAL_LICENSE
+                          or row["rights"].get("purpose") == INTERNAL_TRAINING)
+                     for records in (panoramax_records, student_records, survey_records, mobile_records) for row in records)
     if owner_only and output.is_symlink():
-        raise IntakeError("Private Survey output must be a local directory")
+        raise IntakeError("Internal training output must be a local directory")
     output.mkdir(mode=0o700 if owner_only else 0o777, parents=True, exist_ok=True)
     if owner_only:
         output.chmod(0o700)
@@ -404,6 +415,7 @@ def build_from_records(panoramax_records, student_records, *, panoramax_images, 
     for indexes in buckets.values():
         # A duplicate cannot turn privately granted pixels into an unrestricted output.
         indexes.sort(key=lambda i: (entries[i]["rights"]["normalized_license"] != SURVEY_INTERNAL_LICENSE,
+                                   entries[i]["rights"].get("purpose") != INTERNAL_TRAINING,
                                    entries[i]["source_kind"] != "panoramax",
                                    entries[i]["provenance"].get("archive_name") != BASE_ARCHIVE,
                                    entries[i]["sample_id"]))
@@ -467,9 +479,9 @@ def build_from_records(panoramax_records, student_records, *, panoramax_images, 
                   "training_ready": admitted, "split": "train" if admitted else None,
                   "reasons": sorted(set(reasons)), "group_id": group_id,
                   "group_identities": group_tokens}
-        if private:
+        if chosen["rights"].get("training_only"):
             sample.update(training_only=True, evaluation_eligible=False, public_redistribution=False)
-            if admitted:
+            if private and admitted:
                 sample["rights"]["reviewed_label"] = label
         samples.append(sample)
         for index in indexes:
@@ -505,7 +517,15 @@ def build_from_records(panoramax_records, student_records, *, panoramax_images, 
                                "all_training_splits_are_train": all(row["split"] == "train" for row in train_rows)}}
     (output / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
     (output / "class-index.json").write_text(json.dumps(class_index, indent=2, ensure_ascii=False) + "\n")
-    _csv(output / "train.csv", train_rows, CSV_COLUMNS)
+    columns = CSV_COLUMNS
+    if any(entry["rights"].get("purpose") == INTERNAL_TRAINING for entry in entries):
+        samples_by_id = {sample["sample_id"]: sample for sample in samples}
+        columns = [*columns, "purpose", "public_redistribution", "evaluation_eligible"]
+        for row in train_rows:
+            rights = samples_by_id[row["sample_id"]]["rights"]
+            if rights.get("training_only"):
+                row.update(purpose=INTERNAL_TRAINING, public_redistribution=False, evaluation_eligible=False)
+    _csv(output / "train.csv", train_rows, columns)
     _csv(output / "review-queue.csv", [{"sample_id": sample["sample_id"], "source_label": sample["label"],
                                       "proposed_label": ";".join(sample["proposed_labels"]),
                                       "review_required": sample["review_required"], "reasons": ";".join(sample["reasons"]),

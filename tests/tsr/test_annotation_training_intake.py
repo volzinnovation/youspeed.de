@@ -98,6 +98,49 @@ class AnnotationTrainingIntakeTests(unittest.TestCase):
                                          classes=kwargs.pop("classes", CLASSES),
                                          output=self.output, **kwargs)
 
+    def test_internal_field_use_survives_public_attribution_and_duplicate_pixels(self):
+        from scripts.tsr import de_expanded_classifier
+
+        public = self.city(crop="a")
+        restricted = self.city(crop="z")
+        restricted["rights"].update(purpose="internal_classifier_training", public_redistribution=False)
+        reviews = self.root / "decisions.csv"
+        reviews.write_text("sample_id,label,reviewer\npanoramax-z,city:start,field reviewer\n")
+        result = self.build(iter([restricted, public]), reviewed_csv=reviews)
+        self.assertEqual(result["record_count"], 2)
+        sample, = result["samples"]
+        self.assertEqual(self.output.stat().st_mode & 0o777, 0o700)
+        self.assertEqual(sample["sample_id"], "panoramax-z")
+        self.assertEqual(sample["rights"]["normalized_license"], "CC-BY-SA-4.0")
+        self.assertTrue(sample["training_only"] and sample["training_ready"])
+        self.assertFalse(sample["evaluation_eligible"] or sample["public_redistribution"])
+        with (self.output / "train.csv").open() as stream:
+            row, = csv.DictReader(stream)
+        self.assertEqual((row["purpose"], row["public_redistribution"], row["evaluation_eligible"]),
+                         ("internal_classifier_training", "False", "False"))
+        export = dict(sample_id="panoramax-z", group_id=sample["group_id"], path=sample["image"]["path"],
+                      sha256=sample["image"]["sha256"], label="city:start", label_origin="human_reviewed",
+                      training_only=True, evaluation_eligible=False, rights=sample["rights"])
+        copy = {**export, "sample_id":"panoramax-a", "rights":public["rights"]}
+        batch = self.output / "new-intake.json"
+        batch.write_text(json.dumps({"samples":[copy, export]}))
+        loaded, = de_expanded_classifier.verify_new_rows(batch, ["city:start"])
+        self.assertEqual(loaded["sample_id"], "panoramax-z")
+        self.assertFalse(loaded["public_redistribution"])
+        legacy = {**export, "rights":restricted["rights"]}
+        legacy.pop("training_only")
+        legacy.pop("evaluation_eligible")
+        batch.write_text(json.dumps({"samples":[legacy]}))
+        recovered, = de_expanded_classifier.verify_new_rows(batch, ["city:start"])
+        self.assertTrue(recovered["rights"]["training_only"] and recovered["training_only"])
+        self.assertFalse(recovered["rights"]["evaluation_eligible"] or recovered["public_redistribution"])
+        for conflict in ({"split":"test"}, {"evaluation_eligible":True}, {"public_redistribution":True}):
+            batch.write_text(json.dumps({"samples":[{**export, **conflict}]}))
+            with self.subTest(conflict=conflict), self.assertRaisesRegex(ValueError, "internal-training"):
+                de_expanded_classifier.verify_new_rows(batch, ["city:start"])
+        unrestricted = self.build(iter([public, self.city(crop="b", color="blue")]))
+        self.assertEqual(unrestricted["record_count"], 2)
+
     def test_private_survey_grant_binds_original_face_and_restricts_native_loader(self):
         from scripts.tsr import de_expanded_classifier
         code, label = "DE:455.1-13", "vzkat:DE:455.1-13"
