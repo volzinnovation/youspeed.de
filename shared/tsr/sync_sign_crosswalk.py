@@ -10,9 +10,9 @@ import shutil
 import subprocess
 
 if __package__:
-    from .sign_crosswalk import CROSSWALK, COUNTRIES, TSR, available_artwork, crosswalk, pictogram_path
+    from .sign_crosswalk import CROSSWALK, COUNTRIES, TSR, available_artwork, country_sign_mapping, crosswalk, pictogram_path
 else:
-    from sign_crosswalk import CROSSWALK, COUNTRIES, TSR, available_artwork, crosswalk, pictogram_path
+    from sign_crosswalk import CROSSWALK, COUNTRIES, TSR, available_artwork, country_sign_mapping, crosswalk, pictogram_path
 
 REPOSITORY = "https://github.com/volzinnovation/opensign-core"
 LOCK_NAME = "sign-assets.lock.json"
@@ -36,7 +36,14 @@ def snapshot_files(profile):
     elif profile == "inspector":
         yield artwork / "THIRD_PARTY_NOTICES.txt"
         yield GERMAN / "survey-class-artwork-v1.json"
-        yield from sorted((artwork / "national").glob("*/png/*.png"))
+        pngs = set((artwork / "national").glob("*/png/*.png"))
+        for entry in country_sign_mapping("DE")["national_signs"].values():
+            if entry["image_path"]:
+                relative = Path(entry["image_path"]).relative_to("tsr/sign-pictograms")
+                if ".." in relative.parts or relative.suffix != ".png":
+                    raise ValueError(f"Invalid German catalogue PNG: {relative}")
+                pngs.add(artwork / relative)
+        yield from sorted(pngs)
     else:
         yield from sorted(path for path in artwork.rglob("*")
                           if path.is_file() and path != CROSSWALK

@@ -12,7 +12,7 @@ import re
 TSR = Path(__file__).resolve().parent
 CROSSWALK = TSR / "sign-pictograms/source-crosswalk-v1.json"
 COUNTRIES = frozenset({"BE", "CH", "DE", "FR", "NL"})
-ASSET = re.compile(r"tsr/sign-pictograms/national/(?:BE|CH|DE|FR|NL)/png/[a-z0-9][a-z0-9.,_-]*\.png")
+ASSET = re.compile(r"tsr/sign-pictograms/national/(?:(?:BE|CH|DE|FR|NL)/png|DE/vzkat)/[a-z0-9][a-z0-9.,_-]*\.png")
 
 
 @dataclass(frozen=True)
@@ -165,7 +165,12 @@ def code_artwork(label, country):
     code = label if label.startswith(country + ":") else f"{country}:{label}"
     override = display_artwork(country).get(code, {})
     codes, _ = catalog_index(country)
-    return available_artwork(override.get("image_path")) or codes.get(code.upper())
+    existing = available_artwork(override.get("image_path")) or codes.get(code.upper())
+    if existing or country != "DE":
+        return existing
+    mapping = country_sign_mapping(country) or {}
+    national = mapping.get("national_signs", {}).get(code.upper(), {})
+    return available_artwork(national.get("image_path"))
 
 
 def resolve_sign(source, label, country):
