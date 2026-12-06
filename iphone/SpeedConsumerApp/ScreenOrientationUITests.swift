@@ -1638,3 +1638,66 @@ final class TripStopOdometerUITests:XCTestCase {
         app.terminate()
     }
 }
+
+extension ScreenOrientationUITests {
+    @objc func testReleaseLegalCreditsAndGermanSignNames() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["YOUSPEED_SCREENSHOT_STATE"] = "country-penalty"
+        app.launchEnvironment["YOUSPEED_SCREENSHOT_COUNTRY"] = "DE"
+        app.launchEnvironment["YOUSPEED_SCREENSHOT_REFERENCE_COUNTRY"] = "DE"
+        app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
+        app.launch()
+
+        let info = app.buttons["dashboard.infoButton"]
+        XCTAssertTrue(info.waitForExistence(timeout: 20))
+        info.tap()
+        let credits = app.webViews.firstMatch
+        XCTAssertTrue(credits.links["Moonshots Studios GmbH"].waitForExistence(timeout: 10))
+        XCTAssertTrue(credits.links["Raphael Volz"].exists)
+        XCTAssertTrue(credits.staticTexts["Version 1.5"].exists)
+        XCTAssertFalse(app.images["Mapillary"].exists)
+        XCTAssertTrue(app.buttons["penalty-documentation-button"].isHittable)
+        let reference = app.buttons["traffic-sign-documentation-button"]
+        XCTAssertTrue(reference.isHittable)
+        attach("legal-credits-opening")
+
+        let sources = credits.links["Alle Quellen und Urheber anzeigen"]
+        for _ in 0..<8 where !sources.isHittable { credits.swipeUp() }
+        XCTAssertTrue(sources.isHittable)
+        attach("legal-credits-sources")
+        sources.tap()
+        XCTAssertTrue(app.navigationBars["Quellen & Urheber"].waitForExistence(timeout: 10))
+        app.navigationBars.buttons.firstMatch.tap()
+
+        for (index, item) in [
+            ("hazard:decline", "Gefälle", "Steep descent"),
+            ("hazard:incline", "Steigung", "Steep ascent"),
+            ("DE:101-15", "Steinschlag rechts", "Rockfall on right"),
+            ("DE:156-10", "Bahnübergang mit dreistreifiger Bake", "Railway crossing with three-stripe beacon"),
+        ].enumerated() {
+            reference.tap()
+            let documentation = app.webViews.firstMatch
+            let search = documentation.searchFields.firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 15))
+            search.tap()
+            let keyboardTutorial = app.buttons["Continue"]
+            if keyboardTutorial.exists {
+                keyboardTutorial.tap()
+            }
+            search.typeText(item.0 + "\n")
+            XCTAssertTrue(documentation.staticTexts[item.1].firstMatch.waitForExistence(timeout: 10))
+            XCTAssertTrue(documentation.staticTexts[item.2].firstMatch.exists)
+            XCTAssertTrue(documentation.images[item.1].firstMatch.exists)
+            attach("traffic-sign-release-\(index + 1)")
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+    }
+
+    private func attach(_ name: String) {
+        let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        image.name = name
+        image.lifetime = .keepAlways
+        add(image)
+    }
+}

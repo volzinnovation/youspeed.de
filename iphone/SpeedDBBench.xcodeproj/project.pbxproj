@@ -171,6 +171,7 @@
 		97E8DC9223F766FD4AC67959 /* TrafficSignPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2824F7189DACBF88B7F6C31A /* TrafficSignPresentation.swift */; };
 		9877E92DFAFDB8EE699F6987 /* LanePreviewPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = F148E00A8B31EF97F1738DAF /* LanePreviewPresentation.swift */; };
 		993E99E3D22FDC60BEAD3863 /* AppReviewPrompt.swift in Sources */ = {isa = PBXBuildFile; fileRef = D90286AF9D5D3E5CE8B04DA9 /* AppReviewPrompt.swift */; };
+		9ACFAE0C285D68BB12740FAB /* legal-credits in Resources */ = {isa = PBXBuildFile; fileRef = 5160F89D996FE515B96F9771 /* legal-credits */; };
 		9B0956EBD9D07FE1E8EAE96F /* suppression-v1.json in Resources */ = {isa = PBXBuildFile; fileRef = 1D004DADB30F5DB4D4111FC8 /* suppression-v1.json */; };
 		9B41B04685CA7CB763B41453 /* netherlands.poly in Resources */ = {isa = PBXBuildFile; fileRef = 12B7F7EA0C73DB02413070D3 /* netherlands.poly */; };
 		9C51C7D96113128012CC2134 /* mecklenburg-vorpommern.poly in Resources */ = {isa = PBXBuildFile; fileRef = 7417B3F5E0AF2A8D476C110E /* mecklenburg-vorpommern.poly */; };
@@ -391,6 +392,7 @@
 		50617C281760CAD961B25E3D /* DrivingControlAvailability.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrivingControlAvailability.swift; sourceTree = "<group>"; };
 		50B9F9477677BC3AD0EE7F74 /* LaneBoundaryBezier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaneBoundaryBezier.swift; sourceTree = "<group>"; };
 		50DFC9695D5BC8CA1E3F2976 /* ConsumerModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsumerModels.swift; sourceTree = "<group>"; };
+		5160F89D996FE515B96F9771 /* legal-credits */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "legal-credits"; path = "../shared/legal-credits"; sourceTree = SOURCE_ROOT; };
 		5393AC2745A8215F4024E5DF /* en.lproj */ = {isa = PBXFileReference; path = en.lproj; sourceTree = "<group>"; };
 		53F70D0E5B26FE5ABC42ED98 /* SignCollectionCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignCollectionCoordinator.swift; sourceTree = "<group>"; };
 		5460B7376654275955039717 /* MainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainView.swift; sourceTree = "<group>"; };
@@ -876,6 +878,7 @@
 				04C2F0D2C62B67E17CA605B3 /* penalty-documentation */,
 				874EA64854A26F82F3A96D84 /* RegionalCoverage */,
 				55D16BE42ECC5E6CF4A4F7E3 /* speed-limit-reference */,
+				5160F89D996FE515B96F9771 /* legal-credits */,
 				D659B9FF4F2C0286F4FEABBE /* traffic-sign-documentation */,
 				AEF4DBAA4B1E018834B1190A /* upcoming-speed-limit */,
 				E3DE576D3103E32F00926759 /* CoveragePolys */,
@@ -1237,6 +1240,7 @@
 				AB96706A91C2DACD8D9B1098 /* speed-limit-reference in Resources */,
 				CD944493365287C44D291E6E /* sweden.poly in Resources */,
 				B0F7FB9AB928E5D1815E50A5 /* thueringen.poly in Resources */,
+				9ACFAE0C285D68BB12740FAB /* legal-credits in Resources */,
 				B27569AD898D89F6E2E192B1 /* traffic-sign-documentation in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

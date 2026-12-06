@@ -53,6 +53,9 @@ targets:
       - path: ../shared/traffic-sign-documentation
         type: folder
         buildPhase: resources
+      - path: ../shared/legal-credits
+        type: folder
+        buildPhase: resources
       - path: ../shared/penalty-documentation
         type: folder
         buildPhase: resources

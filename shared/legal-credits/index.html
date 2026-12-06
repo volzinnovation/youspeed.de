@@ -1,0 +1,225 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>YouSpeed</title>
+<style>
+:root {
+  color-scheme: dark;
+  background: #080b14;
+  color: #f3e7c8;
+  font: 100%/1.55 -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+  --gold: #ffd57f;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.sky, .horizon { position: fixed; inset: 0; pointer-events: none; }
+.sky {
+  background:
+    radial-gradient(ellipse at 50% 88%, #232137 0, transparent 70%),
+    #080b14;
+}
+.sky::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 23px 42px, #efe2c4 0.6px, transparent 1.4px) 0 0 / 121px 137px,
+    radial-gradient(circle at 49px 91px, #9fb3d5 0.5px, transparent 1.2px) 0 0 / 173px 151px,
+    radial-gradient(circle at 69px 20px, #f8d59a 0.7px, transparent 1.5px) 0 0 / 217px 167px;
+  opacity: .46;
+}
+.horizon {
+  z-index: 1;
+  background: linear-gradient(#080b14 0%, transparent 13%, transparent 86%, #080b14 100%);
+}
+main {
+  position: relative;
+  width: min(100%, 38rem);
+  margin: 0 auto;
+  padding: clamp(2rem, 12vh, 7rem) clamp(1.25rem, 7vw, 2.5rem) 7rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.opening { display: grid; gap: clamp(2rem, 7vh, 4rem); margin-block-end: 4.5rem; }
+.playing .opening { transform: perspective(860px) rotateX(var(--tilt, 9deg)); }
+h1, h2, p { margin: 0; }
+h1, h2, .name { color: var(--gold); }
+h1 { font-size: clamp(2.6rem, 13vw, 5rem); font-weight: 850; letter-spacing: -.055em; line-height: 1.08; }
+h2 { font-size: clamp(1.3rem, 4.3vw, 1.68rem); line-height: 1.2; margin-block-end: 1rem; }
+.version { margin-block-start: .7rem; font-size: 1.12rem; font-weight: 700; }
+.build { color: #d7c6a5; font-variant-numeric: tabular-nums; }
+.role { margin-block-end: .3rem; color: #d7c6a5; font-size: .94rem; }
+.name { font-size: clamp(1.45rem, 6vw, 2.15rem); font-weight: 760; line-height: 1.15; }
+main section + section { margin-block-start: 3.75rem; }
+.credit { margin-block: 1rem; }
+.credit a { display: inline-block; padding-block: .4rem; }
+.credit p { font-size: .94rem; }
+.legal { white-space: pre-line; font-size: .95rem; }
+.legal p + p { margin-block-start: .85rem; }
+a { color: var(--gold); text-underline-offset: .23em; }
+.legal a { color: inherit; }
+:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.playback {
+  position: fixed;
+  z-index: 2;
+  right: .75rem;
+  bottom: .75rem;
+  min-height: 44px;
+  padding: .3rem .85rem;
+  background: #151724;
+  color: var(--gold);
+  border: 1px solid #766344;
+  border-radius: 999px;
+  font: 600 .85rem/1.35 -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+}
+@media (prefers-reduced-motion: reduce) {
+  .playing .opening { transform: none; }
+}
+</style>
+</head>
+<body>
+<div class="sky" aria-hidden="true"></div>
+<div class="horizon" aria-hidden="true"></div>
+<main id="credits"></main>
+<button class="playback" id="playback" type="button" hidden></button>
+<script>window.legalCreditsInput=__YOUSPEED_INPUT__;</script>
+<script>
+(() => {
+  const input = window.legalCreditsInput;
+  const language = input.locale.split(/[-_]/)[0];
+  const copy = input.translations[language] || input.translations.en;
+  document.documentElement.lang = language;
+  document.title = input.title;
+  const credits = document.getElementById('credits');
+  const element = (tag, text, className) => {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  };
+  const link = (text, href) => {
+    const node = element('a', text);
+    if (/^(https?:\/\/|mailto:|youspeed-credits:\/\/)/.test(href)) node.href = href;
+    return node;
+  };
+  const section = (title, id) => {
+    const node = element('section');
+    node.id = id;
+    node.append(element('h2', title));
+    credits.append(node);
+    return node;
+  };
+  const opening = element('header', null, 'opening');
+  const identity = element('div');
+  identity.append(element('h1', 'YouSpeed'), element('p', `${copy.version} ${input.version}`, 'version'),
+    element('p', `${copy.build} ${input.build}`, 'build'));
+  opening.append(identity);
+  for (const [role, name, url] of [
+    [copy.by, 'Raphael Volz', 'https://www.raphaelvolz.de/'],
+    [copy.presented, 'Moonshots Studios GmbH', 'https://studios.moonshots.gmbh/'],
+  ]) {
+    const group = element('div');
+    const nameLine = element('p', null, 'name');
+    nameLine.append(link(name, url));
+    group.append(element('p', role, 'role'), nameLine);
+    opening.append(group);
+  }
+  credits.append(opening);
+
+  const entries = new Map(input.sources.map(entry => [entry.id, entry]));
+  function addCredit(parent, id, label, showAttribution = true) {
+    const entry = entries.get(id);
+    if (!entry) return;
+    const credit = element('div', null, 'credit');
+    credit.append(link(label || entry.title, entry.source_url));
+    if (showAttribution) credit.append(element('p', entry.attribution));
+    parent.append(credit);
+  }
+  const sources = section(copy.sources, 'sources');
+  for (const id of ['osm', 'geofabrik', 'mobidata-bw-roadworks', 'mapillary-eval', 'national-sign-artwork', 'youspeed']) {
+    addCredit(sources, id);
+  }
+  const directory = element('p', null, 'credit');
+  const sourceLink = link(copy.allSources, 'youspeed-credits://sources');
+  sourceLink.id = 'attribution-button';
+  directory.append(sourceLink);
+  sources.append(directory);
+
+  const models = section(copy.models, 'models');
+  addCredit(models, 'detector-d4', 'StreetShots D4 · YOLO26n', false);
+  addCredit(models, 'classifier-s1-de96', 'StreetShots S1 · MobileNetV3-Small', false);
+  for (const id of ['training-data', 'ultralytics', 'coremltools', 'pytorch']) addCredit(models, id, null, false);
+  const licenses = element('p', null, 'credit');
+  licenses.append(link(copy.licenses, 'youspeed-credits://licenses'));
+  models.append(licenses);
+
+  const legal = section(input.noticeTitle, 'notices');
+  legal.className = 'legal';
+  legal.append(element('p', input.disclaimer));
+  for (const block of input.legal.trim().split(/\n\s*\n/)) {
+    const paragraph = element('p');
+    paragraph.lang = 'de';
+    let start = 0;
+    for (const match of block.matchAll(/https?:\/\/[^\s]+|[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi)) {
+      const value = match[0];
+      paragraph.append(block.slice(start, match.index), link(value, value.startsWith('http') ? value : 'mailto:' + value));
+      start = match.index + value.length;
+    }
+    paragraph.append(block.slice(start));
+    legal.append(paragraph);
+  }
+
+  const playback = document.getElementById('playback');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const scroll = document.scrollingElement;
+  let frame = 0, lastTime, position, startsAt;
+  function setPlaying(playing) {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    document.body.classList.toggle('playing', playing);
+    playback.textContent = playing ? copy.pause : copy.play;
+    if (!playing) return;
+    lastTime = null;
+    position = scroll.scrollTop;
+    startsAt = performance.now() + (position === 0 ? 1400 : 0);
+    frame = requestAnimationFrame(advance);
+  }
+  function advance(time) {
+    if (time >= startsAt && lastTime != null) {
+      const end = scroll.scrollHeight - scroll.clientHeight;
+      position = Math.min(end, position + Math.min(time - lastTime, 50) * .026);
+      scroll.scrollTop = position;
+      opening.style.setProperty('--tilt', Math.min(42, 9 + position * .13) + 'deg');
+      if (position >= end) {
+        setPlaying(false);
+        return;
+      }
+    }
+    lastTime = time;
+    frame = requestAnimationFrame(advance);
+  }
+  const pause = () => { if (frame) setPlaying(false); };
+  playback.hidden = false;
+  playback.addEventListener('click', () => {
+    if (frame) return setPlaying(false);
+    if (scroll.scrollTop >= scroll.scrollHeight - scroll.clientHeight - 1) scroll.scrollTop = 0;
+    setPlaying(true);
+  });
+  document.addEventListener('pointerdown', event => { if (event.target !== playback) pause(); });
+  credits.addEventListener('focusin', pause);
+  addEventListener('wheel', pause, { passive: true });
+  addEventListener('keydown', event => {
+    if (event.target === playback && event.key === ' ') return;
+    if (['Tab', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) pause();
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  reducedMotion.addEventListener('change', event => { if (event.matches) pause(); });
+  setPlaying(!input.reduceMotion && !reducedMotion.matches);
+})();
+</script>
+</body>
+</html>

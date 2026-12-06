@@ -53,24 +53,38 @@ struct PenaltyDocumentationView: View {
 struct OfflineDocumentationWebView: UIViewRepresentable {
     let html: String?
     var identifier: String = "penalty-documentation"
+    var handleLink: ((URL) -> Bool)? = nil
+
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeUIView(context: Context) -> WKWebView {
         let webView = WKWebView(frame: .zero)
         webView.navigationDelegate = context.coordinator
         webView.accessibilityIdentifier = identifier
+        if handleLink != nil {
+            webView.isOpaque = false
+            webView.backgroundColor = .clear
+        }
         if let html { webView.loadHTMLString(html, baseURL: nil) }
         return webView
     }
-    func updateUIView(_ uiView: WKWebView, context: Context) {}
+    func updateUIView(_ uiView: WKWebView, context: Context) {
+        context.coordinator.handleLink = handleLink
+    }
+
     final class Coordinator: NSObject, WKNavigationDelegate {
+        var handleLink: ((URL) -> Bool)?
+
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-            if let url = action.request.url, ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
-                if action.navigationType == .linkActivated { UIApplication.shared.open(url) }
+            guard let url = action.request.url else {
                 decisionHandler(.cancel)
-            } else {
-                decisionHandler(action.request.url?.absoluteString == "about:blank" ? .allow : .cancel)
+                return
             }
+            if action.navigationType == .linkActivated, handleLink?(url) != true,
+               ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "") {
+                UIApplication.shared.open(url)
+            }
+            decisionHandler(url.absoluteString == "about:blank" ? .allow : .cancel)
         }
     }
 }

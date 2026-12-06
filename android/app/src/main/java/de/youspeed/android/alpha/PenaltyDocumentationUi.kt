@@ -8,6 +8,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.platform.LocalConfiguration
@@ -46,29 +47,38 @@ internal fun PenaltyDocumentationSheet(activeRules: SpeedPenaltyRuleSet, onDismi
 @Composable
 internal fun OfflineDocumentationSheet(title: String, testTag: String, html: String, onDismiss: () -> Unit) {
     SheetScaffold(title = title, onDismiss = onDismiss, testTag = testTag) {
-        AndroidView(modifier = Modifier.fillMaxSize(), factory = { viewContext ->
-            WebView(viewContext).apply {
-                settings.javaScriptEnabled = true
-                settings.allowFileAccess = false
-                settings.allowContentAccess = false
-                settings.blockNetworkLoads = true
-                webViewClient = object : WebViewClient() {
-                    override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                        val url = request?.url ?: return true
-                        if (request.hasGesture() && url.scheme in listOf("http", "https")) {
-                            viewContext.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url.toString())))
-                        }
-                        return url.toString() != "about:blank"
+        OfflineDocumentationContent(html, Modifier.fillMaxSize())
+    }
+}
+
+@Composable
+internal fun OfflineDocumentationContent(html: String, modifier: Modifier, handleLink: (Uri) -> Boolean = { false }) {
+    val linkHandler = rememberUpdatedState(handleLink)
+    AndroidView(modifier = modifier, factory = { viewContext ->
+        WebView(viewContext).apply {
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            settings.javaScriptEnabled = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.blockNetworkLoads = true
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                    val url = request?.url ?: return true
+                    if (request.isForMainFrame && request.hasGesture() && !linkHandler.value(url) &&
+                        url.scheme in listOf("http", "https", "mailto")
+                    ) {
+                        runCatching { viewContext.startActivity(Intent(Intent.ACTION_VIEW, url)) }
                     }
+                    return url.toString() != "about:blank"
                 }
             }
-        }, update = { view ->
-            if (view.tag != html) {
-                view.tag = html
-                view.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
-            }
-        }, onRelease = { it.destroy() })
-    }
+        }
+    }, update = { view ->
+        if (view.tag != html) {
+            view.tag = html
+            view.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+        }
+    }, onRelease = { it.destroy() })
 }
 
 // Capture selection changes documentation only and is unavailable in release builds.

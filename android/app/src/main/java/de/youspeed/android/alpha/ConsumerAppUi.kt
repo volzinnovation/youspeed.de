@@ -2154,44 +2154,6 @@ private fun LocalRecordingsSheet(
     }
 }
 
-@Composable
-private fun LegalSheet(
-    ui: ConsumerUiState,
-    onDismiss: () -> Unit,
-) {
-    var openAttributions by rememberSaveable { mutableStateOf(false) }
-    var openPenaltyDocumentation by rememberSaveable { mutableStateOf(false) }
-    var openTrafficSignDocumentation by rememberSaveable { mutableStateOf(false) }
-    SheetScaffold(title = stringResource(R.string.ui_legal_title), onDismiss = onDismiss, testTag = "legal-sheet") {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Text("YouSpeed", color = Color.Black, style = MaterialTheme.typography.headlineSmall)
-            AppVersionLabel(color = Color.Black, modifier = Modifier.testTag("info.appVersion"))
-            OutlinedButton(onClick = { openPenaltyDocumentation = true }, modifier = Modifier.fillMaxWidth().testTag("penalty-documentation-button")) {
-                Text(stringResource(R.string.penalty_documentation_title))
-            }
-            OutlinedButton(onClick = { openTrafficSignDocumentation = true }, modifier = Modifier.fillMaxWidth().testTag("traffic-sign-documentation-button")) {
-                Text(stringResource(R.string.traffic_sign_documentation_title))
-            }
-            OutlinedButton(onClick = { openAttributions = true }, modifier = Modifier.fillMaxWidth().testTag("attribution-button")) {
-                Text(stringResource(R.string.credits_title))
-            }
-            MapillaryAttributionLink()
-            SectionCard(stringResource(R.string.ui_legal_notice)) {
-                Text(stringResource(R.string.legal_disclaimer_long), color = Color.Black)
-            }
-            Text(ui.legalText.ifBlank { stringResource(R.string.ui_legal_missing) }, color = Color.Black, lineHeight = 22.sp)
-        }
-    }
-    if (openAttributions) AttributionSheet(onDismiss = { openAttributions = false })
-    if (openPenaltyDocumentation) PenaltyDocumentationSheet(ui.activePenaltyRules.ruleSet, onDismiss = { openPenaltyDocumentation = false })
-    if (openTrafficSignDocumentation) TrafficSignDocumentationSheet(ui.activePenaltyRules.ruleSet.countryCode, onDismiss = { openTrafficSignDocumentation = false })
-}
-
 private data class RuntimeBanner(
     val text: String,
     val background: Color,
@@ -2282,6 +2244,7 @@ internal fun SheetScaffold(
     contentPadding: Dp = 16.dp,
     containerColor: Color = Paper,
     compact: Boolean = false,
+    headerContentColor: Color = Color.Black,
     content: @Composable BoxScope.() -> Unit,
 ) {
     Dialog(
@@ -2320,16 +2283,16 @@ internal fun SheetScaffold(
                     if (onBack != null) {
                         IconButton(onClick = onBack, modifier = Modifier.size(48.dp).testTag("$testTag-back")) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.data_manager_back), tint = Color.Black)
+                                contentDescription = stringResource(R.string.data_manager_back), tint = headerContentColor)
                         }
                         Spacer(Modifier.width(8.dp))
                     }
-                    Text(title, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = Color.Black,
+                    Text(title, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = headerContentColor,
                         maxLines = 2, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).testTag("$testTag-title"))
                     Spacer(Modifier.width(8.dp))
                     IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp).testTag("$testTag-close")) {
-                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.ui_close), tint = Color.Black)
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.ui_close), tint = headerContentColor)
                     }
                 }
                 HorizontalDivider()

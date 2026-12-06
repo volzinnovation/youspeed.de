@@ -30,6 +30,7 @@ enum TrafficSignDocumentationHTML {
         let input: [String: Any] = ["catalogs": catalogs, "images": images, "locale": locale,
             "activeCountry": documentationCountry,
             "translations": try json(folder.appendingPathComponent("translations.json")),
+            "labels": try json(folder.appendingPathComponent("labels.json")),
             "commonTranslations": try json(root.appendingPathComponent("penalty-documentation/translations.json"))]
         let data = try JSONSerialization.data(withJSONObject: input, options: [.sortedKeys])
         let encoded = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "<", with: "\\u003c")

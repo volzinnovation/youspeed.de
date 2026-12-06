@@ -4,71 +4,89 @@
     "search": "Search signs",
     "spoken": "Spoken name",
     "silent": "Not announced",
-    "reference": "Reference catalogue. Recognition availability depends on the country pack.",
-    "example": "Official example"
+    "reference": "Recognition availability depends on the country pack.",
+    "example": "Official example",
+    "names": "Names and announcements",
+    "speed_limit": "Speed limit {speed} km/h"
   },
   "de": {
     "title": "Verkehrszeichen",
     "search": "Verkehrszeichen suchen",
     "spoken": "Gesprochener Name",
     "silent": "Keine Ansage",
-    "reference": "Referenzkatalog. Die Verfügbarkeit der Erkennung hängt vom Länderpaket ab.",
-    "example": "Amtliches Beispiel"
+    "reference": "Die Verfügbarkeit der Erkennung hängt vom Länderpaket ab.",
+    "example": "Amtliches Beispiel",
+    "names": "Namen und Ansagen",
+    "speed_limit": "Höchstgeschwindigkeit {speed} km/h"
   },
   "fr": {
     "title": "Panneaux de signalisation",
     "search": "Rechercher un panneau",
     "spoken": "Nom prononcé",
     "silent": "Aucune annonce",
-    "reference": "Catalogue de référence. La disponibilité de la reconnaissance dépend du pack pays.",
-    "example": "Exemple officiel"
+    "reference": "La disponibilité de la reconnaissance dépend du pack pays.",
+    "example": "Exemple officiel",
+    "names": "Noms et annonces",
+    "speed_limit": "Limitation à {speed} km/h"
   },
   "nl": {
     "title": "Verkeersborden",
     "search": "Verkeersborden zoeken",
     "spoken": "Gesproken naam",
     "silent": "Geen aankondiging",
-    "reference": "Referentiecatalogus. De beschikbaarheid van herkenning hangt af van het landenpakket.",
-    "example": "Officieel voorbeeld"
+    "reference": "De beschikbaarheid van herkenning hangt af van het landenpakket.",
+    "example": "Officieel voorbeeld",
+    "names": "Namen en aankondigingen",
+    "speed_limit": "Maximumsnelheid {speed} km/u"
   },
   "es": {
     "title": "Señales de tráfico",
     "search": "Buscar señales",
     "spoken": "Nombre hablado",
     "silent": "Sin anuncio",
-    "reference": "Catálogo de referencia. La disponibilidad del reconocimiento depende del paquete del país.",
-    "example": "Ejemplo oficial"
+    "reference": "La disponibilidad del reconocimiento depende del paquete del país.",
+    "example": "Ejemplo oficial",
+    "names": "Nombres y avisos",
+    "speed_limit": "Velocidad máxima de {speed} km/h"
   },
   "it": {
     "title": "Segnali stradali",
     "search": "Cerca segnali",
     "spoken": "Nome pronunciato",
     "silent": "Nessun annuncio",
-    "reference": "Catalogo di riferimento. La disponibilità del riconoscimento dipende dal pacchetto del paese.",
-    "example": "Esempio ufficiale"
+    "reference": "La disponibilità del riconoscimento dipende dal pacchetto del paese.",
+    "example": "Esempio ufficiale",
+    "names": "Nomi e annunci",
+    "speed_limit": "Limite di velocità di {speed} km/h"
   },
   "pl": {
     "title": "Znaki drogowe",
     "search": "Szukaj znaków",
     "spoken": "Nazwa wypowiadana",
     "silent": "Brak komunikatu",
-    "reference": "Katalog referencyjny. Dostępność rozpoznawania zależy od pakietu kraju.",
-    "example": "Przykład oficjalny"
+    "reference": "Dostępność rozpoznawania zależy od pakietu kraju.",
+    "example": "Przykład oficjalny",
+    "names": "Nazwy i komunikaty",
+    "speed_limit": "Ograniczenie prędkości do {speed} km/h"
   },
   "pt": {
     "title": "Sinais de trânsito",
     "search": "Pesquisar sinais",
     "spoken": "Nome falado",
     "silent": "Sem anúncio",
-    "reference": "Catálogo de referência. A disponibilidade do reconhecimento depende do pacote do país.",
-    "example": "Exemplo oficial"
+    "reference": "A disponibilidade do reconhecimento depende do pacote do país.",
+    "example": "Exemplo oficial",
+    "names": "Nomes e avisos",
+    "speed_limit": "Limite de velocidade de {speed} km/h"
   },
   "sv": {
     "title": "Vägmärken",
     "search": "Sök vägmärken",
     "spoken": "Uppläst namn",
     "silent": "Ingen uppläsning",
-    "reference": "Referenskatalog. Tillgängligheten för igenkänning beror på landspaketet.",
-    "example": "Officiellt exempel"
+    "reference": "Tillgängligheten för igenkänning beror på landspaketet.",
+    "example": "Officiellt exempel",
+    "names": "Namn och meddelanden",
+    "speed_limit": "Högsta hastighet {speed} km/h"
   }
 }

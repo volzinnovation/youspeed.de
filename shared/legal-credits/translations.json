@@ -1,0 +1,56 @@
+{
+  "en": {
+    "version": "Version", "build": "Build", "by": "by", "presented": "brought to you by",
+    "sources": "Sources and credits", "allSources": "View all source credits",
+    "models": "Traffic-sign recognition model credits", "licenses": "Complete offline license notices",
+    "play": "Play credits", "pause": "Pause credits"
+  },
+  "de": {
+    "version": "Version", "build": "Build", "by": "von", "presented": "präsentiert von",
+    "sources": "Quellen und Urheber", "allSources": "Alle Quellen und Urheber anzeigen",
+    "models": "Modellnachweise zur Verkehrszeichenerkennung", "licenses": "Vollständige Offline-Lizenzhinweise",
+    "play": "Abspann starten", "pause": "Abspann anhalten"
+  },
+  "fr": {
+    "version": "Version", "build": "Build", "by": "par", "presented": "présenté par",
+    "sources": "Sources et crédits", "allSources": "Voir toutes les sources et tous les crédits",
+    "models": "Crédits des modèles de reconnaissance des panneaux", "licenses": "Mentions complètes de licence hors ligne",
+    "play": "Lire le générique", "pause": "Mettre le générique en pause"
+  },
+  "nl": {
+    "version": "Versie", "build": "Build", "by": "door", "presented": "aangeboden door",
+    "sources": "Bronnen en dankbetuigingen", "allSources": "Bekijk alle bronnen en dankbetuigingen",
+    "models": "Modelvermelding voor verkeersbordherkenning", "licenses": "Volledige offline licentieteksten",
+    "play": "Aftiteling afspelen", "pause": "Aftiteling pauzeren"
+  },
+  "es": {
+    "version": "Versión", "build": "Compilación", "by": "por", "presented": "presentado por",
+    "sources": "Fuentes y créditos", "allSources": "Ver todas las fuentes y los créditos",
+    "models": "Créditos de los modelos de reconocimiento de señales", "licenses": "Avisos completos de licencia sin conexión",
+    "play": "Reproducir créditos", "pause": "Pausar créditos"
+  },
+  "it": {
+    "version": "Versione", "build": "Build", "by": "di", "presented": "presentato da",
+    "sources": "Fonti e crediti", "allSources": "Mostra tutte le fonti e i crediti",
+    "models": "Crediti dei modelli di riconoscimento dei segnali", "licenses": "Avvisi di licenza completi offline",
+    "play": "Riproduci i titoli di coda", "pause": "Metti in pausa i titoli di coda"
+  },
+  "pl": {
+    "version": "Wersja", "build": "Kompilacja", "by": "autor", "presented": "prezentuje",
+    "sources": "Źródła i autorzy", "allSources": "Zobacz wszystkie źródła i autorów",
+    "models": "Informacje o modelach rozpoznawania znaków drogowych", "licenses": "Pełne informacje o licencjach offline",
+    "play": "Odtwórz napisy", "pause": "Wstrzymaj napisy"
+  },
+  "pt": {
+    "version": "Versão", "build": "Compilação", "by": "por", "presented": "oferecido por",
+    "sources": "Fontes e créditos", "allSources": "Ver todas as fontes e créditos",
+    "models": "Créditos dos modelos de reconhecimento de sinais", "licenses": "Avisos completos de licença offline",
+    "play": "Reproduzir créditos", "pause": "Pausar créditos"
+  },
+  "sv": {
+    "version": "Version", "build": "Byggnummer", "by": "av", "presented": "presenteras av",
+    "sources": "Källor och upphovspersoner", "allSources": "Visa alla källor och upphovspersoner",
+    "models": "Modellkrediter för vägmärkesigenkänning", "licenses": "Fullständiga licensmeddelanden offline",
+    "play": "Spela eftertexter", "pause": "Pausa eftertexter"
+  }
+}

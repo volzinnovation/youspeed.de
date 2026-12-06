@@ -2346,122 +2346,116 @@ private func trafficSignNumberFont(size: CGFloat) -> Font {
 }
 
 private struct LegalInformationView: View {
+    private enum CreditDestination: String {
+        case sources, licenses
+    }
+
+    private let night = Color(red: 8 / 255, green: 11 / 255, blue: 20 / 255)
+    private let gold = Color(red: 1, green: 213 / 255, blue: 127 / 255)
     let activePenaltyRules: SpeedPenaltyRuleSet
-    @State private var legalText: String = LegalTextLoader.load()
-    @State private var trafficSignNoticesText: String = TrafficSignThirdPartyNoticesLoader.load()
+    @State private var destination: CreditDestination?
+    @State private var html = try? LegalCreditsHTML.make()
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("YouSpeed")
-                        .font(.title.bold())
-                    Text(AppVersionDisplay.text)
-                        .font(.title3.weight(.semibold))
-                        .monospacedDigit()
-                        .textSelection(.enabled)
-                        .accessibilityIdentifier("info.appVersion")
-                }
-                .padding(.bottom, 6)
-
-                NavigationLink {
-                    PenaltyDocumentationView(activeRules: activePenaltyRules)
-                } label: {
-                    Label(NSLocalizedString("penalty.documentation.title", comment: ""), systemImage: "tablecells")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(14)
-                        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
-                }
-                .accessibilityIdentifier("penalty-documentation-button")
-
-                NavigationLink {
-                    TrafficSignDocumentationView(activeCountry: activePenaltyRules.countryCode)
-                } label: {
-                    Label(NSLocalizedString("traffic.sign.documentation.title", comment: ""), systemImage: "signpost.right")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(14)
-                        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
-                }
-                .accessibilityIdentifier("traffic-sign-documentation-button")
-
-
-                NavigationLink {
-                    SourceAttributionsView()
-                } label: {
-                    Label(NSLocalizedString("about.sources.title", comment: ""), systemImage: "books.vertical")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(14)
-                        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
-                }
-
-                MapillaryAttributionLink()
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(NSLocalizedString("welcome.legal_heading", comment: ""))
-                        .font(.system(size: 16, weight: .bold, design: .default))
-                    Text(LegalDisclaimerText.long)
-                        .font(.system(size: 14, weight: .regular, design: .default))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.yellow.opacity(0.16), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(NSLocalizedString("about.tsr_attribution.title", comment: ""))
-                        .font(.system(size: 16, weight: .bold, design: .default))
-                    Text(NSLocalizedString("about.tsr_attribution.intro", comment: ""))
-                        .font(.system(size: 14, weight: .regular, design: .default))
-                    Link(
-                        NSLocalizedString("about.tsr_attribution.detector", comment: ""),
-                        destination: TrafficSignModelAttributionLinks.detector
-                    )
-                    Link(
-                        NSLocalizedString("about.tsr_attribution.classifier", comment: ""),
-                        destination: TrafficSignModelAttributionLinks.classifier
-                    )
-                    Link(
-                        NSLocalizedString("about.tsr_attribution.training_data", comment: ""),
-                        destination: TrafficSignModelAttributionLinks.trainingData
-                    )
-                    Link(
-                        NSLocalizedString("about.tsr_attribution.exporter", comment: ""),
-                        destination: TrafficSignModelAttributionLinks.exporter
-                    )
-                    Link(
-                        NSLocalizedString("about.tsr_attribution.coremltools", comment: ""),
-                        destination: TrafficSignModelAttributionLinks.coreMLTools
-                    )
-                    Link(
-                        NSLocalizedString("about.tsr_attribution.pytorch", comment: ""),
-                        destination: TrafficSignModelAttributionLinks.pyTorch
-                    )
-                    Divider()
-                    NavigationLink {
-                        TrafficSignThirdPartyNoticesView(text: trafficSignNoticesText)
-                    } label: {
-                        Label(
-                            NSLocalizedString("about.tsr_attribution.licenses", comment: ""),
-                            systemImage: "doc.text"
-                        )
-                    }
-                }
-                .font(.system(size: 14, weight: .regular, design: .default))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(14)
-                .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-
-                Text(legalText)
-                    .font(.system(size: 15, weight: .regular, design: .default))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .textSelection(.enabled)
+        VStack(spacing: 0) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { referenceButtons(singleLine: true) }
+                VStack(spacing: 6) { referenceButtons(singleLine: false) }
             }
-            .padding(16)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 8)
+            .frame(maxWidth: .infinity)
+
+            OfflineDocumentationWebView(
+                html: html,
+                identifier: "legal-credits",
+                handleLink: { url in
+                    guard url.scheme == "youspeed-credits", let host = url.host,
+                          let page = CreditDestination(rawValue: host) else { return false }
+                    destination = page
+                    return true
+                }
+            )
+            .background(night)
         }
+        .background(night.ignoresSafeArea())
         .navigationTitle(NSLocalizedString("legal.title", comment: ""))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(night, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .toolbarColorScheme(.dark, for: .navigationBar)
         .subscreenCloseButton()
-        .background(Color(.systemBackground))
+        .navigationDestination(item: $destination) { page in
+            switch page {
+            case .sources:
+                SourceAttributionsView()
+            case .licenses:
+                TrafficSignThirdPartyNoticesView(text: TrafficSignThirdPartyNoticesLoader.load())
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func referenceButtons(singleLine: Bool) -> some View {
+        NavigationLink {
+            PenaltyDocumentationView(activeRules: activePenaltyRules)
+        } label: {
+            referenceLabel("penalty.documentation.title", singleLine: singleLine)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("penalty-documentation-button")
+
+        NavigationLink {
+            TrafficSignDocumentationView(activeCountry: activePenaltyRules.countryCode)
+        } label: {
+            referenceLabel("traffic.sign.documentation.title", singleLine: singleLine)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("traffic-sign-documentation-button")
+    }
+
+    private func referenceLabel(_ key: String, singleLine: Bool) -> some View {
+        Text(NSLocalizedString(key, comment: ""))
+            .font(.subheadline.weight(.semibold))
+            .multilineTextAlignment(.center)
+            .foregroundStyle(gold)
+            .fixedSize(horizontal: singleLine, vertical: true)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
+            .frame(minHeight: 44)
+            .frame(maxWidth: .infinity)
+            .background(RoundedRectangle(cornerRadius: 12).fill(gold.opacity(0.09)))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(gold.opacity(0.35)))
+            .contentShape(Rectangle())
+    }
+}
+
+private enum LegalCreditsHTML {
+    static func make(bundle: Bundle = .main) throws -> String {
+        guard let root = bundle.resourceURL else { throw CocoaError(.fileNoSuchFile) }
+        let folder = root.appendingPathComponent("legal-credits")
+        let template = try String(contentsOf: folder.appendingPathComponent("index.html"), encoding: .utf8)
+        let translations = try JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent("translations.json")))
+        let sources = SourceAttributionCatalog.load(bundle: bundle)?.entries.map { entry in
+            ["id": entry.id, "title": entry.title, "attribution": entry.attribution, "source_url": entry.sourceURL]
+        } ?? []
+        let input: [String: Any] = [
+            "locale": bundle.preferredLocalizations.first ?? "en",
+            "title": NSLocalizedString("legal.title", comment: ""),
+            "noticeTitle": NSLocalizedString("welcome.legal_heading", comment: ""),
+            "disclaimer": LegalDisclaimerText.long,
+            "legal": LegalTextLoader.load(bundle: bundle),
+            "version": bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—",
+            "build": bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—",
+            "reduceMotion": UIAccessibility.isReduceMotionEnabled || UIAccessibility.isVoiceOverRunning,
+            "translations": translations,
+            "sources": sources,
+        ]
+        let data = try JSONSerialization.data(withJSONObject: input, options: [.sortedKeys])
+        return template.replacingOccurrences(
+            of: "__YOUSPEED_INPUT__",
+            with: String(decoding: data, as: UTF8.self).replacingOccurrences(of: "<", with: "\\u003c")
+        )
     }
 }
 
@@ -2500,27 +2494,6 @@ private struct LicenseNoticesTextView: UIViewRepresentable {
             uiView.text = text
         }
     }
-}
-
-private enum TrafficSignModelAttributionLinks {
-    static let detector = URL(
-        string: "https://huggingface.co/loffenauer/streetshots/tree/46738930baa38f0754515758047a09e6e28688ee/detector/d4"
-    )!
-    static let classifier = URL(
-        string: "https://huggingface.co/loffenauer/streetshots/blob/46738930baa38f0754515758047a09e6e28688ee/classificator/s1/DE/README.md"
-    )!
-    static let trainingData = URL(
-        string: "https://huggingface.co/datasets/Panoramax/classified_de_road_signs/tree/b4856947ed7cb6312587258acc90e8cf88a4aa13"
-    )!
-    static let exporter = URL(
-        string: "https://github.com/ultralytics/ultralytics/tree/v8.4.56"
-    )!
-    static let coreMLTools = URL(
-        string: "https://github.com/apple/coremltools/tree/9.0"
-    )!
-    static let pyTorch = URL(
-        string: "https://github.com/pytorch/pytorch/tree/v2.13.0"
-    )!
 }
 
 private enum LegalTextLoader {

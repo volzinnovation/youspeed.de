@@ -92,7 +92,8 @@ class SheetBoundsInstrumentedTest {
     @Test fun portraitLegalCreditsRecordingsAndGalleryStayInsideSafeWindow() = withDashboard {
         clickDashboard("legal-button")
         assertSheetBounds("legal-sheet")
-        compose.onNodeWithTag("attribution-button").performClick()
+        assertTagsInsideSafeWindow(listOf("penalty-documentation-button", "traffic-sign-documentation-button"))
+        device.openFullSourceCredits()
         assertSheetBounds("attribution-sheet")
         compose.onNodeWithTag("attribution-sheet-close").performClick()
         compose.onNodeWithTag("legal-sheet-close").performClick()
