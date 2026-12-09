@@ -1,0 +1,1 @@
+Nowości w wersji 1.5. Możesz prowadzić prywatny dziennik przejazdów na telefonie. Mapy offline zajmują mniej miejsca. Zaktualizowano rozpoznawanie znaków niemieckich. Kolejny limit prędkości pojawia się, gdy pozwalają na to dane mapy. Źródła i licencje znajdziesz w sekcji Informacje. Sprawdź szacowany pozostały czas weryfikacji map offline.

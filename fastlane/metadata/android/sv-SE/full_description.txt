@@ -1,5 +1,7 @@
 Kör säkert. En följeslagare för din bil.
 
+Nytt i 1.5. För en privat körjournal på telefonen om du vill. Kompakta offlinekartor tar mindre plats. Igenkänningen av tyska vägmärken har uppdaterats. Se nästa hastighetsgräns när kartdata finns. Källor och licenser finns under Info.
+
 YouSpeed gör din smartphone till en förarassistent för varje bil, oavsett ålder. Håll koll på hastighetsgränser, hör varningar och spela in dina resor. Inget inbyggt bilsystem behövs.
 
 KÄNN IGEN SKYLTAR. VAR UPPMÄRKSAM PÅ VÄGEN.
@@ -15,7 +17,7 @@ KARTOR UTAN LÖPANDE ANSLUTNING.
 Ladda ner kartor före avfärd. Kartor och rådgivande landsregler omfattar Tyskland, Frankrike, Schweiz, Belgien och Nederländerna.
 
 DIN BIL. DIN INTEGRITET.
-Körfunktionerna kräver inget konto. Inga SDK:er för reklam eller spårning. Korrigera gränser med rösten på enheter och språk som stöds. Granska gatufoton innan du väljer en frivillig uppladdning till Panoramax.
+Körfunktionerna kräver inget konto. Inga SDK:er för reklam eller spårning. Granska gatufoton innan du väljer en frivillig uppladdning till Panoramax.
 
 Ställ in YouSpeed när du står parkerad. Igenkänningen kan missa eller misstolka skyltar; tillgängligheten beror på installerad landsmodell och enhet. Karttäckning och information om påföljder varierar mellan länder. Skyltar, trafikregler och officiella beslut gäller alltid. YouSpeed garanterar inte gällande hastighetsgräns eller juridiska följder.
 

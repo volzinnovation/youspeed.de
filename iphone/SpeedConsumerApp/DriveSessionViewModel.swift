@@ -690,6 +690,10 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     @Published var syncStatus: String = "not_synced"
     @Published var syncProgressStage: String = "idle"
     @Published var syncProgressDetail: String = ""
+    private var validationDeadline: Date?
+    var syncValidationDeadline: Date? {
+        syncProgressStage == BundleSyncProgress.Stage.validating.rawValue ? validationDeadline : nil
+    }
     @Published var syncProgressCompletedBytes: Int64 = 0
     @Published var syncProgressTotalBytes: Int64 = 0
     @Published var syncProgressBytesPerSecond: Double = 0
@@ -1252,7 +1256,6 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     private let bundledTargetsConfig: V3BundleTargetsConfig?
     private let manifestEndpoints: [V3ManifestEndpoint]
     let panoramaxAccount: PanoramaxAccountModel
-    let mapillaryUpload = MapillaryUploadModel()
     private var panoramaxQueueStore: PanoramaxQueueStore?
     private var speedLimitService: V3SpeedLimitService?
     private let speedLimitServicePool = V3SpeedLimitServicePool()
@@ -2687,17 +2690,10 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     }
 
     var canProcessPanoramaxUploads: Bool {
-        !mapillaryUpload.isUploading && DriveRecorderPolicy.canProcessPanoramaxUploads(
+        DriveRecorderPolicy.canProcessPanoramaxUploads(
             for: driveCaptureCoordinator?.state ?? driveRecorderState,
             purpose: driveCaptureCoordinator?.sessionPurpose
         )
-    }
-
-    var canProcessMapillaryUploads: Bool {
-        activePanoramaxUploadBatchIDs.isEmpty && !panoramaxQueueMaintenanceInProgress &&
-        DriveRecorderPolicy.canProcessPanoramaxUploads(
-            for: driveCaptureCoordinator?.state ?? driveRecorderState,
-            purpose: driveCaptureCoordinator?.sessionPurpose)
     }
 
     var canToggleDriveRecorderModules: Bool {
@@ -2799,7 +2795,6 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         if isActive && !isScreenshotMode {
             Task { [weak self] in await self?.refreshSelectedBundleAfterForeground() }
         }
-        RoadworksService.shared.session(driving: isDriving, foreground: isActive)
         if isActive && !isScreenshotMode {
             drivingControlPostureMotion.start { [weak self] angle in
                 self?.updateDrivingControlPosture(angleDegrees: angle)
@@ -6460,7 +6455,6 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     }
 
     private func cancelPanoramaxUploadsForRecorderStart() {
-        mapillaryUpload.stop()
         stopPanoramaxUploads(status: "Upload fuer die Fahrtaufnahme pausiert")
     }
 
@@ -7297,8 +7291,13 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         activeDBPath = screenshotState.rawValue
         activeBundleDBSHA256 = nil
         currentSpeedKmh = demonstrationSpeed
-        // Deterministic fixtures model a flat phone without live motion sensors.
+        // Deterministic fixtures stay flat unless a test selects a mounted posture.
         drivingControlAngleDegrees = 0
+#if DEBUG
+        if ProcessInfo.processInfo.environment["YOUSPEED_SCREENSHOT_MOUNTED"] == "1" {
+            drivingControlAngleDegrees = 90
+        }
+#endif
         speedControlsAllowed = demonstrationSpeed <= DrivingControlAvailability.controlsSpeedThresholdKmh
         refreshDrivingControlAvailability()
         stationarySpeedObservedAt = demonstrationSpeed == 0 ? Date() : nil
@@ -7509,14 +7508,21 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     private func applySyncProgress(_ progress: BundleSyncProgress) {
         let now = Date()
         let isTerminal = progress.stage == .completed
-        if !isTerminal, now.timeIntervalSince(lastProgressUIUpdate) < 0.1 {
+        let stageChanged = syncProgressStage != progress.stage.rawValue
+        if !isTerminal, !stageChanged, now.timeIntervalSince(lastProgressUIUpdate) < 0.1 {
             return
         }
         lastProgressUIUpdate = now
+        if stageChanged {
+            validationDeadline = progress.stage == .validating
+                ? now.addingTimeInterval(Double(2 + max(0, progress.totalBytes) / (2 * 1024 * 1024 * 1024)))
+                : nil
+        }
         syncProgressStage = progress.stage.rawValue
-        syncProgressDetail = progress.detail
+        syncProgressDetail = progress.stage == .validating
+            ? NSLocalizedString("bundle.validation.checking", comment: "") : progress.detail
         syncProgressCompletedBytes = max(0, progress.completedBytes)
-        syncProgressTotalBytes = max(0, progress.totalBytes)
+        syncProgressTotalBytes = progress.stage == .validating ? 0 : max(0, progress.totalBytes)
         syncPartDownloads = progress.partDownloads
         if progress.stage != .downloading && progress.stage != .assembling {
             syncPartDownloads = []
@@ -7680,7 +7686,6 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         guard !isScreenshotMode, startupLogReviewState == .complete,
               UserDefaults.standard.bool(forKey: "youspeed.onboarding.completed") else { return }
         TripJournal.shared.start()
-        RoadworksService.shared.session(driving: true, foreground: trafficSignApplicationIsActive)
         let authorization = locationManager.authorizationStatus
         if authorization == .authorizedAlways || authorization == .authorizedWhenInUse {
             locationManager.startUpdatingLocation()
@@ -7718,7 +7723,6 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
                 guard !Task.isCancelled, let self, self.isDriving else { return }
                 self.refreshCameraDaylight()
                 self.refreshDrivingControlAvailability()
-                RoadworksService.shared.session(driving: self.isDriving, foreground: self.trafficSignApplicationIsActive)
                 self.reevaluateConditionalClock()
                 self.reevaluateLiveCameraConditions(at: Date())
                 self.speedReference.tick()
@@ -7774,7 +7778,6 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     }
 
     func stopDriving() {
-        RoadworksService.shared.session(driving: false, foreground: trafficSignApplicationIsActive)
         invalidateUpcomingSpeedLimit(reason: "drive_ended", newDrive: true)
         TripJournal.shared.stop(at: driveInteractionIntentAt ?? Date())
         inventorySignEncounters.finish(now: Date())
@@ -10986,7 +10989,6 @@ extension DriveSessionViewModel: @preconcurrency CLLocationManagerDelegate {
         for location in locations {
             signCollection.recordLocation(location)
             TripJournal.shared.location(location)
-            RoadworksService.shared.update(location: location)
             discoverPacks(for: location)
             guard isDriving else { continue }
             latestManualPhotoLocation = location

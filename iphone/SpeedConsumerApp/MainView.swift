@@ -1347,15 +1347,17 @@ struct MainView: View {
                     reservedHeight: reservedHeight,
                     compact: landscape
                 )
-                RoadworksDrivingAdvisoryView(service: roadworksService)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .background {
-                        GeometryReader { geometry in
-                            Color.clear.preference(key: RoadworksAdvisoryHeightPreference.self, value: geometry.size.height)
+                if let roadworksService {
+                    RoadworksDrivingAdvisoryView(service: roadworksService)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .background {
+                            GeometryReader { geometry in
+                                Color.clear.preference(key: RoadworksAdvisoryHeightPreference.self, value: geometry.size.height)
+                            }
                         }
-                    }
-                    .foregroundStyle(primaryForegroundColor)
-                    .allowsHitTesting(false)
+                        .foregroundStyle(primaryForegroundColor)
+                        .allowsHitTesting(false)
+                }
             }
             .frame(maxWidth: .infinity, minHeight: workspaceHeight, alignment: .center)
             .contentShape(Rectangle())
@@ -1505,7 +1507,7 @@ struct MainView: View {
                 } else if shouldShowTunnelCurrentSpeedIcon {
                     Image(systemName: "tunnel.fill")
                         .font(.system(size: primaryFont * 0.72, weight: .bold, design: .rounded))
-                    Text("Tunnel")
+                    Text("diagnostics.tunnel")
                         .font(.system(size: secondaryFont, weight: .bold, design: .default))
                 } else {
                     Text(primaryMetricText)
@@ -3104,28 +3106,12 @@ private struct PanoramaxGalleryView: View {
 
 private struct PictureGalleryView: View {
     @ObservedObject var viewModel: DriveSessionViewModel
-    @ObservedObject private var mapillary: MapillaryUploadModel
     var tripPhotoIDs: Set<String>? = nil
-    @State private var showingMapillary = false
     @State private var selectedItem: GalleryItem?
     @State private var selectedItemIDs: Set<String> = []
     @State private var showingDeleteConfirmation = false
     @State private var showingAccountRequired = false
     @State private var signsOnly = false
-
-    init(viewModel: DriveSessionViewModel, tripPhotoIDs: Set<String>? = nil) {
-        self.viewModel = viewModel
-        self.tripPhotoIDs = tripPhotoIDs
-        self.mapillary = viewModel.mapillaryUpload
-    }
-
-    private var mapillaryPhotos: [MapillaryPhoto] {
-        selectedEntries.compactMap { entry in
-            viewModel.panoramaxOriginalURL(for: entry.item).map {
-                MapillaryPhoto(itemID: entry.item.itemID, url: $0, metadata: entry.item.metadata)
-            }
-        }
-    }
 
     private struct GalleryItem: Identifiable {
         let id: String
@@ -3166,8 +3152,8 @@ private struct PictureGalleryView: View {
     }
     var body: some View {
         VStack(spacing: 0) {
-            Toggle(SignCollectionText.text("Show traffic-sign captures only", "Nur Verkehrszeichen-Aufnahmen anzeigen"), isOn: $signsOnly).padding(.horizontal)
-            if signsOnly { Text(SignCollectionText.text("Filter active · selected hidden photos stay selected", "Filter aktiv · ausgeblendete Bilder bleiben ausgewählt")).font(.caption).foregroundStyle(.secondary) }
+            Toggle(NSLocalizedString("panoramax.gallery.sign_photos_only", comment: ""), isOn: $signsOnly).padding(.horizontal)
+            if signsOnly { Text(NSLocalizedString("panoramax.gallery.hidden_selection", comment: "")).font(.caption).foregroundStyle(.secondary) }
 
             Group {
                 if entries.isEmpty {
@@ -3229,9 +3215,6 @@ private struct PictureGalleryView: View {
                             .overlay(alignment: .bottomLeading) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text((entry.item.metadata.captureReason == "recognized_sign" ? SignCollectionText.text("Sign · ", "Zeichen · ") : "") + entry.item.metadata.capturedAt.formatted(date: .omitted, time: .shortened))
-                                    if mapillary.uploadedItemIDs.contains(entry.item.itemID) {
-                                        Label("Mapillary", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                                    }
                                 }
                                     .font(.caption2.monospacedDigit())
                                     .foregroundStyle(.white)
@@ -3270,7 +3253,6 @@ private struct PictureGalleryView: View {
             if !entries.isEmpty
                 || !viewModel.activePanoramaxUploadBatchIDs.isEmpty
                 || !uploadStatuses.isEmpty
-                || !mapillary.pending.isEmpty || mapillary.isUploading
                 || viewModel.panoramaxMaintenanceIssue != nil {
                 VStack(spacing: 6) {
                     if !viewModel.canProcessPanoramaxUploads {
@@ -3345,13 +3327,6 @@ private struct PictureGalleryView: View {
                             )
                         }
                         Spacer(minLength: 0)
-                        RecordingSafeButton { showingMapillary = true } label: {
-                            Text("Mapillary").font(.caption)
-                        }
-                        .buttonStyle(.bordered)
-                        .accessibilityLabel(mly("upload"))
-                        .accessibilityIdentifier("mapillary.gallery.open")
-                        .disabled(selectedItemIDs.isEmpty && mapillary.pending.isEmpty && !mapillary.isUploading)
                         if viewModel.activePanoramaxUploadBatchIDs.isEmpty, !entries.isEmpty {
                             RecordingSafeButton {
                                 Task { @MainActor in
@@ -3404,12 +3379,6 @@ private struct PictureGalleryView: View {
         .task { viewModel.refreshPanoramaxBatches() }
         .onChange(of: Set(entries.map { $0.item.itemID })) { _, availableIDs in
             selectedItemIDs.formIntersection(availableIDs)
-        }
-        .sheet(isPresented: $showingMapillary) {
-            DismissibleNavigationSheet {
-                MapillaryUploadView(model: mapillary, photos: mapillaryPhotos,
-                    allowed: { viewModel.canProcessMapillaryUploads })
-            }
         }
         .sheet(item: $selectedItem) { selection in
             DismissibleNavigationSheet {
@@ -3564,7 +3533,6 @@ struct SettingsView: View {
                 .accessibilityIdentifier("settings.trips")
                 TripJournalDataSettings()
             }
-            RoadworksSettingsSection()
             Section(NSLocalizedString("settings.maps.section", comment: "")) {
                 NavigationLink {
                     DataManagerView(viewModel: viewModel)
@@ -3623,10 +3591,6 @@ struct SettingsView: View {
             SignCollectionSettingsSection(collection: viewModel.signCollection)
 
             Section(NSLocalizedString("drive_recorder.settings.section", comment: "")) {
-                Text(NSLocalizedString("drive_recorder.settings.description", comment: ""))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-
                 LabeledContent(NSLocalizedString("drive_recorder.settings.status", comment: ""), value: driveRecorderStatusText)
 
                 Toggle(NSLocalizedString("drive_recorder.settings.tsr", comment: ""), isOn: $viewModel.trafficSignRecognitionEnabled)
@@ -3669,23 +3633,8 @@ struct SettingsView: View {
                 }
                 .pickerStyle(.menu)
                 .disabled(!viewModel.trafficSignRecognitionEnabled)
-                Text(NSLocalizedString("drive_recorder.settings.tsr_feedback_description", comment: ""))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-
                 Toggle(NSLocalizedString("drive_recorder.settings.panoramax", comment: ""), isOn: $viewModel.panoramaxCaptureEnabled)
                     .disabled(viewModel.isDriveRecorderActive)
-                Text(NSLocalizedString("drive_recorder.settings.panoramax_description", comment: ""))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-
-                Label(NSLocalizedString("drive_recorder.settings.shared_camera", comment: ""), systemImage: "camera.viewfinder")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-
-                Label(NSLocalizedString("drive_recorder.settings.upload_later", comment: ""), systemImage: "clock.arrow.circlepath")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
 
                 if viewModel.panoramaxCaptureEnabled {
                     Toggle(SignCollectionText.text("Capture recognized traffic signs only", "Nur erkannte Verkehrszeichen aufnehmen"), isOn: $viewModel.panoramaxRecognizedSignsOnly)
@@ -3762,9 +3711,6 @@ struct SettingsView: View {
                     NSLocalizedString("panoramax.settings.delete_uploaded", comment: ""),
                     isOn: $viewModel.panoramaxDeleteUploadedImages
                 )
-                Text(NSLocalizedString("panoramax.settings.delete_uploaded_description", comment: ""))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
             }
 
             Section(NSLocalizedString("panoramax.account.section", comment: "")) {
@@ -3774,6 +3720,7 @@ struct SettingsView: View {
                     }
                 }
                 .pickerStyle(.menu)
+                .accessibilityIdentifier("settings.panoramax.server")
                 .disabled(account.isBusy || !viewModel.activePanoramaxUploadBatchIDs.isEmpty)
 
                 Text(NSLocalizedString("panoramax.account.security_description", comment: ""))
@@ -3798,8 +3745,6 @@ struct SettingsView: View {
                     .disabled(account.isBusy)
                 }
             }
-
-            MapillaryAccountSection(model: viewModel.mapillaryUpload)
 
             Section {
                 NavigationLink("inspector.files.title") {
@@ -4050,7 +3995,8 @@ private struct DataManagerView: View {
     private var recoveryControls: some View {
         VStack(alignment: .leading, spacing: 12) {
             if viewModel.isSyncingNow && !viewModel.hasActiveBundleDownload {
-                Text(viewModel.syncProgressDetail).font(.caption)
+                BundleSyncProgressDetail(detail: viewModel.syncProgressDetail,
+                                         validationDeadline: viewModel.syncValidationDeadline).font(.caption)
                 if viewModel.syncProgressTotalBytes > 0 {
                     ProgressView(value: Double(max(0, min(viewModel.syncProgressCompletedBytes, viewModel.syncProgressTotalBytes)))
                         / Double(viewModel.syncProgressTotalBytes))
@@ -4355,8 +4301,12 @@ private struct DataManagerView: View {
             if let progress = viewModel.activeBundleDownloadProgress(option) {
                 ProgressView(value: progress)
             } else { ProgressView() }
-            Text(viewModel.activeBundleDownloadBytesText(option)).font(.caption)
-            Text(viewModel.syncProgressDetail).font(.caption).foregroundStyle(.secondary)
+            if viewModel.syncProgressTotalBytes > 0 {
+                Text(viewModel.activeBundleDownloadBytesText(option)).font(.caption)
+            }
+            BundleSyncProgressDetail(detail: viewModel.syncProgressDetail,
+                                     validationDeadline: viewModel.syncValidationDeadline)
+                .font(.caption).foregroundStyle(.secondary)
             Text(dataManagerText("continues_in_background")).font(.caption).foregroundStyle(.secondary)
         }
     }
@@ -4497,65 +4447,65 @@ private struct DebugInformationView: View {
 
     var body: some View {
         List {
-            Section("Anzeige") {
-                Toggle("TSR-Kamerabox anzeigen", isOn: $showsTrafficSignRecognitionDebugBadge)
+            Section(NSLocalizedString("diagnostics.display", comment: "")) {
+                Toggle(NSLocalizedString("diagnostics.camera_box", comment: ""), isOn: $showsTrafficSignRecognitionDebugBadge)
             }
 
-            Section("Letzter Fix") {
+            Section(NSLocalizedString("diagnostics.last_fix", comment: "")) {
                 if hasUsableFix {
                     DebugKeyValueTable(rows: fixRows)
                 } else {
-                    Text("Noch kein verwertbarer GPS-Fix vorhanden.")
+                    Text(NSLocalizedString("diagnostics.no_fix", comment: ""))
                         .foregroundStyle(.secondary)
                 }
             }
 
             Section("Logs") {
-                Button(SignCollectionText.text("Clear pending observations", "Ausstehende Beobachtungen löschen"), role: .destructive) { viewModel.signCollection.clearPendingForDeveloper() }
+                Button(NSLocalizedString("diagnostics.clear_observations", comment: ""), role: .destructive) { viewModel.signCollection.clearPendingForDeveloper() }
                 if let gpsLogURL {
-                    RecordingSafeButton("GPS-CSV teilen") {
+                    RecordingSafeButton(NSLocalizedString("diagnostics.share_gps", comment: "")) {
                         shareItem = LocalDebugShareItem(url: gpsLogURL)
                     }
                 }
                 if let matchLogURL {
-                    RecordingSafeButton("Matcher-Log teilen") {
+                    RecordingSafeButton(NSLocalizedString("diagnostics.share_matcher", comment: "")) {
                         shareItem = LocalDebugShareItem(url: matchLogURL)
                     }
                 }
                 if let tsrLogURL {
-                    RecordingSafeButton("TSR-Log teilen") {
+                    RecordingSafeButton(NSLocalizedString("diagnostics.share_tsr", comment: "")) {
                         shareItem = LocalDebugShareItem(url: tsrLogURL)
                     }
                 }
                 if let url=viewModel.inventorySignLogURL {
-                    RecordingSafeButton(SignCollectionText.text("Share inventory confirmation log", "Offline-Zeichen-Sichtungslog teilen")) {
+                    RecordingSafeButton(NSLocalizedString("diagnostics.share_inventory", comment: "")) {
                         shareItem=LocalDebugShareItem(url:url)
                     }
                 }
                 if gpsLogURL != nil || matchLogURL != nil || tsrLogURL != nil {
-                    RecordingSafeButton("Fahrlog leeren", role: .destructive) {
+                    RecordingSafeButton(NSLocalizedString("diagnostics.clear_drive", comment: ""), role: .destructive) {
                         showingClearDrivingLogConfirm = true
                     }
                 }
                 if gpsLogURL == nil && matchLogURL == nil && tsrLogURL == nil {
-                    Text("Noch keine Logdateien vorhanden.")
+                    Text(NSLocalizedString("diagnostics.no_logs", comment: ""))
                         .foregroundStyle(.secondary)
                 }
             }
 
-            Section("Matcher") {
-                Picker("Profil", selection: $viewModel.matcherDebugProfile) {
+            Section(NSLocalizedString("diagnostics.matcher", comment: "")) {
+                Picker(NSLocalizedString("diagnostics.profile", comment: ""), selection: $viewModel.matcherDebugProfile) {
                     ForEach(MatcherDebugProfile.allCases) { profile in
                         Text(profile.debugLabel).tag(profile)
                     }
                 }
-                Text("Aktiv: \(viewModel.matcherDebugProfile.debugLabel)")
+                Text(String(format: NSLocalizedString("diagnostics.active_profile", comment: ""), viewModel.matcherDebugProfile.debugLabel))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
             if !viewModel.lastCandidateTraces.isEmpty {
-                Section("Matcher-Kandidaten") {
+                Section(NSLocalizedString("diagnostics.candidates", comment: "")) {
                     ForEach(Array(viewModel.lastCandidateTraces.enumerated()), id: \.offset) { _, trace in
                         VStack(alignment: .leading, spacing: 4) {
                             Text("#\(trace.rank) \(trace.streetName ?? trace.wayID ?? "n/a")")
@@ -4578,7 +4528,7 @@ private struct DebugInformationView: View {
             }
 
             if !viewModel.lastSelectionTrace.isEmpty {
-                Section("Inference Chain") {
+                Section(NSLocalizedString("diagnostics.inference", comment: "")) {
                     ForEach(Array(viewModel.lastSelectionTrace.enumerated()), id: \.offset) { _, item in
                         VStack(alignment: .leading, spacing: 3) {
                             Text(item.step)
@@ -4596,7 +4546,7 @@ private struct DebugInformationView: View {
             if let target = osmTarget {
                 Section("OSM") {
                     HStack {
-                        Text("Way")
+                        Text(NSLocalizedString("diagnostics.way", comment: ""))
                         Spacer()
                         Text(target.wayID)
                             .font(.body.monospaced())
@@ -4604,10 +4554,10 @@ private struct DebugInformationView: View {
                     }
 
                     HStack(spacing: 12) {
-                        Link("Im Browser öffnen", destination: target.url)
+                        Link(NSLocalizedString("diagnostics.open_browser", comment: ""), destination: target.url)
                             .buttonStyle(.bordered)
 
-                        RecordingSafeButton("In App-Browser") {
+                        RecordingSafeButton(NSLocalizedString("diagnostics.open_app_browser", comment: "")) {
                             showingOSMBrowser = true
                         }
                         .buttonStyle(.borderedProminent)
@@ -4616,7 +4566,7 @@ private struct DebugInformationView: View {
             }
 
             if !viewModel.lastError.isEmpty {
-                Section("Fehler") {
+                Section(NSLocalizedString("diagnostics.errors", comment: "")) {
                     Text(viewModel.lastError)
                         .foregroundStyle(.red)
                 }
@@ -4630,16 +4580,16 @@ private struct DebugInformationView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("Debug")
+        .navigationTitle(NSLocalizedString("diagnostics.title", comment: ""))
         .navigationBarTitleDisplayMode(.inline)
         .subscreenCloseButton()
-        .alert("Fahrlog leeren?", isPresented: $showingClearDrivingLogConfirm) {
+        .alert(NSLocalizedString("diagnostics.clear_title", comment: ""), isPresented: $showingClearDrivingLogConfirm) {
             RecordingSafeButton(NSLocalizedString("common.cancel", comment: ""), role: .cancel) {}
-            RecordingSafeButton("Leeren", role: .destructive) {
+            RecordingSafeButton(NSLocalizedString("diagnostics.clear_action", comment: ""), role: .destructive) {
                 viewModel.clearDrivingLogs()
             }
         } message: {
-            Text("GPS-CSV, Matcher-Log und TSR-Log werden geleert. Neue Fahrdaten werden anschliessend wieder normal aufgezeichnet.")
+            Text(NSLocalizedString("diagnostics.clear_detail", comment: ""))
         }
         .sheet(isPresented: $showingOSMBrowser) {
             if let target = osmTarget {
@@ -4647,7 +4597,7 @@ private struct DebugInformationView: View {
                     .ignoresSafeArea()
             } else {
                 DismissibleNavigationSheet {
-                    Text("No OSM URL available")
+                    Text(NSLocalizedString("diagnostics.no_osm", comment: ""))
                         .subscreenCloseButton()
                         .font(.footnote)
                         .padding()

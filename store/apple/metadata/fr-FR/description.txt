@@ -1,5 +1,7 @@
 Une route familière. Une limitation qui change. Gardez l’essentiel en vue avec YouSpeed.
 
+Dans la version 1.5, vous pouvez tenir un carnet de trajets privé sur votre téléphone. Les cartes hors ligne prennent moins de place. La reconnaissance des panneaux allemands a été mise à jour. La prochaine limitation s’affiche selon les données disponibles. Retrouvez les sources et licences dans Info.
+
 Transformez votre iPhone en compagnon de conduite pour la voiture que vous avez déjà. Consultez votre vitesse à côté de la limitation de référence, écoutez les alertes et conservez une vidéo de votre trajet. Aucune connexion à votre voiture n’est nécessaire.
 
 Gardez les limitations en vue
@@ -15,7 +17,7 @@ Préparez vos cartes, puis roulez hors ligne
 Téléchargez les cartes utiles avant de partir et utilisez-les sans connexion mobile permanente. Des cartes sont disponibles pour la France, l’Allemagne, la Suisse, la Belgique et les Pays-Bas. Le gestionnaire de données facilite les téléchargements et la gestion de l’espace de stockage.
 
 Découvrez et contribuez
-Dans Info, consultez hors ligne les catalogues de panneaux et les barèmes d’amendes par pays. Écoutez les noms des panneaux en français, allemand, anglais et néerlandais. Sur les appareils et dans les langues pris en charge, vous pouvez enregistrer des corrections de limitation à la voix. Vous pouvez aussi prendre des photos de rues, les vérifier et choisir lesquelles envoyer à Panoramax.
+Dans Info, consultez hors ligne les catalogues de panneaux et les barèmes d’amendes par pays. Écoutez les noms des panneaux en français, allemand, anglais et néerlandais. Vous pouvez aussi prendre des photos de rues, les vérifier et choisir lesquelles envoyer à Panoramax.
 
 Vos enregistrements, votre choix
 Les fonctions de conduite ne nécessitent aucun compte. La caméra et le microphone sont facultatifs. Si la prise de photos est activée, l’app photographie automatiquement pendant les déplacements lorsqu’elle est ouverte. Les photos de rue complètes et les vidéos dashcam restent sur votre iPhone jusqu’à ce que vous choisissiez de les partager ou de les envoyer. Les envois facultatifs à Panoramax nécessitent un compte connecté et Internet ; les photos envoyées contiennent des données de localisation et de prise de vue. Les journaux de diagnostic locaux sont activés par défaut et peuvent être désactivés dans les réglages. Aucun SDK publicitaire ou de suivi.

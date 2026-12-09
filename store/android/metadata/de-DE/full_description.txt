@@ -1,5 +1,7 @@
 Fahr sicher. Gib deinem Auto einen Begleiter.
 
+Neu in 1.5: Auf Wunsch führt YouSpeed ein privates Fahrtenbuch auf deinem Gerät. Kompakte Offline-Karten sparen Speicher. Die Erkennung deutscher Verkehrszeichen wurde aktualisiert. Wo Kartendaten es erlauben, zeigt die App das nächste Tempolimit vorab. Unter Info findest du Quellen und Lizenzen.
+
 YouSpeed macht dein Smartphone zum Fahrassistenzsystem für jedes Auto, unabhängig vom Baujahr. Behalte Tempolimits im Blick, höre Hinweise und zeichne deine Fahrten auf. Ohne fest eingebautes Assistenzsystem.
 
 ZEICHEN ERKENNEN. AUFMERKSAM BLEIBEN.
@@ -15,7 +17,7 @@ AUCH OHNE LAUFENDE KARTENVERBINDUNG.
 Lade Karten vor der Fahrt herunter und nutze die Tempoanzeige offline. Karten und länderspezifische Hinweise umfassen Deutschland, Frankreich, die Schweiz, Belgien und die Niederlande.
 
 FÜR DEIN AUTO. MIT DEINER PRIVATSPHÄRE IM BLICK.
-Die Fahrtfunktionen benötigen kein Konto. Keine Werbe- oder Tracking-SDKs. Korrigiere Tempolimits per Sprache auf unterstützten Geräten und in unterstützten Sprachen. Erfasse Straßenfotos und prüfe sie vor einem optionalen Panoramax-Upload.
+Die Fahrtfunktionen benötigen kein Konto. Keine Werbe- oder Tracking-SDKs. Erfasse Straßenfotos und prüfe sie vor einem optionalen Panoramax-Upload.
 
 Richte YouSpeed im Stand ein. Die Kameraerkennung kann Zeichen übersehen oder falsch deuten; ihre Verfügbarkeit hängt vom installierten Ländermodell und Gerät ab. Kartenabdeckung und Sanktionshinweise unterscheiden sich je nach Land. Verkehrszeichen, Verkehrsregeln und amtliche Entscheidungen sind maßgeblich. YouSpeed garantiert weder das geltende Tempolimit noch rechtliche Folgen.
 

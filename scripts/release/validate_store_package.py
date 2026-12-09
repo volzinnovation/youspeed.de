@@ -84,9 +84,11 @@ def main() -> int:
             if raw[offset + 4:offset + 8] == b"tRNS":
                 transparency = True
             offset += size + 12
-        if specification == "apple":
-            if (width, height) not in {(1260, 2736), (1290, 2796), (1320, 2868)}:
-                problem(path, f"unexpected 6.9-inch size {width}×{height}")
+        if specification in {"apple", "apple-medium"}:
+            sizes = ({(1179, 2556), (1206, 2622)} if specification == "apple-medium"
+                     else {(1260, 2736), (1290, 2796), (1320, 2868)})
+            if (width, height) not in sizes:
+                problem(path, f"unexpected iPhone screenshot size {width}×{height} for {specification}")
             if transparency:
                 problem(path, "Apple screenshots must have no alpha channel")
         elif specification == "play":
@@ -122,6 +124,12 @@ def main() -> int:
             problem(directory, "gallery must contain exactly the selected feature-first images")
         for name in APPLE_IMAGES:
             png(directory / name, "apple")
+        medium = directory.with_name("iphone-medium")
+        medium_screenshots = sorted(medium.glob("*.png"))
+        if not 1 <= len(medium_screenshots) <= 10:
+            problem(medium, "provide 1–10 screenshots for iPhone Dynamic Island medium")
+        for screenshot in medium_screenshots:
+            png(screenshot, "apple-medium")
 
     for locale in PLAY_LOCALES:
         metadata = ROOT / "store/android/metadata" / locale

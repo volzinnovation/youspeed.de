@@ -9064,7 +9064,7 @@ final class SpeedConsumerTests: XCTestCase {
         MockURLProtocol.responses = [
             manifestURL.absoluteString: (status: 200, body: manifestData),
             part1URL.absoluteString: (status: 200, body: part1Data),
-            part2URL.absoluteString: (status: 500, body: Data("broken".utf8)),
+            part2URL.absoluteString: (status: 200, body: Data("incomplete part".utf8)),
         ]
         do {
             _ = try await manager.syncFromManifestURL(manifestURL)

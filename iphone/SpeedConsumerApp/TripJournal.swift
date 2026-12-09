@@ -1200,8 +1200,7 @@ struct TripJournalRecordingSettings: View {
     @ObservedObject private var journal = TripJournal.shared
     @State private var revision = 0
     var body: some View {
-        Text(journalText("scope")).font(.footnote).foregroundStyle(.secondary)
-        Text(journalText("consent")).font(.footnote).foregroundStyle(.secondary)
+        Text("trip_journal.settings.privacy").font(.footnote).foregroundStyle(.secondary)
         Toggle(journalText("automatic"), isOn: Binding(get: { journal.enabled }, set: { journal.setEnabled($0); revision += 1 }))
             .accessibilityIdentifier("settings.journal.recording")
             .id(revision)
@@ -1835,7 +1834,6 @@ func journalText(_ key: String) -> String {
         "automatic": ["Save future trips and tracks automatically", "Künftige Fahrten und Tracks automatisch speichern", "Enregistrer automatiquement les futurs trajets et traces", "Toekomstige ritten en routes automatisch opslaan"],
         "accept_recording": ["Enable private recording and continue", "Private Aufzeichnung aktivieren und fortfahren", "Activer l’enregistrement privé et continuer", "Privéregistratie inschakelen en doorgaan"],
         "decline_recording": ["Continue without saving trips", "Ohne Fahrtspeicherung fortfahren", "Continuer sans enregistrer les trajets", "Doorgaan zonder ritten op te slaan"],
-        "consent": ["Enable to accept local GPS/TSR recording. Location, camera and public contributions keep their separate choices.", "Zum Einwilligen in lokale GPS-/TSR-Aufzeichnung einschalten. Standort, Kamera und öffentliche Beiträge bleiben getrennte Entscheidungen.", "Activez pour accepter l’enregistrement local GPS/panneaux. La localisation, la caméra et les contributions publiques restent des choix distincts.", "Schakel in om lokale GPS-/bordregistratie toe te staan. Locatie, camera en openbare bijdragen blijven aparte keuzes."],
         "distance": ["YouSpeed kilometres", "YouSpeed-Kilometer", "Kilomètres YouSpeed", "YouSpeed-kilometers"],
         "usage": ["App usage", "Nutzungsdauer", "Durée d’utilisation", "Gebruiksduur"],
         "since": ["Counter origin", "Zählerbeginn", "Début du compteur", "Teller gestart"],

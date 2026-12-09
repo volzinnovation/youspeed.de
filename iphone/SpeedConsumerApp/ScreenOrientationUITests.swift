@@ -322,34 +322,93 @@ final class LiveDeviceRecordingUITests: XCTestCase {
 }
 
 final class ScreenOrientationUITests: XCTestCase {
-    func testMapillaryAccountIsConfiguredInSettingsWithoutAnEmbeddedUser() throws {
-#if !targetEnvironment(simulator)
-        throw XCTSkip("Account UI smoke uses the isolated simulator; never changes a driver's account.")
-#else
+    func testSettingsShowSharingHelpAndHideRetiredFeatures() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
+        let settings = app.buttons["dashboard.settingsButton"]
+#if targetEnvironment(simulator)
         app.launchEnvironment["YOUSPEED_SCREENSHOT_STATE"] = "camera-limit-active"
-        app.launchArguments = ["-youspeed.screen_orientation", "portrait", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = ["-youspeed.screen_orientation", "portrait", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-youspeed.roadworks.enabled", "YES"]
         app.launch()
         defer { app.terminate() }
-        let settings = app.buttons["dashboard.settingsButton"]
-        XCTAssertTrue(settings.waitForExistence(timeout: 20)); settings.tap()
-        let token = app.secureTextFields["mapillary.account.token"]
-        for _ in 0..<50 where !token.isHittable {
-            app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.75)).press(forDuration: 0.05,
-                thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.38)))
+#else
+        guard ProcessInfo.processInfo.environment["YOUSPEED_SETTINGS_DEVICE_READONLY"] == "1" else {
+            throw XCTSkip("Installed settings inspection requires explicit read-only runner opt-in.")
         }
-        XCTAssertTrue(token.isHittable)
-        let connect = app.buttons["mapillary.account.connect"]
-        for _ in 0..<8 where !connect.isHittable {
-            app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.75)).press(forDuration: 0.05,
-                thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)))
-        }
-        XCTAssertTrue(connect.exists); XCTAssertFalse(connect.isEnabled)
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "mapillary-own-account-settings"
-        screenshot.lifetime = .keepAlways; add(screenshot)
+        app.activate()
+        let keepLogs = app.buttons["startup.logs.keep"]
+        expectation(for: NSPredicate { _, _ in settings.exists || keepLogs.exists }, evaluatedWith: nil)
+        waitForExpectations(timeout: 90)
+        if keepLogs.exists { keepLogs.tap() }
+        let idleLabels = ["Start drive recording", "Fahrtaufzeichnung starten", "Démarrer l’enregistrement du trajet", "Ritopname starten"]
+        XCTAssertTrue(idleLabels.contains(app.buttons["dashboard.recorderButton"].label))
 #endif
+        func text(matching translations: [String]) -> XCUIElement {
+            app.staticTexts.matching(NSPredicate(format: "label IN[c] %@", translations)).firstMatch
+        }
+        func attach(_ name: String) {
+            let attachment = XCTAttachment(screenshot: app.screenshot())
+            attachment.name = name
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+        XCTAssertTrue(settings.waitForExistence(timeout: 20))
+        XCTAssertFalse(app.descendants(matching: .any)["dashboard.roadworks"].exists)
+        let gallery = app.buttons["dashboard.galleryButton"]
+        XCTAssertTrue(gallery.isEnabled && gallery.isHittable)
+        gallery.tap()
+        let pictures = app.tabBars.buttons.matching(NSPredicate(format: "label IN %@", ["Pictures", "Bilder", "Images", "Foto’s"])).firstMatch
+        XCTAssertTrue(pictures.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["mapillary.gallery.open"].exists)
+        attach("Photo Gallery")
+        app.buttons["subscreen.close"].firstMatch.tap()
+        settings.tap()
+        let help = app.buttons["settings.signCollection.help"]
+        let disclosure = app.staticTexts.matching(NSPredicate(
+            format: "label BEGINSWITH %@ OR label BEGINSWITH %@ OR label BEGINSWITH %@ OR label BEGINSWITH %@",
+            "YouSpeed shares sign sightings", "YouSpeed teilt Zeichensichtungen",
+            "YouSpeed partage les observations", "YouSpeed deelt waarnemingen"
+        )).firstMatch
+        let roadworksHeading = text(matching: ["Live road advisories", "Live-Verkehrsmeldungen", "Signalements routiers en direct", "Actuele verkeersmeldingen"])
+        let privacy = text(matching: [
+            "Your trip journal stays private on your phone unless you share a recording with someone else.",
+            "Das Fahrtenbuch bleibt privat auf deinem Telefon, es sei denn, du teilst eine Aufzeichnung mit Dritten.",
+            "Votre carnet de trajets reste privé sur votre téléphone, sauf si vous partagez un enregistrement avec un tiers.",
+            "Je rittenboek blijft privé op je telefoon, tenzij je een opname met anderen deelt.",
+        ])
+        for _ in 0..<12 where !privacy.isHittable { app.swipeUp() }
+        XCTAssertTrue(privacy.isHittable)
+        attach("Trip Journal Privacy")
+        for _ in 0..<16 where !help.isHittable {
+            XCTAssertFalse(roadworksHeading.exists)
+            app.swipeUp()
+        }
+        XCTAssertTrue(help.isHittable)
+        XCTAssertFalse(disclosure.exists)
+        help.tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        XCTAssertTrue(disclosure.exists)
+        XCTAssertEqual(alert.buttons.count, 1)
+        attach("Sign Sharing Help")
+        alert.buttons["OK"].tap()
+        XCTAssertFalse(disclosure.exists)
+
+        let recognition = text(matching: ["Camera-based recognition", "Kamera-basierte Erkennung", "Reconnaissance par caméra", "Herkenning via de camera"])
+        for _ in 0..<16 where !recognition.isHittable { app.swipeUp() }
+        XCTAssertTrue(recognition.isHittable)
+        let streetImagery = text(matching: ["Street imagery", "Straßenansichten", "Vues de rue", "Straatbeelden"])
+        for _ in 0..<15 where !streetImagery.isHittable { app.swipeUp() }
+        XCTAssertTrue(streetImagery.isHittable)
+        let server = app.descendants(matching: .any)["settings.panoramax.server"]
+        let scrollStart = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.73))
+        let scrollEnd = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.47))
+        for _ in 0..<4 where !server.isHittable { scrollStart.press(forDuration: 0.05, thenDragTo: scrollEnd) }
+        XCTAssertTrue(server.isHittable)
+        attach("Street Imagery Server")
+        app.swipeUp()
+        XCTAssertFalse(app.secureTextFields["mapillary.account.token"].exists)
     }
 
     /// The host test script seeds synthetic >100 MB logs in the isolated
@@ -437,11 +496,12 @@ final class ScreenOrientationUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["onboarding.progress"].waitForExistence(timeout:15))
         for _ in 0..<3 where !toggle.exists {app.swipeUp()}
         XCTAssertTrue(toggle.exists)
+        XCTAssertTrue(toggle.isHittable)
         XCTAssertEqual(toggle.value as? String,"0")
         let disclosure=app.staticTexts["onboarding.journal.disclosure"]
         XCTAssertTrue(disclosure.exists)
         for _ in 0..<3 where !disclosure.isHittable || disclosure.frame.maxY > app.buttons["onboarding.next"].frame.minY - 20 {app.swipeUp()}
-        XCTAssertTrue(toggle.isHittable);XCTAssertTrue(disclosure.isHittable)
+        XCTAssertTrue(disclosure.isHittable)
         XCTAssertLessThan(disclosure.frame.maxY,app.buttons["onboarding.next"].frame.minY)
         XCTAssertTrue(app.buttons["onboarding.next"].exists)
         let image=XCTAttachment(screenshot:XCUIScreen.main.screenshot());image.name="optional-journal-existing-driving-setup";image.lifetime = .keepAlways;add(image)
@@ -908,6 +968,7 @@ final class ScreenOrientationUITests: XCTestCase {
     func testMovingDashboardHasNoButtonsOrGravityOverlay() {
         let app = XCUIApplication()
         app.launchEnvironment["YOUSPEED_SCREENSHOT_STATE"] = "warn-level-0"
+        app.launchEnvironment["YOUSPEED_SCREENSHOT_MOUNTED"] = "1"
         for mount in ["portrait", "landscape_camera_lower_right"] {
             app.launchArguments = ["-youspeed.screen_orientation", mount]
             app.launch()
@@ -1138,6 +1199,7 @@ final class ScreenOrientationUITests: XCTestCase {
     }
 
     func testSettingsCanChangeManualMountWithSheetOpen() {
+        continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["YOUSPEED_SCREENSHOT_STATE"] = "camera-limit-active"
         app.launchArguments = ["-youspeed.screen_orientation", "portrait", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -1152,18 +1214,28 @@ final class ScreenOrientationUITests: XCTestCase {
         expectation(for: wideWindow, evaluatedWith: nil)
         waitForExpectations(timeout: 10)
         let upperLeft = app.buttons["Landscape · camera upper left"]
+        for _ in 0..<4 where !upperLeft.isHittable { app.swipeUp() }
         XCTAssertTrue(upperLeft.isHittable)
         upperLeft.tap()
         // A 180-degree scene rotation passes through transitional window bounds.
         expectation(for: wideWindow, evaluatedWith: nil)
         waitForExpectations(timeout: 10)
+        XCUIDevice.shared.orientation = .landscapeLeft
         let settingsScreenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         settingsScreenshot.name = "settings-landscape-camera-upper-left"
         settingsScreenshot.lifetime = .keepAlways
         add(settingsScreenshot)
         XCTAssertTrue(app.buttons["subscreen.close"].isHittable)
         let portrait = app.buttons["Portrait"]
+        let navigationBar = app.navigationBars["Settings"]
+        // Bring the whole row below the pinned navigation bar after rotation.
+        let scrollStart = app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.38))
+        let scrollEnd = app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.70))
+        for _ in 0..<4 where !portrait.isHittable || portrait.frame.minY < navigationBar.frame.maxY {
+            scrollStart.press(forDuration: 0.05, thenDragTo: scrollEnd)
+        }
         XCTAssertTrue(portrait.isHittable)
+        XCTAssertGreaterThanOrEqual(portrait.frame.minY, navigationBar.frame.maxY)
         portrait.tap()
         let tallWindow = NSPredicate { _, _ in app.windows.firstMatch.frame.height > app.windows.firstMatch.frame.width }
         expectation(for: tallWindow, evaluatedWith: nil)
@@ -1174,6 +1246,7 @@ final class ScreenOrientationUITests: XCTestCase {
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         XCTAssertFalse(close.exists)
         app.terminate()
+        XCUIDevice.shared.orientation = .portrait
     }
 
     func testManualMountsKeepReadableDashboardPaneOrder() {
@@ -1195,8 +1268,10 @@ final class ScreenOrientationUITests: XCTestCase {
                 let landscape = mount != "portrait"
                 let settled = NSPredicate { _, _ in
                     if landscape {
-                        return sign.frame.maxX <= workspace.frame.minX
-                            && abs(sign.frame.midY - workspace.frame.midY) < 2
+                        let screen = app.windows.firstMatch.frame
+                        // The accessibility frame omits the space reserved below workspace content.
+                        return screen.width > screen.height && sign.frame.maxX <= workspace.frame.minX
+                            && abs(sign.frame.minY - workspace.frame.minY) <= 24
                     }
                     // Accessibility exposes the workspace's content bounds,
                     // which exclude the full-width pane's horizontal padding.
@@ -1204,8 +1279,16 @@ final class ScreenOrientationUITests: XCTestCase {
                         && abs(sign.frame.midX - workspace.frame.midX) < 2
                         && workspace.frame.width >= app.windows.firstMatch.frame.width * 0.8
                 }
-                expectation(for: settled, evaluatedWith: nil)
-                waitForExpectations(timeout: 10)
+                let paneLayout = XCTNSPredicateExpectation(predicate: settled, object: nil)
+                let layoutResult = XCTWaiter.wait(for: [paneLayout], timeout: 10)
+                if layoutResult != .completed {
+                    let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                    screenshot.name = "manual-\(caseName)-layout-failure"
+                    screenshot.lifetime = .keepAlways
+                    add(screenshot)
+                }
+                XCTAssertEqual(layoutResult, .completed,
+                               "\(caseName) pane order: sign \(sign.frame), workspace \(workspace.frame), screen \(app.windows.firstMatch.frame)")
                 let screen = app.windows.firstMatch.frame
                 XCTAssertGreaterThan(sign.frame.width, 100)
                 XCTAssertGreaterThan(workspace.frame.height, 100)
@@ -1514,18 +1597,11 @@ extension ScreenOrientationUITests {
                 if moving {
                     XCTAssertFalse(photo.isEnabled)
                     assertDrivingPhotoLowerRight(photo, in: app)
-                    let info = app.buttons["dashboard.infoButton"]
-                    XCTAssertEqual(info.exists, (Double(speed) ?? 0) <= 20)
+                    XCTAssertFalse(app.buttons["dashboard.infoButton"].exists)
                     let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
                     screenshot.name = "photo-slot-\(orientation)-\(speed)"
                     screenshot.lifetime = .keepAlways
                     add(screenshot)
-                    if info.exists {
-                        // Wrapped buttons expose their icon glyph bounds; the shutter
-                        // exposes its full 44pt target. Compare centers, not glyph edges.
-                        XCTAssertEqual(photo.frame.midY, info.frame.midY, accuracy: 2.5,
-                            "Shutter shares the current action-row center")
-                    }
                     if let slot = settingsSlot {
                         XCTAssertEqual(photo.frame.midX, slot.midX, accuracy: 2.5, "Shutter uses the Settings slot")
                     }
@@ -1542,6 +1618,7 @@ extension ScreenOrientationUITests {
     private func drivingPhotoApp(speed: String, orientation: String, camera: String) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["YOUSPEED_SCREENSHOT_STATE"] = "warn-level-0"
+        app.launchEnvironment["YOUSPEED_SCREENSHOT_MOUNTED"] = "1"
         app.launchEnvironment["YOUSPEED_MANUAL_PHOTO_TEST"] = camera
         app.launchEnvironment["YOUSPEED_MANUAL_PHOTO_SPEED"] = speed
         app.launchArguments = ["-youspeed.screen_orientation", orientation,
@@ -1569,6 +1646,43 @@ extension ScreenOrientationUITests {
 
 /// TestFlight feedback regressions run in the isolated .TestHost container.
 final class TestFlightFeedbackUITests: XCTestCase {
+    func testOnboardingDescribesCameraLimitAndPhotoRetentionInAllLanguages() {
+        continueAfterFailure = false
+        let languages = [
+            ("de", "An der Augenform", "Straßen fotografieren", "Favoriten werden bei dieser automatischen Bereinigung"),
+            ("en", "An eye-shaped speed-limit sign", "Take street photos", "Favorites are kept during this cleanup"),
+            ("fr", "Le panneau en forme d’œil", "Photographier les rues", "Ce nettoyage conserve les favoris"),
+            ("nl", "in de vorm van een oog", "Straatfoto’s maken", "Favorieten blijven bij deze opruiming behouden"),
+        ]
+        for (language, camera, title, retention) in languages {
+            let app = XCUIApplication()
+            app.launchEnvironment["YOUSPEED_SCREENSHOT_STATE"] = "warn-level-0"
+            app.launchEnvironment["YOUSPEED_ONBOARDING_SCREENSHOT_STEP"] = "3"
+            app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", language,
+                                   "-youspeed.screen_orientation", "portrait"]
+            app.launch()
+            let next = app.buttons["onboarding.next"]
+            XCTAssertTrue(next.waitForExistence(timeout: 15), language)
+            let cameraText = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", camera)).firstMatch
+            for _ in 0..<4 where !cameraText.isHittable { app.swipeUp() }
+            XCTAssertTrue(cameraText.isHittable, language)
+            next.tap()
+            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5), language)
+            let gallery = app.buttons["onboarding.screenshot.onboarding-photo-review"]
+            for _ in 0..<4 where !gallery.isHittable { app.swipeUp() }
+            XCTAssertTrue(gallery.isHittable, language)
+            gallery.tap()
+            let close = app.buttons["subscreen.close"]
+            XCTAssertTrue(close.waitForExistence(timeout: 5), language)
+            close.tap()
+            let retentionText = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", retention)).firstMatch
+            for _ in 0..<6 where !retentionText.isHittable { app.swipeUp() }
+            XCTAssertTrue(retentionText.isHittable, language)
+            XCTAssertTrue(next.isHittable, language)
+            app.terminate()
+        }
+    }
+
     func testDashcamOnboardingLocalizesBackAndShowsTheRecordingControl() {
         continueAfterFailure = false
         for (language, backLabel) in [("de", "Zurück"), ("en", "Back"), ("fr", "Retour"), ("nl", "Terug")] {
@@ -1701,3 +1815,37 @@ extension ScreenOrientationUITests {
         add(image)
     }
 }
+
+#if targetEnvironment(simulator)
+extension ScreenOrientationUITests {
+    func testCaptureLocalizedReleasePhotoGallery() throws {
+        guard ProcessInfo.processInfo.environment["YOUSPEED_RELEASE_GALLERY_CAPTURE"] == "1"
+            || CommandLine.arguments.contains("-YouSpeedReleaseGalleryCapture") else {
+            throw XCTSkip("Requires the release screenshot photo fixture")
+        }
+        let locales = [
+            ("de-DE", "de", "de_DE", "Alle auswählen"),
+            ("en-US", "en", "en_US", "Select all"),
+            ("fr-FR", "fr", "fr_FR", "Tout sélectionner"),
+            ("nl-NL", "nl", "nl_NL", "Alles selecteren"),
+        ]
+        for (locale, language, territory, selectLabel) in locales {
+            let app = XCUIApplication()
+            app.launchEnvironment["YOUSPEED_SCREENSHOT_STATE"] = "camera-limit-active"
+            app.launchArguments = ["-youspeed.screen_orientation", "portrait", "-AppleLanguages", "(\(language))", "-AppleLocale", territory]
+            app.launch()
+            let gallery = app.buttons["dashboard.galleryButton"]
+            XCTAssertTrue(gallery.waitForExistence(timeout: 20), locale)
+            gallery.tap()
+            let select = app.buttons[selectLabel].firstMatch
+            XCTAssertTrue(select.waitForExistence(timeout: 10), locale)
+            select.tap()
+            let screenshot = XCTAttachment(screenshot: app.screenshot())
+            screenshot.name = "release-photo-gallery-\(locale)"
+            screenshot.lifetime = .keepAlways
+            add(screenshot)
+            app.terminate()
+        }
+    }
+}
+#endif

@@ -118,7 +118,9 @@ for (const target of platform ? [platform] : ['apple', 'android']) {
         content: composite ? 'User-requested marketing composition: complete native demonstration UI with a genuine recorded Dashcam frame placed in its empty camera viewport. Not a live capture of the depicted session. No synthetic road imagery or recognition result.' : 'Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.',
         ...(composite ? { composite: composite.provenance } : {}),
         ...(entry.demonstration_speed_kmh ? { demonstration_speed_kmh: entry.demonstration_speed_kmh } : {}),
-        ...(entry.source_locale ? { source_locale: entry.source_locale, notes: entry.notes } : {}),
+        ...(entry.source_locale ? { source_locale: entry.source_locale } : {}),
+        ...(entry.notes ? { notes: entry.notes } : {}),
+        ...(entry.origin ? { origin: entry.origin } : {}),
       };
     }
     if (!onlyDashcam) {

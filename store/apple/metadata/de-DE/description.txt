@@ -1,5 +1,7 @@
 Mach dein iPhone zum Assistenzsystem für jedes Auto. Sieh deine aktuelle Geschwindigkeit neben Tempolimit und anderen Verkehrszeichen, höre hilfreiche Warnungen und halte (auf Wunsch) deine Fahrt in Video und Bildern fest.
 
+Neu in 1.5: Auf Wunsch führt YouSpeed ein privates Fahrtenbuch auf deinem Gerät. Kompakte Offline-Karten sparen Speicher. Die Erkennung deutscher Verkehrszeichen wurde aktualisiert. Wo Kartendaten es erlauben, zeigt die App das nächste Tempolimit vorab. Unter Info findest du Quellen und Lizenzen.
+
 Tempolimits und Bußgelder im Blick
 Nutze heruntergeladene Kartendaten und Kameraerkennung für Tempolimit-Hinweise auf deiner Strecke. Wähle selbst, ab welcher Überschreitung du gewarnt wirst. Wo unterstützt, zeigen länderspezifische Bußgeldschätzungen, was eine Überschreitung kosten könnte.
 
@@ -13,7 +15,7 @@ Vorbereiten und offline fahren
 Lade die benötigten Karten vor der Fahrt herunter und nutze sie ohne laufende Mobilfunkverbindung. Karten sind für Deutschland, Frankreich, die Schweiz, Belgien und die Niederlande und weitere Länder verfügbar. Im Datenmanager verwaltest du Downloads und Speicherplatz.
 
 Nachschlagen und mitmachen
-Unter Info findest du offline verfügbare Verkehrszeichenkataloge und länderspezifische Bußgeldtabellen. Lass dir Zeichennamen auf Deutsch, Englisch, Französisch oder Niederländisch vorlesen. Auf unterstützten Geräten und in unterstützten Sprachen kannst du Tempolimit-Korrekturen per Sprache erfassen. Straßenfotos kannst du aufnehmen, prüfen und für einen optionalen Panoramax-Upload auswählen.
+Unter Info findest du offline verfügbare Verkehrszeichenkataloge und länderspezifische Bußgeldtabellen. Lass dir Zeichennamen auf Deutsch, Englisch, Französisch oder Niederländisch vorlesen. Straßenfotos kannst du aufnehmen, prüfen und für einen optionalen Panoramax-Upload auswählen.
 
 Deine Aufnahmen. Deine Entscheidung.
 Die Fahrtfunktionen brauchen kein Konto. Kamera und Mikrofon sind optional. Bei eingeschalteter Fotoaufnahme entstehen während der Bewegung mit geöffneter App automatisch Fotos. Vollständige Straßenfotos und Dashcam-Videos bleiben auf deinem iPhone, bis du sie bewusst teilst oder hochlädst. Panoramax-Uploads benötigen ein verbundenes Konto und Internet; hochgeladene Fotos enthalten Standort- und Aufnahmedaten. Lokale Diagnoseprotokolle sind standardmäßig eingeschaltet und lassen sich in den Einstellungen deaktivieren. Keine Werbe- oder Tracking-SDKs.

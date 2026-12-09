@@ -1,5 +1,7 @@
 Dirija com cuidado. Um companheiro para seu carro.
 
+Novidades da versão 1.5. Mantenha um diário de viagens opcional e privado no celular. Mapas off-line compactos ocupam menos espaço. Atualizamos o reconhecimento de placas alemãs. Veja o próximo limite quando houver dados no mapa. Consulte fontes e licenças em Informações.
+
 YouSpeed transforma seu smartphone em um assistente de direção para qualquer carro, independentemente da idade. Veja os limites, ouça alertas e grave seus trajetos. Não precisa de um sistema integrado ao veículo.
 
 RECONHEÇA PLACAS. MANTENHA A ATENÇÃO NA VIA.
@@ -15,7 +17,7 @@ MAPAS SEM CONEXÃO CONTÍNUA.
 Baixe mapas antes de sair. Mapas e regras orientativas abrangem Alemanha, França, Suíça, Bélgica e Países Baixos.
 
 SEU CARRO. SUA PRIVACIDADE.
-Os recursos de direção não exigem conta. Sem SDKs de publicidade ou rastreamento. Corrija limites por voz nos dispositivos e idiomas compatíveis. Revise fotos das vias antes de um envio opcional ao Panoramax.
+Os recursos de direção não exigem conta. Sem SDKs de publicidade ou rastreamento. Revise fotos das vias antes de um envio opcional ao Panoramax.
 
 Configure YouSpeed com o veículo estacionado. O reconhecimento pode ignorar ou interpretar placas incorretamente; a disponibilidade depende do modelo do país instalado e do dispositivo. A cobertura e as informações sobre penalidades variam por país. Placas, regras de trânsito e decisões oficiais prevalecem. YouSpeed não garante o limite aplicável ou o resultado jurídico.
 

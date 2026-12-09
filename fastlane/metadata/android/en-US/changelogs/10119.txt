@@ -1,0 +1,1 @@
+New in 1.5: Keep an optional, private trip journal on your phone. Compact offline maps use less storage. German traffic-sign recognition has been updated. See upcoming speed limits where map data is available. Find data and licence details in Info. See the estimated time remaining while your offline maps are checked.

@@ -1,0 +1,1465 @@
+{
+  "format": "youspeed.store-package.validation.v1",
+  "android_version_code": "10119",
+  "apple_locales": [
+    "de-DE",
+    "en-US",
+    "fr-FR",
+    "nl-NL"
+  ],
+  "play_locales": [
+    "de-DE",
+    "en-US",
+    "fr-FR",
+    "nl-NL",
+    "es-ES",
+    "it-IT",
+    "pl-PL",
+    "pt-BR",
+    "sv-SE"
+  ],
+  "status": "passed",
+  "errors": [],
+  "files": [
+    {
+      "path": "store/apple/metadata/de-DE/name.txt",
+      "bytes": 12,
+      "sha256": "b0698f6565b1d6d2dd6cd0d816790b87a81ebced7edc92053ddd32f0bbf43f03",
+      "length": 11
+    },
+    {
+      "path": "store/apple/metadata/de-DE/subtitle.txt",
+      "bytes": 22,
+      "sha256": "95e2aafa603bb8edf569289686a7498858b9dc34068cdedb5ac57aa85c528eff",
+      "length": 21
+    },
+    {
+      "path": "store/apple/metadata/de-DE/description.txt",
+      "bytes": 3418,
+      "sha256": "4c888b8dd3a467b6b427d31d8f29b11685c5d9831f6354b84355f90ba102e97f",
+      "length": 3354
+    },
+    {
+      "path": "store/apple/metadata/de-DE/promotional_text.txt",
+      "bytes": 122,
+      "sha256": "1a2cc5b2c321117ef5b8b07da112cafce883921696744407fc00275fd5638919",
+      "length": 120
+    },
+    {
+      "path": "store/apple/metadata/de-DE/release_notes.txt",
+      "bytes": 375,
+      "sha256": "87ad0a28f1a364af6e63f99d050cb55cfc46dc54553ca7d935c79a7c7a4a0e69",
+      "length": 369
+    },
+    {
+      "path": "store/apple/metadata/de-DE/keywords.txt",
+      "bytes": 91,
+      "sha256": "6302126c0acc6c68c3bbe6f3e190beb5402c354e12010f17a5fd1d438359f34b",
+      "length": 90
+    },
+    {
+      "path": "store/apple/metadata/de-DE/support_url.txt",
+      "bytes": 28,
+      "sha256": "66ce9b9f14dc8380c5ecf4a3df7acc94d239dab08c168d6102d517e6c7634c38",
+      "length": 27
+    },
+    {
+      "path": "store/apple/metadata/de-DE/privacy_url.txt",
+      "bytes": 37,
+      "sha256": "111b62929cbe9b30964cb9417ef2c81e4e125313f1353c2835272d8ae16310c3",
+      "length": 36
+    },
+    {
+      "path": "store/apple/metadata/de-DE/review_notes.md",
+      "bytes": 3303,
+      "sha256": "e5091560d18da006afcc49fd1fad24b8576403b8bdd53b52fd3eace920a0496e",
+      "length": 3302
+    },
+    {
+      "path": "store/apple/screenshots/de-DE/iphone-6.9/01-camera-speed-limit.png",
+      "bytes": 210154,
+      "sha256": "2775354d36a11c17cd5265683f16a1809ec286ce4e53c75b268cdc070e0ed4b5",
+      "width": 1320,
+      "height": 2868,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/apple/screenshots/de-DE/iphone-6.9/02-live-assistance.png",
+      "bytes": 192970,
+      "sha256": "6b95f1f6ba70fae918937510b97684d970f2483e5bd8f84d157c6a8fb31134a1",
+      "width": 1320,
+      "height": 2868,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/apple/screenshots/de-DE/iphone-6.9/03-fine-calculation.png",
+      "bytes": 213236,
+      "sha256": "cdbbf9f9878ef245251c1a497b5eaa616def230216c21ea4adbb9bb1315fcdc7",
+      "width": 1320,
+      "height": 2868,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/apple/screenshots/de-DE/iphone-6.9/04-dashcam.png",
+      "bytes": 1400805,
+      "sha256": "5f5d1ef08023122de96efcd95b90e6290f8f5e3cfa26816bbdb603b9f79e7d73",
+      "width": 1320,
+      "height": 2868,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/apple/screenshots/de-DE/iphone-6.9/05-panoramax-upload.png",
+      "bytes": 535068,
+      "sha256": "ac09ae07d553602559055e54c9d7707cafcee147119deb3422fe17f7ce01be3c",
+      "width": 1320,
+      "height": 2868,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/apple/screenshots/de-DE/iphone-6.9/06-reference-signs-DE.png",
+      "bytes": 343874,
+      "sha256": "451b72ad1f203eb1e34f7cc195838543eff6d790313080949462311c17d2ac67",
+      "width": 1320,
+      "height": 2868,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/apple/screenshots/de-DE/iphone-medium/01-camera-speed-limit.png",
+      "bytes": 149451,
+      "sha256": "0ab1b418722744ee76dd18401399d0d663e20e20bc87cc083c77e102dd619d92",
+      "width": 1206,
+      "height": 2622,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/apple/metadata/en-US/name.txt",
+      "bytes": 31,
+      "sha256": "ecfbc9c27611e82bc20ded26e5115bdedc6a5630217ace9f1daa1c7179ae952c",
+      "length": 30
+    },
+    {
+      "path": "store/apple/metadata/en-US/subtitle.txt",
+      "bytes": 23,
+      "sha256": "775048ea70c417155371835aa5037da9921cc25a4765da512de4c0109f036b6d",
+      "length": 22
+    },
+    {
+      "path": "store/apple/metadata/en-US/description.txt",
+      "bytes": 3185,
+      "sha256": "ff5226960b7de03241a73780791de2687a234f6d4c303a92dc0ba9b2ea8c1f5d",
+      "length": 3184
+    },
+    {
+      "path": "store/apple/metadata/en-US/promotional_text.txt",
+      "bytes": 113,
+      "sha256": "86a0903325901520acbeda6e795030ca9254a464e6fe9efbf08fbae4c6f3666a",
+      "length": 112
+    },
+    {
+      "path": "store/apple/metadata/en-US/release_notes.txt",
+      "bytes": 319,
+      "sha256": "2956933df0d48b513165055dd1f43fa5571ece96286a5dedfa7a2cfebce2cc00",
+      "length": 318
+    },
+    {
+      "path": "store/apple/metadata/en-US/keywords.txt",
+      "bytes": 96,
+      "sha256": "e5eae16451128efa9d8436c7521c41e5003ef7f0f82d269e6bd5e963452c9cef",
+      "length": 95
+    },
+    {
+      "path": "store/apple/metadata/en-US/support_url.txt",
+      "bytes": 28,
+      "sha256": "66ce9b9f14dc8380c5ecf4a3df7acc94d239dab08c168d6102d517e6c7634c38",
+      "length": 27
+    },
+    {
+      "path": "store/apple/metadata/en-US/privacy_url.txt",
+      "bytes": 37,
+      "sha256": "111b62929cbe9b30964cb9417ef2c81e4e125313f1353c2835272d8ae16310c3",
+      "length": 36
+    },
+    {
+      "path": "store/apple/metadata/en-US/review_notes.md",
+      "bytes": 3303,
+      "sha256": "e5091560d18da006afcc49fd1fad24b8576403b8bdd53b52fd3eace920a0496e",
+      "length": 3302
+    },
+    {
+      "path": "store/apple/screenshots/en-US/iphone-6.9/01-camera-speed-limit.png",
+      "bytes": 210852,
+      "sha256": "a4b7316cd3652b32a4a19571c6408d81de13dd79dc8fecffdccd2ba6f8e65f4e",
+      "width": 1320,
+      "height": 2868,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/apple/screenshots/en-US/iphone-6.9/02-live-assistance.png",
+      "bytes": 199440,
+      "sha256": "af559fe14a52f85369b34d503bd130e28c614673698eb503165f58c40f29e239",
+      "width": 1320,
+      "height": 2868,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/apple/screenshots/en-US/iphone-6.9/03-fine-calculation.png",
+      "bytes": 211971,
+      "sha256": "c6f762c66847ca5e7e86d263e3b0d4c74eff7d3cbfd6f26c5d54d7fc62dd218d",
+      "width": 1320,
+      "height": 2868,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/apple/screenshots/en-US/iphone-6.9/04-dashcam.png",
+      "bytes": 1400329,
+      "sha256": "7722d267b3e97154d5162f2f0c88e744633efb3694a83d3b89aad6155db63150",
+      "width": 1320,
+      "height": 2868,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/apple/screenshots/en-US/iphone-6.9/05-panoramax-upload.png",
+      "bytes": 540571,
+      "sha256": "94f7f68b2551b561f0076992876b38ce4a836c4fd344ea42472ae7e1b12cc06a",
+      "width": 1320,
+      "height": 2868,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/apple/screenshots/en-US/iphone-6.9/06-reference-signs-DE.png",
+      "bytes": 343850,
+      "sha256": "cf0928ad4df58b8c5b6e63d77a804d9143afe5a53c87b470c607931b8ae13aae",
+      "width": 1320,
+      "height": 2868,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/apple/screenshots/en-US/iphone-medium/01-camera-speed-limit.png",
+      "bytes": 149451,
+      "sha256": "0ab1b418722744ee76dd18401399d0d663e20e20bc87cc083c77e102dd619d92",
+      "width": 1206,
+      "height": 2622,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/apple/metadata/fr-FR/name.txt",
+      "bytes": 12,
+      "sha256": "b0698f6565b1d6d2dd6cd0d816790b87a81ebced7edc92053ddd32f0bbf43f03",
+      "length": 11
+    },
+    {
+      "path": "store/apple/metadata/fr-FR/subtitle.txt",
+      "bytes": 30,
+      "sha256": "95524774573b989a17e041bbdb4ac2f731f6549aedd1bc064ff93e37bce3caf8",
+      "length": 29
+    },
+    {
+      "path": "store/apple/metadata/fr-FR/description.txt",
+      "bytes": 3866,
+      "sha256": "1143478ee8c46f141467c34b6f2396d5637a4aa9f4691d5d7155c1621315ae47",
+      "length": 3742
+    },
+    {
+      "path": "store/apple/metadata/fr-FR/promotional_text.txt",
+      "bytes": 129,
+      "sha256": "ca9017dcd352e9652d6fb99fc54d03026b71e5b57a4a9b3c42c616528b3c8d06",
+      "length": 125
+    },
+    {
+      "path": "store/apple/metadata/fr-FR/release_notes.txt",
+      "bytes": 396,
+      "sha256": "5e497f79c97d09f77198d9bb4060cdbbc126e44b1f218ab4465905dde6088917",
+      "length": 384
+    },
+    {
+      "path": "store/apple/metadata/fr-FR/keywords.txt",
+      "bytes": 94,
+      "sha256": "377285374aaaefb9f841b35d867b2fb768e947ae12e51c8f9b0e85d59afb4478",
+      "length": 93
+    },
+    {
+      "path": "store/apple/metadata/fr-FR/support_url.txt",
+      "bytes": 28,
+      "sha256": "66ce9b9f14dc8380c5ecf4a3df7acc94d239dab08c168d6102d517e6c7634c38",
+      "length": 27
+    },
+    {
+      "path": "store/apple/metadata/fr-FR/privacy_url.txt",
+      "bytes": 37,
+      "sha256": "111b62929cbe9b30964cb9417ef2c81e4e125313f1353c2835272d8ae16310c3",
+      "length": 36
+    },
+    {
+      "path": "store/apple/metadata/fr-FR/review_notes.md",
+      "bytes": 3303,
+      "sha256": "e5091560d18da006afcc49fd1fad24b8576403b8bdd53b52fd3eace920a0496e",
+      "length": 3302
+    },
+    {
+      "path": "store/apple/screenshots/fr-FR/iphone-6.9/01-camera-speed-limit.png",
+      "bytes": 213427,
+      "sha256": "789bb2216aa4eb0747553c007821b19a43c576af027d2a681b9638f3d05ee2d6",
+      "width": 1320,
+      "height": 2868,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/apple/screenshots/fr-FR/iphone-6.9/02-live-assistance.png",
+      "bytes": 199496,
+      "sha256": "8ba430d8d24900050c7781fe7592b0a80b6a46ee57071eab261ca89557771d9c",
+      "width": 1320,
+      "height": 2868,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/apple/screenshots/fr-FR/iphone-6.9/03-fine-calculation.png",
+      "bytes": 215743,
+      "sha256": "a651254f2176e717f110f03adab21497c7ae6cce3c3a8116eb3c912bb380e481",
+      "width": 1320,
+      "height": 2868,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/apple/screenshots/fr-FR/iphone-6.9/04-dashcam.png",
+      "bytes": 1401450,
+      "sha256": "58fcf6887fe7f78dbd993b667e4d174b055ec7d00216dd1bfc415292a2814738",
+      "width": 1320,
+      "height": 2868,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/apple/screenshots/fr-FR/iphone-6.9/05-panoramax-upload.png",
+      "bytes": 548083,
+      "sha256": "0041b361cd9db2dcd8993ddb1cc34beca32c7e7945af8fda31580525ae84de5b",
+      "width": 1320,
+      "height": 2868,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/apple/screenshots/fr-FR/iphone-6.9/06-reference-signs-DE.png",
+      "bytes": 361935,
+      "sha256": "6854eabbe9d39cd588bdfae4f4e81d6d36dda81a652113cd91918fdcbdd3e8aa",
+      "width": 1320,
+      "height": 2868,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/apple/screenshots/fr-FR/iphone-medium/01-camera-speed-limit.png",
+      "bytes": 149451,
+      "sha256": "0ab1b418722744ee76dd18401399d0d663e20e20bc87cc083c77e102dd619d92",
+      "width": 1206,
+      "height": 2622,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/apple/metadata/nl-NL/name.txt",
+      "bytes": 12,
+      "sha256": "b0698f6565b1d6d2dd6cd0d816790b87a81ebced7edc92053ddd32f0bbf43f03",
+      "length": 11
+    },
+    {
+      "path": "store/apple/metadata/nl-NL/subtitle.txt",
+      "bytes": 29,
+      "sha256": "bd23a4c86825ac4afebd9914eb3bf87b33f7cebd645526a6db75520a3afadf06",
+      "length": 28
+    },
+    {
+      "path": "store/apple/metadata/nl-NL/description.txt",
+      "bytes": 3344,
+      "sha256": "ca68c0b7bb34a8d7b0ca037e9e8eb15758f48c7bd811d27b8bafc0123e908399",
+      "length": 3319
+    },
+    {
+      "path": "store/apple/metadata/nl-NL/promotional_text.txt",
+      "bytes": 128,
+      "sha256": "76a07f26cf9d2a7d53d50f7bac7ff1a69db744a7e02bf8e1590146aff8912658",
+      "length": 126
+    },
+    {
+      "path": "store/apple/metadata/nl-NL/release_notes.txt",
+      "bytes": 361,
+      "sha256": "fb862bc120af62f27ab0e41e7c9cae293885c70df3665710da215dd65b56aaf3",
+      "length": 359
+    },
+    {
+      "path": "store/apple/metadata/nl-NL/keywords.txt",
+      "bytes": 91,
+      "sha256": "781a9a5907f9f1d44f224327d8b44c21a3b925fff12d9aea880a141f859676fd",
+      "length": 90
+    },
+    {
+      "path": "store/apple/metadata/nl-NL/support_url.txt",
+      "bytes": 28,
+      "sha256": "66ce9b9f14dc8380c5ecf4a3df7acc94d239dab08c168d6102d517e6c7634c38",
+      "length": 27
+    },
+    {
+      "path": "store/apple/metadata/nl-NL/privacy_url.txt",
+      "bytes": 37,
+      "sha256": "111b62929cbe9b30964cb9417ef2c81e4e125313f1353c2835272d8ae16310c3",
+      "length": 36
+    },
+    {
+      "path": "store/apple/metadata/nl-NL/review_notes.md",
+      "bytes": 3303,
+      "sha256": "e5091560d18da006afcc49fd1fad24b8576403b8bdd53b52fd3eace920a0496e",
+      "length": 3302
+    },
+    {
+      "path": "store/apple/screenshots/nl-NL/iphone-6.9/01-camera-speed-limit.png",
+      "bytes": 206755,
+      "sha256": "82555c336473b3a5c0f8310b6480b78a3de02e0479ecc8b0768085fcbe2d82a7",
+      "width": 1320,
+      "height": 2868,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/apple/screenshots/nl-NL/iphone-6.9/02-live-assistance.png",
+      "bytes": 195089,
+      "sha256": "c143807f7a08dc0e73e62509ecf0cbc6650793eb323d4f8220de9043403449d5",
+      "width": 1320,
+      "height": 2868,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/apple/screenshots/nl-NL/iphone-6.9/03-fine-calculation.png",
+      "bytes": 209196,
+      "sha256": "0c1755bd8d6c832694b3cef3faff822a9a540dd67198220cfba351bbe386406f",
+      "width": 1320,
+      "height": 2868,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/apple/screenshots/nl-NL/iphone-6.9/04-dashcam.png",
+      "bytes": 1399358,
+      "sha256": "a91df98c290b32abefd8b997c1023d6c13445fd20a9c8d851e9c99221dd919c7",
+      "width": 1320,
+      "height": 2868,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/apple/screenshots/nl-NL/iphone-6.9/05-panoramax-upload.png",
+      "bytes": 538814,
+      "sha256": "bb14555d3217b2cd2b62110acc64fe1409d127babfd151abfd68be8d99c6a13f",
+      "width": 1320,
+      "height": 2868,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/apple/screenshots/nl-NL/iphone-6.9/06-reference-signs-DE.png",
+      "bytes": 356849,
+      "sha256": "f82cef3b8fd4a01973365afd1699eb4c3bdfa281a21054ec8aafc8f2c65f1c93",
+      "width": 1320,
+      "height": 2868,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/apple/screenshots/nl-NL/iphone-medium/01-camera-speed-limit.png",
+      "bytes": 149444,
+      "sha256": "d6e58b238b85255263c0678f2a952c0bafee485d58fd2532ffe357eaf5513624",
+      "width": 1206,
+      "height": 2622,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/metadata/de-DE/title.txt",
+      "bytes": 12,
+      "sha256": "b0698f6565b1d6d2dd6cd0d816790b87a81ebced7edc92053ddd32f0bbf43f03",
+      "length": 11
+    },
+    {
+      "path": "store/android/metadata/de-DE/short_description.txt",
+      "bytes": 81,
+      "sha256": "63cccc6d6046d907e98d1dc3c6ba5cd0e3124e3e345fc882d42c9d10d2c6adc5",
+      "length": 79
+    },
+    {
+      "path": "store/android/metadata/de-DE/full_description.txt",
+      "bytes": 3654,
+      "sha256": "2b3f783c9c44cbfbca7820b41fa26e8b0017d94d9179dc09bf348b6fc3b278ac",
+      "length": 3591
+    },
+    {
+      "path": "store/android/metadata/de-DE/release_notes.txt",
+      "bytes": 375,
+      "sha256": "87ad0a28f1a364af6e63f99d050cb55cfc46dc54553ca7d935c79a7c7a4a0e69",
+      "length": 369
+    },
+    {
+      "path": "store/android/metadata/de-DE/review_instructions.md",
+      "bytes": 3303,
+      "sha256": "e5091560d18da006afcc49fd1fad24b8576403b8bdd53b52fd3eace920a0496e",
+      "length": 3302
+    },
+    {
+      "path": "store/android/metadata/de-DE/privacy_policy_url.txt",
+      "bytes": 37,
+      "sha256": "111b62929cbe9b30964cb9417ef2c81e4e125313f1353c2835272d8ae16310c3",
+      "length": 36
+    },
+    {
+      "path": "store/android/listing/de-DE/feature-graphic-1024x500.png",
+      "bytes": 511721,
+      "sha256": "2fce25279feba187602f83cb4e9a3d5a0f1f5048d7ee2ea0ada2b2352a1aea4d",
+      "width": 1024,
+      "height": 500,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/de-DE/icon-512.png",
+      "bytes": 51459,
+      "sha256": "de4e65141fbd091889afaec016b03222f7927214d5d54055b1ac15e0d9e6760d",
+      "width": 512,
+      "height": 512,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/de-DE/phone-screenshots/01-camera-recognition.png",
+      "bytes": 137071,
+      "sha256": "5ee686e8e5fa6a8b92795f69527edf02416a6d3a66f760bb8467b56d98e2d1da",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/de-DE/phone-screenshots/02-live-assistance.png",
+      "bytes": 139725,
+      "sha256": "07f67eb9a74de0b16b7dc810e298a7671e3ec4e707cc39aeca102ef496c0742d",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/de-DE/phone-screenshots/03-fine-calculation.png",
+      "bytes": 138418,
+      "sha256": "56f108ca0411ecb001902f874511e467144d7d68dfb86d36f5f8476afb57a797",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/de-DE/phone-screenshots/04-dashcam.png",
+      "bytes": 605770,
+      "sha256": "6a982e63daa35d79144e129ec4aa047b62c77e64248a92a102a0a7172e90156a",
+      "width": 1920,
+      "height": 1080,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/de-DE/phone-screenshots/05-panoramax-upload.png",
+      "bytes": 238254,
+      "sha256": "b54c7c662e5625b3ae8ca0958fefbb4566d6c4a6e55dd206b4ae85e4d5e33943",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/de-DE/phone-screenshots/06-reference-signs-DE.png",
+      "bytes": 171158,
+      "sha256": "3057fef079da452182e5477f432aa1b2606adcc2a125f73163c1850e29c01207",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/metadata/en-US/title.txt",
+      "bytes": 12,
+      "sha256": "b0698f6565b1d6d2dd6cd0d816790b87a81ebced7edc92053ddd32f0bbf43f03",
+      "length": 11
+    },
+    {
+      "path": "store/android/metadata/en-US/short_description.txt",
+      "bytes": 78,
+      "sha256": "885ff0e8e9d63f51718b7426eb1fb85ab9d19011bee4f3de5bb184f9398f6684",
+      "length": 77
+    },
+    {
+      "path": "store/android/metadata/en-US/full_description.txt",
+      "bytes": 3349,
+      "sha256": "f3fdf7b44a5c29bae0e59ed77c6f494269a752a4020e904155e39993dfec54f0",
+      "length": 3348
+    },
+    {
+      "path": "store/android/metadata/en-US/release_notes.txt",
+      "bytes": 319,
+      "sha256": "2956933df0d48b513165055dd1f43fa5571ece96286a5dedfa7a2cfebce2cc00",
+      "length": 318
+    },
+    {
+      "path": "store/android/metadata/en-US/review_instructions.md",
+      "bytes": 3303,
+      "sha256": "e5091560d18da006afcc49fd1fad24b8576403b8bdd53b52fd3eace920a0496e",
+      "length": 3302
+    },
+    {
+      "path": "store/android/metadata/en-US/privacy_policy_url.txt",
+      "bytes": 37,
+      "sha256": "111b62929cbe9b30964cb9417ef2c81e4e125313f1353c2835272d8ae16310c3",
+      "length": 36
+    },
+    {
+      "path": "store/android/listing/en-US/feature-graphic-1024x500.png",
+      "bytes": 512977,
+      "sha256": "94d128026302bdb9509ab107b2f0bab8026b6e96ca27d8c43ff13c68a85d5d40",
+      "width": 1024,
+      "height": 500,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/en-US/icon-512.png",
+      "bytes": 51459,
+      "sha256": "de4e65141fbd091889afaec016b03222f7927214d5d54055b1ac15e0d9e6760d",
+      "width": 512,
+      "height": 512,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/en-US/phone-screenshots/01-camera-recognition.png",
+      "bytes": 137619,
+      "sha256": "0bffb45a923b7fa6d62e3b200e6eba8f76143191cb68f0b231e64a39b895e4c2",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/en-US/phone-screenshots/02-live-assistance.png",
+      "bytes": 143081,
+      "sha256": "2877e56c5a4b7a770ea6ef38d6a80fe215453eada651adcfef7459eb5848c1b7",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/en-US/phone-screenshots/03-fine-calculation.png",
+      "bytes": 136974,
+      "sha256": "9a74d2c7fa42a6096f30ec1e3d279c43caca74727f65fced0697b6a03cbf7b73",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/en-US/phone-screenshots/04-dashcam.png",
+      "bytes": 606275,
+      "sha256": "1f454986041451b5a69d2d2737e3a68a5cf8a0de056fceb74a6d81ff0e4e3961",
+      "width": 1920,
+      "height": 1080,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/en-US/phone-screenshots/05-panoramax-upload.png",
+      "bytes": 238689,
+      "sha256": "b717481697b32e9f6b0f7d892d63aab3909cbcf9613e7dfba8582031362e041a",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/en-US/phone-screenshots/06-reference-signs-DE.png",
+      "bytes": 143182,
+      "sha256": "032758b2b2671279b4f3bebfd11f2839bb260798899572c5ba4e479093ed0d96",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/metadata/fr-FR/title.txt",
+      "bytes": 12,
+      "sha256": "b0698f6565b1d6d2dd6cd0d816790b87a81ebced7edc92053ddd32f0bbf43f03",
+      "length": 11
+    },
+    {
+      "path": "store/android/metadata/fr-FR/short_description.txt",
+      "bytes": 79,
+      "sha256": "7d1a4cfb4dbb88ffd7ec0e31203960731121c66f559808f0781ea0ee6240fbc8",
+      "length": 78
+    },
+    {
+      "path": "store/android/metadata/fr-FR/full_description.txt",
+      "bytes": 3719,
+      "sha256": "7b44cf52701235b354869c348ccc6e07776ae3c065489a4ab740a93d925a069b",
+      "length": 3615
+    },
+    {
+      "path": "store/android/metadata/fr-FR/release_notes.txt",
+      "bytes": 396,
+      "sha256": "5e497f79c97d09f77198d9bb4060cdbbc126e44b1f218ab4465905dde6088917",
+      "length": 384
+    },
+    {
+      "path": "store/android/metadata/fr-FR/review_instructions.md",
+      "bytes": 3303,
+      "sha256": "e5091560d18da006afcc49fd1fad24b8576403b8bdd53b52fd3eace920a0496e",
+      "length": 3302
+    },
+    {
+      "path": "store/android/metadata/fr-FR/privacy_policy_url.txt",
+      "bytes": 37,
+      "sha256": "111b62929cbe9b30964cb9417ef2c81e4e125313f1353c2835272d8ae16310c3",
+      "length": 36
+    },
+    {
+      "path": "store/android/listing/fr-FR/feature-graphic-1024x500.png",
+      "bytes": 510621,
+      "sha256": "7513fec6b2b60ea3cd21d1e8808f3a7678045b3c9296ca68069be805ab7b740a",
+      "width": 1024,
+      "height": 500,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/fr-FR/icon-512.png",
+      "bytes": 51459,
+      "sha256": "de4e65141fbd091889afaec016b03222f7927214d5d54055b1ac15e0d9e6760d",
+      "width": 512,
+      "height": 512,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/fr-FR/phone-screenshots/01-camera-recognition.png",
+      "bytes": 139552,
+      "sha256": "adaf2522f22e12f7e210a01262416b25b937a5a82c76fddc0e3b8bceb33fc583",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/fr-FR/phone-screenshots/02-live-assistance.png",
+      "bytes": 142737,
+      "sha256": "daf2315e4682f51ff51aac0a869e7dcc1b41d9783964b87b5d9faada21b98a02",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/fr-FR/phone-screenshots/03-fine-calculation.png",
+      "bytes": 139835,
+      "sha256": "31bf7cf1b72c3fcec0fc0af8f1dca2a5008f68cc02f6fdc8e5b97ee27a56ea61",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/fr-FR/phone-screenshots/04-dashcam.png",
+      "bytes": 595122,
+      "sha256": "6fdb8a34b1fafc9daa237d37d9e3028bb39458a14dfe332d7ac8327b6adceb1c",
+      "width": 1920,
+      "height": 1080,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/fr-FR/phone-screenshots/05-panoramax-upload.png",
+      "bytes": 251556,
+      "sha256": "7790e0aadf8c32e7835c566da78b0d27eebf96485fcfee7044dc952e026495a7",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/fr-FR/phone-screenshots/06-reference-signs-DE.png",
+      "bytes": 162283,
+      "sha256": "0f514cdb2b8c80614e6fe8e5cd3b3d044386d281a753a5f0fe6f1df95b03147c",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/metadata/nl-NL/title.txt",
+      "bytes": 12,
+      "sha256": "b0698f6565b1d6d2dd6cd0d816790b87a81ebced7edc92053ddd32f0bbf43f03",
+      "length": 11
+    },
+    {
+      "path": "store/android/metadata/nl-NL/short_description.txt",
+      "bytes": 75,
+      "sha256": "abbe0d56e2c6221788308dc29ab5126e2664dad184d8c516e1cbc9cc3b6d245e",
+      "length": 74
+    },
+    {
+      "path": "store/android/metadata/nl-NL/full_description.txt",
+      "bytes": 3284,
+      "sha256": "a53549fa856095a30d59a0a891f150a50d90521ccdd3c17e946c35ed4ab3cd8c",
+      "length": 3259
+    },
+    {
+      "path": "store/android/metadata/nl-NL/release_notes.txt",
+      "bytes": 361,
+      "sha256": "fb862bc120af62f27ab0e41e7c9cae293885c70df3665710da215dd65b56aaf3",
+      "length": 359
+    },
+    {
+      "path": "store/android/metadata/nl-NL/review_instructions.md",
+      "bytes": 3303,
+      "sha256": "e5091560d18da006afcc49fd1fad24b8576403b8bdd53b52fd3eace920a0496e",
+      "length": 3302
+    },
+    {
+      "path": "store/android/metadata/nl-NL/privacy_policy_url.txt",
+      "bytes": 37,
+      "sha256": "111b62929cbe9b30964cb9417ef2c81e4e125313f1353c2835272d8ae16310c3",
+      "length": 36
+    },
+    {
+      "path": "store/android/listing/nl-NL/feature-graphic-1024x500.png",
+      "bytes": 511635,
+      "sha256": "c06f985d6713181dd57cfbeee26d27faf8a6b0c513dbef86b9a3dd2b3d745e49",
+      "width": 1024,
+      "height": 500,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/nl-NL/icon-512.png",
+      "bytes": 51459,
+      "sha256": "de4e65141fbd091889afaec016b03222f7927214d5d54055b1ac15e0d9e6760d",
+      "width": 512,
+      "height": 512,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/nl-NL/phone-screenshots/01-camera-recognition.png",
+      "bytes": 135086,
+      "sha256": "cb5fa8d44de17232d5420c65778fbf5eb50e222d2caf3c6ec1b6fedbf72db2b7",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/nl-NL/phone-screenshots/02-live-assistance.png",
+      "bytes": 140777,
+      "sha256": "5c2488a9887d71365ab8628c8deb8edf5b41293e48ece4fbbf7155cd0055c149",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/nl-NL/phone-screenshots/03-fine-calculation.png",
+      "bytes": 135148,
+      "sha256": "1dabca02bb3eafec7751a11236d5d5cea813c582fcf8e987615884006ce7ef33",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/nl-NL/phone-screenshots/04-dashcam.png",
+      "bytes": 605617,
+      "sha256": "940537a6bc511e7016bb03a9fd2216645716740db67b97f5571d724472fe7f13",
+      "width": 1920,
+      "height": 1080,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/nl-NL/phone-screenshots/05-panoramax-upload.png",
+      "bytes": 243710,
+      "sha256": "db9c61931a7ce9685c735c7cd6532428f64d3a3d8c47e653e60294a5f1ab5491",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/nl-NL/phone-screenshots/06-reference-signs-DE.png",
+      "bytes": 156555,
+      "sha256": "6879962341c496853929d3cc538648ec6277d626eae4185863473dfb04d7d028",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/metadata/es-ES/title.txt",
+      "bytes": 12,
+      "sha256": "b0698f6565b1d6d2dd6cd0d816790b87a81ebced7edc92053ddd32f0bbf43f03",
+      "length": 11
+    },
+    {
+      "path": "store/android/metadata/es-ES/short_description.txt",
+      "bytes": 78,
+      "sha256": "f264c928d0966f40607bbb1ef1f5df365e76a5b531ac6b10dc1cabf18af4e002",
+      "length": 76
+    },
+    {
+      "path": "store/android/metadata/es-ES/full_description.txt",
+      "bytes": 3399,
+      "sha256": "6923e9f5c1546da4e5211995111d7ba8743e180c91b7222354e5abd5af5acdf9",
+      "length": 3322
+    },
+    {
+      "path": "store/android/metadata/es-ES/release_notes.txt",
+      "bytes": 388,
+      "sha256": "435a5468c8fd259ae23d00f6a12e3487b5752bed7c7734b80901edcbc98bc4df",
+      "length": 378
+    },
+    {
+      "path": "store/android/metadata/es-ES/review_instructions.md",
+      "bytes": 3303,
+      "sha256": "e5091560d18da006afcc49fd1fad24b8576403b8bdd53b52fd3eace920a0496e",
+      "length": 3302
+    },
+    {
+      "path": "store/android/metadata/es-ES/privacy_policy_url.txt",
+      "bytes": 37,
+      "sha256": "111b62929cbe9b30964cb9417ef2c81e4e125313f1353c2835272d8ae16310c3",
+      "length": 36
+    },
+    {
+      "path": "store/android/listing/es-ES/feature-graphic-1024x500.png",
+      "bytes": 511213,
+      "sha256": "525d95792de1c25d8fa770e759319bd85e0f79329987e4f423d8a8343f8f84e8",
+      "width": 1024,
+      "height": 500,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/es-ES/icon-512.png",
+      "bytes": 51459,
+      "sha256": "de4e65141fbd091889afaec016b03222f7927214d5d54055b1ac15e0d9e6760d",
+      "width": 512,
+      "height": 512,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/es-ES/phone-screenshots/01-camera-recognition.png",
+      "bytes": 137839,
+      "sha256": "0941393a85523a361b93d671f7b674a8dc01d0a82282567f327252ea3dd07365",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/es-ES/phone-screenshots/02-live-assistance.png",
+      "bytes": 141976,
+      "sha256": "5fc898236ac91e02e0097b69997c569dd49fdf9f7f845922c850acdfbcf8f08c",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/es-ES/phone-screenshots/03-fine-calculation.png",
+      "bytes": 139372,
+      "sha256": "d2e97e0cc1313c1256c6505b551b0958f324985b8ffee99a142d7dc2c1b0dd5b",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/es-ES/phone-screenshots/04-dashcam.png",
+      "bytes": 605603,
+      "sha256": "11837f8846f28632cd4b248401ad3db9706e03465d254e30650c9e54983228fa",
+      "width": 1920,
+      "height": 1080,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/es-ES/phone-screenshots/05-panoramax-upload.png",
+      "bytes": 241738,
+      "sha256": "9f209c5df051d3ecd3c81b0864c5e2bfaf739edc541e1d5d13ce35891b6fbb9d",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/es-ES/phone-screenshots/06-reference-signs-DE.png",
+      "bytes": 162693,
+      "sha256": "0293032a48dd15cfe69572788af6ce21f2dc27b0c61f0c4ff20548090915896e",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/metadata/it-IT/title.txt",
+      "bytes": 12,
+      "sha256": "b0698f6565b1d6d2dd6cd0d816790b87a81ebced7edc92053ddd32f0bbf43f03",
+      "length": 11
+    },
+    {
+      "path": "store/android/metadata/it-IT/short_description.txt",
+      "bytes": 74,
+      "sha256": "49a087e576e51972a5d2035cc6a9c9cab7c9e60373c7cf6eb10abc5c9e343474",
+      "length": 72
+    },
+    {
+      "path": "store/android/metadata/it-IT/full_description.txt",
+      "bytes": 3300,
+      "sha256": "d44c32c4ed62fa2c43ee4fc4c176b79cb29d04c5efdb432a2dba3794c2558fa1",
+      "length": 3284
+    },
+    {
+      "path": "store/android/metadata/it-IT/release_notes.txt",
+      "bytes": 348,
+      "sha256": "a59adeb5af6c2b41c5c2bdec5388822f5d8af202193e38adcafeec62b2258465",
+      "length": 345
+    },
+    {
+      "path": "store/android/metadata/it-IT/review_instructions.md",
+      "bytes": 3303,
+      "sha256": "e5091560d18da006afcc49fd1fad24b8576403b8bdd53b52fd3eace920a0496e",
+      "length": 3302
+    },
+    {
+      "path": "store/android/metadata/it-IT/privacy_policy_url.txt",
+      "bytes": 37,
+      "sha256": "111b62929cbe9b30964cb9417ef2c81e4e125313f1353c2835272d8ae16310c3",
+      "length": 36
+    },
+    {
+      "path": "store/android/listing/it-IT/feature-graphic-1024x500.png",
+      "bytes": 511694,
+      "sha256": "04732d0a06978e942601cd124a2a37390949f741687ab7aa1239743a6abda047",
+      "width": 1024,
+      "height": 500,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/it-IT/icon-512.png",
+      "bytes": 51459,
+      "sha256": "de4e65141fbd091889afaec016b03222f7927214d5d54055b1ac15e0d9e6760d",
+      "width": 512,
+      "height": 512,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/it-IT/phone-screenshots/01-camera-recognition.png",
+      "bytes": 137971,
+      "sha256": "dc4452ec5f6784a3be9163affb8f5a6c6391ef247b83bd17b7f9100ea9eb93e2",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/it-IT/phone-screenshots/02-live-assistance.png",
+      "bytes": 135552,
+      "sha256": "27f03cb677c24003699aff3d28da9d509fdb5ab2aeaf4e3ea5545d4ad08870b8",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/it-IT/phone-screenshots/03-fine-calculation.png",
+      "bytes": 135769,
+      "sha256": "801394446ec79114be146c24f085c4dc55233854ad2521363c20f4e892733f13",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/it-IT/phone-screenshots/04-dashcam.png",
+      "bytes": 608206,
+      "sha256": "804ec078812f17b1bc34da6e54a21612005f98a29486489f2c782beda93f9a8f",
+      "width": 1920,
+      "height": 1080,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/it-IT/phone-screenshots/05-panoramax-upload.png",
+      "bytes": 242209,
+      "sha256": "7bb20321952bf8ade9ac7f6641f7d8042ffe4ecb81a51177f5299a03c6b12076",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/it-IT/phone-screenshots/06-reference-signs-DE.png",
+      "bytes": 161036,
+      "sha256": "634191a82a7a705478da2ab8c02d8983d8e3aab6da1d01cae0ef5ba944e21a96",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/metadata/pl-PL/title.txt",
+      "bytes": 12,
+      "sha256": "b0698f6565b1d6d2dd6cd0d816790b87a81ebced7edc92053ddd32f0bbf43f03",
+      "length": 11
+    },
+    {
+      "path": "store/android/metadata/pl-PL/short_description.txt",
+      "bytes": 73,
+      "sha256": "c8abdc87ce5109bf8b671e7cbd7f36db99709c08a8908fd75ec850efbc9b777f",
+      "length": 68
+    },
+    {
+      "path": "store/android/metadata/pl-PL/full_description.txt",
+      "bytes": 3148,
+      "sha256": "49da3e399ef00bbf2dc31acfe189831b098bb3ff891787b926b9e1be10b14ebf",
+      "length": 2986
+    },
+    {
+      "path": "store/android/metadata/pl-PL/release_notes.txt",
+      "bytes": 358,
+      "sha256": "727ac3245a65a18fd3505d25f6e1c23534adef78e97b5daf6cb0cd02a7fe610e",
+      "length": 342
+    },
+    {
+      "path": "store/android/metadata/pl-PL/review_instructions.md",
+      "bytes": 3303,
+      "sha256": "e5091560d18da006afcc49fd1fad24b8576403b8bdd53b52fd3eace920a0496e",
+      "length": 3302
+    },
+    {
+      "path": "store/android/metadata/pl-PL/privacy_policy_url.txt",
+      "bytes": 37,
+      "sha256": "111b62929cbe9b30964cb9417ef2c81e4e125313f1353c2835272d8ae16310c3",
+      "length": 36
+    },
+    {
+      "path": "store/android/listing/pl-PL/feature-graphic-1024x500.png",
+      "bytes": 513424,
+      "sha256": "f911ecac58b6b9459f184dd7e1defa96f7411fe6c1b2fe29b9780d1e014f921b",
+      "width": 1024,
+      "height": 500,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/pl-PL/icon-512.png",
+      "bytes": 51459,
+      "sha256": "de4e65141fbd091889afaec016b03222f7927214d5d54055b1ac15e0d9e6760d",
+      "width": 512,
+      "height": 512,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/pl-PL/phone-screenshots/01-camera-recognition.png",
+      "bytes": 135797,
+      "sha256": "69025a7473948d6bd90608f637c8827bcb80ae75e092f350a2d51061de9c8477",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/pl-PL/phone-screenshots/02-live-assistance.png",
+      "bytes": 144224,
+      "sha256": "78fd9a7af2344cbc6ddbdd61b00a93aea7bd7b9c151703e3997c1db9f6eb4c72",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/pl-PL/phone-screenshots/03-fine-calculation.png",
+      "bytes": 137005,
+      "sha256": "e984cd583bc4179739e84392c8db1e406e4ac6deed9cd6889a7f68a5a312d18f",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/pl-PL/phone-screenshots/04-dashcam.png",
+      "bytes": 608117,
+      "sha256": "278bc91c8427034c749042ac854497d39ec4710a4012e2d5c541029ca7c7c608",
+      "width": 1920,
+      "height": 1080,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/pl-PL/phone-screenshots/05-panoramax-upload.png",
+      "bytes": 249431,
+      "sha256": "d7062221c298385c9d1dab10d283c2be431a2c671d766cc63b85aff75fe39446",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/pl-PL/phone-screenshots/06-reference-signs-DE.png",
+      "bytes": 150847,
+      "sha256": "6869bd14aac9c16de4acecc3e85a1e717886dcf139d4ce57d8f447075fcbf388",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/metadata/pt-BR/title.txt",
+      "bytes": 12,
+      "sha256": "b0698f6565b1d6d2dd6cd0d816790b87a81ebced7edc92053ddd32f0bbf43f03",
+      "length": 11
+    },
+    {
+      "path": "store/android/metadata/pt-BR/short_description.txt",
+      "bytes": 81,
+      "sha256": "9e096f458c206a689b0ce397a64fd91a8987f0e3be7f444047b0601ea0910896",
+      "length": 80
+    },
+    {
+      "path": "store/android/metadata/pt-BR/full_description.txt",
+      "bytes": 3259,
+      "sha256": "3e90fcb8e0c031b486921e604287a2bfa4b6a6031103c4c7a38b618cb930ec4f",
+      "length": 3162
+    },
+    {
+      "path": "store/android/metadata/pt-BR/release_notes.txt",
+      "bytes": 357,
+      "sha256": "7b8b8934315af89f73c1b8badab71c5c16132ce516d7392b40276eb8924e3cd7",
+      "length": 347
+    },
+    {
+      "path": "store/android/metadata/pt-BR/review_instructions.md",
+      "bytes": 3303,
+      "sha256": "e5091560d18da006afcc49fd1fad24b8576403b8bdd53b52fd3eace920a0496e",
+      "length": 3302
+    },
+    {
+      "path": "store/android/metadata/pt-BR/privacy_policy_url.txt",
+      "bytes": 37,
+      "sha256": "111b62929cbe9b30964cb9417ef2c81e4e125313f1353c2835272d8ae16310c3",
+      "length": 36
+    },
+    {
+      "path": "store/android/listing/pt-BR/feature-graphic-1024x500.png",
+      "bytes": 511356,
+      "sha256": "4f357bdddcfac7f47d0c16b69a2ca920ee255b85f458802bf0f27f5cba85df2c",
+      "width": 1024,
+      "height": 500,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/pt-BR/icon-512.png",
+      "bytes": 51459,
+      "sha256": "de4e65141fbd091889afaec016b03222f7927214d5d54055b1ac15e0d9e6760d",
+      "width": 512,
+      "height": 512,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/pt-BR/phone-screenshots/01-camera-recognition.png",
+      "bytes": 138550,
+      "sha256": "4e4459377be6bdc7c4f3bfca6fbdf9f2e5b554e4799bb29ebb3d51b965379e38",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/pt-BR/phone-screenshots/02-live-assistance.png",
+      "bytes": 141777,
+      "sha256": "a0cbb071cddf7f76bfcf09e5c9976c3ef2bf32fe2584706f46b305da5a13ed69",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/pt-BR/phone-screenshots/03-fine-calculation.png",
+      "bytes": 136527,
+      "sha256": "1957ade65357c244155a927363d4d8c20e03b9c4ae6580795bdc653ccb10b807",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/pt-BR/phone-screenshots/04-dashcam.png",
+      "bytes": 609221,
+      "sha256": "c6949c00a5f97d1f45f8309a4989b4d544773dcda6d66c848bb2515d833ff1ee",
+      "width": 1920,
+      "height": 1080,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/pt-BR/phone-screenshots/05-panoramax-upload.png",
+      "bytes": 242129,
+      "sha256": "8b1066e3bf896a5aaf8973c36952c1cfda78447b29078da0e62b268c00a5d177",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/pt-BR/phone-screenshots/06-reference-signs-DE.png",
+      "bytes": 153180,
+      "sha256": "c39b22d19e52fc3ec2a24dfded9b0a1cd047ba46777f8e8a4c413d5d6e278843",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/metadata/sv-SE/title.txt",
+      "bytes": 12,
+      "sha256": "b0698f6565b1d6d2dd6cd0d816790b87a81ebced7edc92053ddd32f0bbf43f03",
+      "length": 11
+    },
+    {
+      "path": "store/android/metadata/sv-SE/short_description.txt",
+      "bytes": 81,
+      "sha256": "b299b43ac43dd4e32c2eba4c81264e9d0c02a8c2fcca4761e7a1e82e5849eb6f",
+      "length": 76
+    },
+    {
+      "path": "store/android/metadata/sv-SE/full_description.txt",
+      "bytes": 3034,
+      "sha256": "8da5bcc1680d3934144d9614e7d8bcf06b1bd87a37a34f0e76c46aee66f0add8",
+      "length": 2927
+    },
+    {
+      "path": "store/android/metadata/sv-SE/release_notes.txt",
+      "bytes": 320,
+      "sha256": "da03274ec2d7e7fc0b1cc2f28e65f5e1edca44456fa368422ac01a9ca9b74d18",
+      "length": 306
+    },
+    {
+      "path": "store/android/metadata/sv-SE/review_instructions.md",
+      "bytes": 3303,
+      "sha256": "e5091560d18da006afcc49fd1fad24b8576403b8bdd53b52fd3eace920a0496e",
+      "length": 3302
+    },
+    {
+      "path": "store/android/metadata/sv-SE/privacy_policy_url.txt",
+      "bytes": 37,
+      "sha256": "111b62929cbe9b30964cb9417ef2c81e4e125313f1353c2835272d8ae16310c3",
+      "length": 36
+    },
+    {
+      "path": "store/android/listing/sv-SE/feature-graphic-1024x500.png",
+      "bytes": 513763,
+      "sha256": "48d55f8c5ed4b46884360171ee5328223385a822b0a4774c26b378ba72e084c4",
+      "width": 1024,
+      "height": 500,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/sv-SE/icon-512.png",
+      "bytes": 51459,
+      "sha256": "de4e65141fbd091889afaec016b03222f7927214d5d54055b1ac15e0d9e6760d",
+      "width": 512,
+      "height": 512,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/sv-SE/phone-screenshots/01-camera-recognition.png",
+      "bytes": 137000,
+      "sha256": "4bbb8d6c48affb6fa46e90e93a32d36899d2ef03ff6c18b0d04d6f7bd0c325b2",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/sv-SE/phone-screenshots/02-live-assistance.png",
+      "bytes": 141006,
+      "sha256": "c071519998a75572eb23a7c556af773e432425ea4f3e1003119851a478238a6f",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/sv-SE/phone-screenshots/03-fine-calculation.png",
+      "bytes": 133339,
+      "sha256": "e5ef38d53be3e123c566cc74358da8855e3c623a18e3f8318270bbebe08dfb0c",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/sv-SE/phone-screenshots/04-dashcam.png",
+      "bytes": 604734,
+      "sha256": "2e0f5da8d4bf751d9eb5d14840ecb44e324d8c6fa52c43b0edf2735bf11f0fe3",
+      "width": 1920,
+      "height": 1080,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/sv-SE/phone-screenshots/05-panoramax-upload.png",
+      "bytes": 235567,
+      "sha256": "b7b30032a759784bdf4ea37e092e0cd57a226d9a63ffa3bae338d952bec3227e",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    },
+    {
+      "path": "store/android/listing/sv-SE/phone-screenshots/06-reference-signs-DE.png",
+      "bytes": 154333,
+      "sha256": "2dc287c2bc71502dabc07be7730a850dc9ef00e99b51f5274ca2271c02f49e92",
+      "width": 1080,
+      "height": 1920,
+      "png_bit_depth": 8,
+      "alpha": false
+    }
+  ]
+}

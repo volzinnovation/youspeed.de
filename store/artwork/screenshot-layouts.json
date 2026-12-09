@@ -255,8 +255,8 @@
     },
     "store/android/listing/en-US/phone-screenshots/01-camera-recognition.png": {
       "source": "store/artwork/raw-screenshots/android/en-US/01-camera-recognition.png",
-      "source_sha256": "b83e15fdff7b34eb01339971db0540d2b7a0edf678d3c902703c37b1087264f4",
-      "output_sha256": "865ad35111aac64e498fbb2c40dfad86227b42cffd6ba178491f698d24ff8109",
+      "source_sha256": "fd1a0f9b1a0b62ccac37bd111aa767f29fc9dd724e999b2ad21f10c9f0f4777f",
+      "output_sha256": "0bffb45a923b7fa6d62e3b200e6eba8f76143191cb68f0b231e64a39b895e4c2",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
@@ -264,8 +264,8 @@
     },
     "store/android/listing/de-DE/phone-screenshots/01-camera-recognition.png": {
       "source": "store/artwork/raw-screenshots/android/de-DE/01-camera-recognition.png",
-      "source_sha256": "b83e15fdff7b34eb01339971db0540d2b7a0edf678d3c902703c37b1087264f4",
-      "output_sha256": "153b2ca174f8948f749a66f2ff9853d73d7759d3652fe4f0ef5924ba9c307448",
+      "source_sha256": "fd1a0f9b1a0b62ccac37bd111aa767f29fc9dd724e999b2ad21f10c9f0f4777f",
+      "output_sha256": "5ee686e8e5fa6a8b92795f69527edf02416a6d3a66f760bb8467b56d98e2d1da",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
@@ -273,8 +273,8 @@
     },
     "store/android/listing/fr-FR/phone-screenshots/01-camera-recognition.png": {
       "source": "store/artwork/raw-screenshots/android/fr-FR/01-camera-recognition.png",
-      "source_sha256": "b83e15fdff7b34eb01339971db0540d2b7a0edf678d3c902703c37b1087264f4",
-      "output_sha256": "ca3a6dad006479a6cbcb9b4a154fa85b06e7c957efc5ec4ddfc1cdb847aea832",
+      "source_sha256": "fd1a0f9b1a0b62ccac37bd111aa767f29fc9dd724e999b2ad21f10c9f0f4777f",
+      "output_sha256": "adaf2522f22e12f7e210a01262416b25b937a5a82c76fddc0e3b8bceb33fc583",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
@@ -282,8 +282,8 @@
     },
     "store/android/listing/nl-NL/phone-screenshots/01-camera-recognition.png": {
       "source": "store/artwork/raw-screenshots/android/nl-NL/01-camera-recognition.png",
-      "source_sha256": "b83e15fdff7b34eb01339971db0540d2b7a0edf678d3c902703c37b1087264f4",
-      "output_sha256": "d878578ea08760fd93d3d361ee2e90ea5a8d3c02c85bc8dd9ee8cfc8367f3da2",
+      "source_sha256": "fd1a0f9b1a0b62ccac37bd111aa767f29fc9dd724e999b2ad21f10c9f0f4777f",
+      "output_sha256": "cb5fa8d44de17232d5420c65778fbf5eb50e222d2caf3c6ec1b6fedbf72db2b7",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
@@ -291,8 +291,8 @@
     },
     "store/android/listing/es-ES/phone-screenshots/01-camera-recognition.png": {
       "source": "store/artwork/raw-screenshots/android/es-ES/01-camera-recognition.png",
-      "source_sha256": "b83e15fdff7b34eb01339971db0540d2b7a0edf678d3c902703c37b1087264f4",
-      "output_sha256": "87fc5fbf80605a3860094fb941a5ca34ce16e7e3a3a7c1eacef7ff8a3547e716",
+      "source_sha256": "fd1a0f9b1a0b62ccac37bd111aa767f29fc9dd724e999b2ad21f10c9f0f4777f",
+      "output_sha256": "0941393a85523a361b93d671f7b674a8dc01d0a82282567f327252ea3dd07365",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
@@ -300,8 +300,8 @@
     },
     "store/android/listing/it-IT/phone-screenshots/01-camera-recognition.png": {
       "source": "store/artwork/raw-screenshots/android/it-IT/01-camera-recognition.png",
-      "source_sha256": "b83e15fdff7b34eb01339971db0540d2b7a0edf678d3c902703c37b1087264f4",
-      "output_sha256": "bbf49db55d7f60d48c5d8380ee9a6be533426505bcd3eec937afe4a6719732ba",
+      "source_sha256": "fd1a0f9b1a0b62ccac37bd111aa767f29fc9dd724e999b2ad21f10c9f0f4777f",
+      "output_sha256": "dc4452ec5f6784a3be9163affb8f5a6c6391ef247b83bd17b7f9100ea9eb93e2",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
@@ -309,8 +309,8 @@
     },
     "store/android/listing/pl-PL/phone-screenshots/01-camera-recognition.png": {
       "source": "store/artwork/raw-screenshots/android/pl-PL/01-camera-recognition.png",
-      "source_sha256": "b83e15fdff7b34eb01339971db0540d2b7a0edf678d3c902703c37b1087264f4",
-      "output_sha256": "04e6c4e8e5ef52320904fb1fad875d003a28575bab976004db734390638c22a4",
+      "source_sha256": "fd1a0f9b1a0b62ccac37bd111aa767f29fc9dd724e999b2ad21f10c9f0f4777f",
+      "output_sha256": "69025a7473948d6bd90608f637c8827bcb80ae75e092f350a2d51061de9c8477",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
@@ -318,8 +318,8 @@
     },
     "store/android/listing/pt-BR/phone-screenshots/01-camera-recognition.png": {
       "source": "store/artwork/raw-screenshots/android/pt-BR/01-camera-recognition.png",
-      "source_sha256": "b83e15fdff7b34eb01339971db0540d2b7a0edf678d3c902703c37b1087264f4",
-      "output_sha256": "28e4522909e5906327e17e6d775ba7cce6f3dd74b4ae4485920ebf2e1141a247",
+      "source_sha256": "fd1a0f9b1a0b62ccac37bd111aa767f29fc9dd724e999b2ad21f10c9f0f4777f",
+      "output_sha256": "4e4459377be6bdc7c4f3bfca6fbdf9f2e5b554e4799bb29ebb3d51b965379e38",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
@@ -327,8 +327,8 @@
     },
     "store/android/listing/sv-SE/phone-screenshots/01-camera-recognition.png": {
       "source": "store/artwork/raw-screenshots/android/sv-SE/01-camera-recognition.png",
-      "source_sha256": "b83e15fdff7b34eb01339971db0540d2b7a0edf678d3c902703c37b1087264f4",
-      "output_sha256": "083bb47bdecfcf82aa13d31876415a338c79542ea49f757b411fbaa3ac89e247",
+      "source_sha256": "fd1a0f9b1a0b62ccac37bd111aa767f29fc9dd724e999b2ad21f10c9f0f4777f",
+      "output_sha256": "4bbb8d6c48affb6fa46e90e93a32d36899d2ef03ff6c18b0d04d6f7bd0c325b2",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
@@ -354,27 +354,27 @@
     },
     "store/apple/screenshots/en-US/iphone-6.9/03-fine-calculation.png": {
       "source": "store/artwork/raw-screenshots/apple/en-US/05-france-fine.png",
-      "source_sha256": "f9257eda21af41bca1c7d55d3a183a6f0e928333360ac3928ecbc37129d8995a",
-      "output_sha256": "a2a7e3393a7765d6a1bed07acbe3a48861090f422dd88bf029afe2ab853789ea",
+      "source_sha256": "78ce6703d072870f867d0d62c61450cdeb8c2f4fcbfc03224e6e764782d23172",
+      "output_sha256": "c6f762c66847ca5e7e86d263e3b0d4c74eff7d3cbfd6f26c5d54d7fc62dd218d",
       "width": 1320,
       "height": 2868,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
       "demonstration_speed_kmh": 52
     },
     "store/apple/screenshots/en-US/iphone-6.9/05-panoramax-upload.png": {
-      "source": "store/artwork/raw-screenshots/apple/en-US/05-panoramax-upload.png",
-      "source_sha256": "3e45c84678b51363a587d36f34bea6e0510e2d3130068d02760558bc63b923a7",
-      "output_sha256": "61ec925020201f885c32bcf07a945e544b2004f0c0dfb0be1b6c0694a7585148",
+      "source": "store/artwork/raw-screenshots/apple/en-US/05-panoramax-upload-1.5.png",
+      "source_sha256": "c14d4760b539c0866b3efd260c06296398af78a9461306a45d2a9bc9c732f41c",
+      "output_sha256": "94f7f68b2551b561f0076992876b38ce4a836c4fd344ea42472ae7e1b12cc06a",
       "width": 1320,
       "height": 2868,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
-      "source_locale": "en-US",
-      "notes": "Retained native gallery showing a selected synthetic test photo and upload control. English UI. No completed upload; Android upload is disabled without a connected account."
+      "notes": "Localized native 1.5 gallery of one selected test image. A sample road photograph was loaded into the isolated capture fixture.",
+      "origin": "store/artwork/source/real-dashcam-5.5s.png"
     },
     "store/apple/screenshots/en-US/iphone-6.9/06-reference-signs-DE.png": {
-      "source": "store/reference-screenshots/apple/en-US/signs/DE.png",
-      "source_sha256": "b3cb7956edceab15d2a68f3c6ef2a0276c0fa7d7a2c90d9e5ff3ddf2d2bd0caf",
-      "output_sha256": "015add6e2b621cf54366b97ad3a9710947bcddeda798a3b4299f8d3f505b4b00",
+      "source": "store/reference-screenshots/apple/en-US/signs/DE-1.5.png",
+      "source_sha256": "201044021dac8b0b2c8eda16a0eee757e720eddde7bcf5f2b0ffce441bde65cc",
+      "output_sha256": "cf0928ad4df58b8c5b6e63d77a804d9143afe5a53c87b470c607931b8ae13aae",
       "width": 1320,
       "height": 2868,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result."
@@ -407,19 +407,19 @@
       "demonstration_speed_kmh": 52
     },
     "store/apple/screenshots/de-DE/iphone-6.9/05-panoramax-upload.png": {
-      "source": "store/artwork/raw-screenshots/apple/en-US/05-panoramax-upload.png",
-      "source_sha256": "3e45c84678b51363a587d36f34bea6e0510e2d3130068d02760558bc63b923a7",
-      "output_sha256": "3ba80979362cee135a8826040f0e1fb6e146c4a7da1bec586fe08d06c6b8aaea",
+      "source": "store/artwork/raw-screenshots/apple/de-DE/05-panoramax-upload-1.5.png",
+      "source_sha256": "7713d555159b45b78c8e78a12694223d1288c53a6e706633756a5eb7320d6981",
+      "output_sha256": "ac09ae07d553602559055e54c9d7707cafcee147119deb3422fe17f7ce01be3c",
       "width": 1320,
       "height": 2868,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
-      "source_locale": "en-US",
-      "notes": "Retained native gallery showing a selected synthetic test photo and upload control. English UI. No completed upload; Android upload is disabled without a connected account."
+      "notes": "Localized native 1.5 gallery of one selected test image. A sample road photograph was loaded into the isolated capture fixture.",
+      "origin": "store/artwork/source/real-dashcam-5.5s.png"
     },
     "store/apple/screenshots/de-DE/iphone-6.9/06-reference-signs-DE.png": {
-      "source": "store/reference-screenshots/apple/de-DE/signs/DE.png",
-      "source_sha256": "6ffc39455b6110c4524a4a2c3d7f2f987afbdd4748754c57ffce582a58f4a410",
-      "output_sha256": "e34b610d447d6efce03cda54d27ea3aec6d7129ebe9cef3e0f6c335fbb8a987c",
+      "source": "store/reference-screenshots/apple/de-DE/signs/DE-1.5.png",
+      "source_sha256": "e83fcd060028654e08eb6d7ad5fc5268cc5bfb5c766c816f89556c1ba5fbda1b",
+      "output_sha256": "451b72ad1f203eb1e34f7cc195838543eff6d790313080949462311c17d2ac67",
       "width": 1320,
       "height": 2868,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result."
@@ -452,19 +452,19 @@
       "demonstration_speed_kmh": 52
     },
     "store/apple/screenshots/fr-FR/iphone-6.9/05-panoramax-upload.png": {
-      "source": "store/artwork/raw-screenshots/apple/en-US/05-panoramax-upload.png",
-      "source_sha256": "3e45c84678b51363a587d36f34bea6e0510e2d3130068d02760558bc63b923a7",
-      "output_sha256": "6f86464321cb03b93d6d8d37d44215a15cad2075fb33062f882643ed2db04c9f",
+      "source": "store/artwork/raw-screenshots/apple/fr-FR/05-panoramax-upload-1.5.png",
+      "source_sha256": "bb5f948726c40878dc1edabcc69bc1b1da0592350485068740c9775f724f1f3b",
+      "output_sha256": "0041b361cd9db2dcd8993ddb1cc34beca32c7e7945af8fda31580525ae84de5b",
       "width": 1320,
       "height": 2868,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
-      "source_locale": "en-US",
-      "notes": "Retained native gallery showing a selected synthetic test photo and upload control. English UI. No completed upload; Android upload is disabled without a connected account."
+      "notes": "Localized native 1.5 gallery of one selected test image. A sample road photograph was loaded into the isolated capture fixture.",
+      "origin": "store/artwork/source/real-dashcam-5.5s.png"
     },
     "store/apple/screenshots/fr-FR/iphone-6.9/06-reference-signs-DE.png": {
-      "source": "store/reference-screenshots/apple/fr-FR/signs/DE.png",
-      "source_sha256": "97ed167a87bd20cf85a02ae8d9c221db5a5d1a3a98de61c8cd9b511f7b423738",
-      "output_sha256": "ea307f90dff5cab49736c52e7b2d1d773d5a2578c0e210f3944457dc8ccfaf0a",
+      "source": "store/reference-screenshots/apple/fr-FR/signs/DE-1.5.png",
+      "source_sha256": "6490810fe035b1bc13f8ea4caaaa5d5abdc5439148b4811a0f400bee3246e818",
+      "output_sha256": "6854eabbe9d39cd588bdfae4f4e81d6d36dda81a652113cd91918fdcbdd3e8aa",
       "width": 1320,
       "height": 2868,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result."
@@ -497,27 +497,27 @@
       "demonstration_speed_kmh": 52
     },
     "store/apple/screenshots/nl-NL/iphone-6.9/05-panoramax-upload.png": {
-      "source": "store/artwork/raw-screenshots/apple/en-US/05-panoramax-upload.png",
-      "source_sha256": "3e45c84678b51363a587d36f34bea6e0510e2d3130068d02760558bc63b923a7",
-      "output_sha256": "2715582f5885aa2c16f3e05e9146666b0c6046f7b1a5fe89f3f5081c4c933f49",
+      "source": "store/artwork/raw-screenshots/apple/nl-NL/05-panoramax-upload-1.5.png",
+      "source_sha256": "d7b6e4e41cac5ca8c7ca8711b6457022cf20b31ce9734ac57f811efe4a16bad4",
+      "output_sha256": "bb14555d3217b2cd2b62110acc64fe1409d127babfd151abfd68be8d99c6a13f",
       "width": 1320,
       "height": 2868,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
-      "source_locale": "en-US",
-      "notes": "Retained native gallery showing a selected synthetic test photo and upload control. English UI. No completed upload; Android upload is disabled without a connected account."
+      "notes": "Localized native 1.5 gallery of one selected test image. A sample road photograph was loaded into the isolated capture fixture.",
+      "origin": "store/artwork/source/real-dashcam-5.5s.png"
     },
     "store/apple/screenshots/nl-NL/iphone-6.9/06-reference-signs-DE.png": {
-      "source": "store/reference-screenshots/apple/nl-NL/signs/DE.png",
-      "source_sha256": "e3abd2d9e3151ca1d9f73804fa33d6221bdc69c4e352deb75aea8ec1775832cb",
-      "output_sha256": "c657b0c5705b4d1da1df8c6f6c0a68f99f2159c61f485f70b869ec6e03d329e1",
+      "source": "store/reference-screenshots/apple/nl-NL/signs/DE-1.5.png",
+      "source_sha256": "299b7dec9fa3fb91b3d2bbedbaf95c027389a589432c76884f452ea33fabd89f",
+      "output_sha256": "f82cef3b8fd4a01973365afd1699eb4c3bdfa281a21054ec8aafc8f2c65f1c93",
       "width": 1320,
       "height": 2868,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result."
     },
     "store/android/listing/en-US/phone-screenshots/02-live-assistance.png": {
       "source": "store/artwork/raw-screenshots/android/en-US/04-traffic-signs.png",
-      "source_sha256": "4cba881eadbf6c001248c4120af4dde4c576c2165149c0b647ab8054ff5532de",
-      "output_sha256": "e9116b891ebbd2dee4e0152630c8cde885fd4789bfafbea96f432ceddfa474f8",
+      "source_sha256": "ba62cb20da5164b61c9b79aa50a83407be405fc443c1f1fde7babeea25a429c7",
+      "output_sha256": "2877e56c5a4b7a770ea6ef38d6a80fe215453eada651adcfef7459eb5848c1b7",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
@@ -525,8 +525,8 @@
     },
     "store/android/listing/en-US/phone-screenshots/03-fine-calculation.png": {
       "source": "store/artwork/raw-screenshots/android/en-US/05-france-fine.png",
-      "source_sha256": "54bd8282ec16e1ce639af39073b337a993582f193465d960f1c9d7802a3ca814",
-      "output_sha256": "b775077a39a9f74035a7f65e11df89b8f706e26406806ee848a3b61336949314",
+      "source_sha256": "2f96f6a4a65c39cf5d05c4c172f513c2ffa130b444b678765b0ecaf719cb29b9",
+      "output_sha256": "9a74d2c7fa42a6096f30ec1e3d279c43caca74727f65fced0697b6a03cbf7b73",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
@@ -534,8 +534,8 @@
     },
     "store/android/listing/en-US/phone-screenshots/04-dashcam.png": {
       "source": "store/artwork/raw-screenshots/android/en-US/02-dashcam.png",
-      "source_sha256": "209df4f84f85b1204db359c6c3a4b6d6733c44c78a4ec8fb43edc319866357de",
-      "output_sha256": "5c33c869a221ea981a0549712ee0a08890b4a5b8d1946af7d17b5f149e8e6eaf",
+      "source_sha256": "1a9b9daf9b2bd2a9bddef728d72cb03180ac37b01017f527b07f08582fdf4acd",
+      "output_sha256": "1f454986041451b5a69d2d2737e3a68a5cf8a0de056fceb74a6d81ff0e4e3961",
       "width": 1920,
       "height": 1080,
       "content": "User-requested marketing composition: complete native demonstration UI with a genuine recorded Dashcam frame placed in its empty camera viewport. Not a live capture of the depicted session. No synthetic road imagery or recognition result.",
@@ -572,7 +572,7 @@
         "preserved": "All native pixels outside the camera pane, its border, caption capsules and non-black UI pixels (including Done). Raw source capture remains unchanged.",
         "changed_native_pixels": 675972,
         "replaced_native_pixels": 675972,
-        "composed_native_sha256": "6440644f61fa6997339ec1fd4fa45ca8b783cbdb67405075c1ce9129279cd556",
+        "composed_native_sha256": "472bda7cd09f9ef4e10266e18139564c83cc7914c9acf865bbba72ee8d638c82",
         "native_placement": {
           "x": 422,
           "y": 410,
@@ -589,27 +589,27 @@
       "demonstration_speed_kmh": 27
     },
     "store/android/listing/en-US/phone-screenshots/05-panoramax-upload.png": {
-      "source": "store/artwork/raw-screenshots/android/en-US/05-panoramax-upload.png",
-      "source_sha256": "be0d43a2495e89f501ce189dd7d73382c30631c4bce5b5f340e71357bbfc8a56",
-      "output_sha256": "40edea6a77aeef571414ca97b1bc9a6dbfc148e796bb316e72bc56418487ec09",
+      "source": "store/artwork/raw-screenshots/android/en-US/05-panoramax-upload-1.5.png",
+      "source_sha256": "5a9acae5d17555d3365243b7ae78efb9bed74d1c7051f587f364b675cf5551eb",
+      "output_sha256": "b717481697b32e9f6b0f7d892d63aab3909cbcf9613e7dfba8582031362e041a",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
-      "source_locale": "en-US",
-      "notes": "Retained native gallery showing a selected synthetic test photo and upload control. English UI. No completed upload; Android upload is disabled without a connected account."
+      "notes": "Localized native 1.5 gallery of one selected test image. A sample road photograph was loaded into the isolated capture fixture.",
+      "origin": "store/artwork/source/real-dashcam-5.5s.png"
     },
     "store/android/listing/en-US/phone-screenshots/06-reference-signs-DE.png": {
-      "source": "store/reference-screenshots/android/en-US/signs/DE.png",
-      "source_sha256": "ba8dde6e397a5f9d72aa403099778a2a53aec51b7b0e77ffbf19b81121aebb0e",
-      "output_sha256": "96d2b689e9b129ca64c35aa85a991d3c5da7c8b1a1de4eb5e45ff065a44e02d5",
+      "source": "store/reference-screenshots/android/en-US/signs/DE-1.5.png",
+      "source_sha256": "6ec698637c363503987a4413a21439c4316e2c8e4277634ea11259f56243d8ab",
+      "output_sha256": "032758b2b2671279b4f3bebfd11f2839bb260798899572c5ba4e479093ed0d96",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result."
     },
     "store/android/listing/de-DE/phone-screenshots/02-live-assistance.png": {
       "source": "store/artwork/raw-screenshots/android/de-DE/04-traffic-signs.png",
-      "source_sha256": "4cba881eadbf6c001248c4120af4dde4c576c2165149c0b647ab8054ff5532de",
-      "output_sha256": "2e761dad8cb814c90e24192c9e0f8db927a73863d76d42c4a51edb3bf9a9fb58",
+      "source_sha256": "ba62cb20da5164b61c9b79aa50a83407be405fc443c1f1fde7babeea25a429c7",
+      "output_sha256": "07f67eb9a74de0b16b7dc810e298a7671e3ec4e707cc39aeca102ef496c0742d",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
@@ -617,8 +617,8 @@
     },
     "store/android/listing/de-DE/phone-screenshots/03-fine-calculation.png": {
       "source": "store/artwork/raw-screenshots/android/de-DE/05-france-fine.png",
-      "source_sha256": "c91fffb19ddaf290095d1ea352bc6d8ee223757a1e39a9e58ea5772f77acaf56",
-      "output_sha256": "85ed4b1df5e084c6c6cf0aa1aa1e2e4ec4c912543e3ae979f4467014851274f6",
+      "source_sha256": "d5d66bd31acbb81a72590066c04666e3928061e4f3f4daed818a092235157e31",
+      "output_sha256": "56f108ca0411ecb001902f874511e467144d7d68dfb86d36f5f8476afb57a797",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
@@ -681,27 +681,27 @@
       "demonstration_speed_kmh": 27
     },
     "store/android/listing/de-DE/phone-screenshots/05-panoramax-upload.png": {
-      "source": "store/artwork/raw-screenshots/android/en-US/05-panoramax-upload.png",
-      "source_sha256": "be0d43a2495e89f501ce189dd7d73382c30631c4bce5b5f340e71357bbfc8a56",
-      "output_sha256": "c2449ec12582967c355a281f4c86e3e80d0793d5d939c6d635d4b5efabce7f88",
+      "source": "store/artwork/raw-screenshots/android/de-DE/05-panoramax-upload-1.5.png",
+      "source_sha256": "a44bf097e35f2b68b846c651068d1c4b766e0f3558c0170f5ea44598ba09fa36",
+      "output_sha256": "b54c7c662e5625b3ae8ca0958fefbb4566d6c4a6e55dd206b4ae85e4d5e33943",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
-      "source_locale": "en-US",
-      "notes": "Retained native gallery showing a selected synthetic test photo and upload control. English UI. No completed upload; Android upload is disabled without a connected account."
+      "notes": "Localized native 1.5 gallery of one selected test image. A sample road photograph was loaded into the isolated capture fixture.",
+      "origin": "store/artwork/source/real-dashcam-5.5s.png"
     },
     "store/android/listing/de-DE/phone-screenshots/06-reference-signs-DE.png": {
-      "source": "store/reference-screenshots/android/de-DE/signs/DE.png",
-      "source_sha256": "240e8102fbfab56645f9d521e7c40ca361bc5342e638ca9e0725268fd7feed7c",
-      "output_sha256": "2c8db51be1364b0a51e9c1ac69cc27134de78136ed477104238e21b8879501c0",
+      "source": "store/reference-screenshots/android/de-DE/signs/DE-1.5.png",
+      "source_sha256": "b6f3df0640ed5d6dabb2475f64d1f22b26a3a78863a605b58c2869e26b54c972",
+      "output_sha256": "3057fef079da452182e5477f432aa1b2606adcc2a125f73163c1850e29c01207",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result."
     },
     "store/android/listing/fr-FR/phone-screenshots/02-live-assistance.png": {
       "source": "store/artwork/raw-screenshots/android/fr-FR/04-traffic-signs.png",
-      "source_sha256": "4cba881eadbf6c001248c4120af4dde4c576c2165149c0b647ab8054ff5532de",
-      "output_sha256": "3726b8e446396ad52bcc685d895328fc35b09e2435ec0fc37f6a0776747a248e",
+      "source_sha256": "ba62cb20da5164b61c9b79aa50a83407be405fc443c1f1fde7babeea25a429c7",
+      "output_sha256": "daf2315e4682f51ff51aac0a869e7dcc1b41d9783964b87b5d9faada21b98a02",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
@@ -709,8 +709,8 @@
     },
     "store/android/listing/fr-FR/phone-screenshots/03-fine-calculation.png": {
       "source": "store/artwork/raw-screenshots/android/fr-FR/05-france-fine.png",
-      "source_sha256": "ecbaf80793b7b5a81fb1a73f6af9a010be5296197d462fe17005aa2864231e62",
-      "output_sha256": "8ad6d3ab55e6c8e7488127757678fbb86506bf1ff8a8042773965d9c84f5c065",
+      "source_sha256": "e54b27ab1ca582f8c0d20b76b16abb82e8a1a9ea39b17359365ed00856992aeb",
+      "output_sha256": "31bf7cf1b72c3fcec0fc0af8f1dca2a5008f68cc02f6fdc8e5b97ee27a56ea61",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
@@ -718,8 +718,8 @@
     },
     "store/android/listing/fr-FR/phone-screenshots/04-dashcam.png": {
       "source": "store/artwork/raw-screenshots/android/fr-FR/02-dashcam.png",
-      "source_sha256": "f93af78fb895e4081bd1049ea419ea6754c3f892866c6bc63140ffc67d537336",
-      "output_sha256": "a680bf8bc096bbcda6c5cba7128b26b19cec1dbbf14b20bbcd7b7b269f7de350",
+      "source_sha256": "7ce0f0123dcf3f4475f5383c3908936fb83b726c77d8c2bab9b4a025744b4af3",
+      "output_sha256": "6fdb8a34b1fafc9daa237d37d9e3028bb39458a14dfe332d7ac8327b6adceb1c",
       "width": 1920,
       "height": 1080,
       "content": "User-requested marketing composition: complete native demonstration UI with a genuine recorded Dashcam frame placed in its empty camera viewport. Not a live capture of the depicted session. No synthetic road imagery or recognition result.",
@@ -756,7 +756,7 @@
         "preserved": "All native pixels outside the camera pane, its border, caption capsules and non-black UI pixels (including Done). Raw source capture remains unchanged.",
         "changed_native_pixels": 652370,
         "replaced_native_pixels": 652370,
-        "composed_native_sha256": "e4b1727238434ec4a20478e2056339df751cc93f3e4ef2a0a9883d3558bc05d1",
+        "composed_native_sha256": "fe560022eefd09ebf3f9b8b4bec411195ae127087320c10fb90fea137b24c106",
         "native_placement": {
           "x": 422,
           "y": 410,
@@ -773,27 +773,27 @@
       "demonstration_speed_kmh": 27
     },
     "store/android/listing/fr-FR/phone-screenshots/05-panoramax-upload.png": {
-      "source": "store/artwork/raw-screenshots/android/en-US/05-panoramax-upload.png",
-      "source_sha256": "be0d43a2495e89f501ce189dd7d73382c30631c4bce5b5f340e71357bbfc8a56",
-      "output_sha256": "af8d9129f839e911aea7e6e333b9c94e6bb76e59bdcee2319f70baef11f676dd",
+      "source": "store/artwork/raw-screenshots/android/fr-FR/05-panoramax-upload-1.5.png",
+      "source_sha256": "08ab9eedf35b62e7e36bb633ed70ebf97c3306725620335f1db5625fb35ffd29",
+      "output_sha256": "7790e0aadf8c32e7835c566da78b0d27eebf96485fcfee7044dc952e026495a7",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
-      "source_locale": "en-US",
-      "notes": "Retained native gallery showing a selected synthetic test photo and upload control. English UI. No completed upload; Android upload is disabled without a connected account."
+      "notes": "Localized native 1.5 gallery of one selected test image. A sample road photograph was loaded into the isolated capture fixture.",
+      "origin": "store/artwork/source/real-dashcam-5.5s.png"
     },
     "store/android/listing/fr-FR/phone-screenshots/06-reference-signs-DE.png": {
-      "source": "store/reference-screenshots/android/fr-FR/signs/DE.png",
-      "source_sha256": "22a80981ec7cd451f0be52bc6b747064147665505bb952da15540f168b36f51a",
-      "output_sha256": "1c5b4062a42b5075be5f546fd3f3ffa7add4596fab49721ce2db75099ce8cb3a",
+      "source": "store/reference-screenshots/android/fr-FR/signs/DE-1.5.png",
+      "source_sha256": "7d140b474ffa99be0c472de3aa88a48ca50bbc68a2c453074baa50d130b4a5bf",
+      "output_sha256": "0f514cdb2b8c80614e6fe8e5cd3b3d044386d281a753a5f0fe6f1df95b03147c",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result."
     },
     "store/android/listing/nl-NL/phone-screenshots/02-live-assistance.png": {
       "source": "store/artwork/raw-screenshots/android/nl-NL/04-traffic-signs.png",
-      "source_sha256": "4cba881eadbf6c001248c4120af4dde4c576c2165149c0b647ab8054ff5532de",
-      "output_sha256": "8e0235ffedbf268cb60a9b8efa65175a031e83a89e00770ef4f6a26b5176cc57",
+      "source_sha256": "ba62cb20da5164b61c9b79aa50a83407be405fc443c1f1fde7babeea25a429c7",
+      "output_sha256": "5c2488a9887d71365ab8628c8deb8edf5b41293e48ece4fbbf7155cd0055c149",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
@@ -801,8 +801,8 @@
     },
     "store/android/listing/nl-NL/phone-screenshots/03-fine-calculation.png": {
       "source": "store/artwork/raw-screenshots/android/nl-NL/05-france-fine.png",
-      "source_sha256": "24abf880bc5420770dec4ea7f5d71229c5b177f0b40f8bdc54477109d24a6731",
-      "output_sha256": "a40c5a401cb30b687abdc844e2a190fa0e947082d330d7466512770e37ddc0f7",
+      "source_sha256": "7716cb68a08e4623961657c1bc6f7eecb87cef964a80660d82208fda8dc3dee9",
+      "output_sha256": "1dabca02bb3eafec7751a11236d5d5cea813c582fcf8e987615884006ce7ef33",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
@@ -865,27 +865,27 @@
       "demonstration_speed_kmh": 27
     },
     "store/android/listing/nl-NL/phone-screenshots/05-panoramax-upload.png": {
-      "source": "store/artwork/raw-screenshots/android/en-US/05-panoramax-upload.png",
-      "source_sha256": "be0d43a2495e89f501ce189dd7d73382c30631c4bce5b5f340e71357bbfc8a56",
-      "output_sha256": "08b2ea7273f411f7a7c289e91458a64feb34806e7d76998e940f85744807e26a",
+      "source": "store/artwork/raw-screenshots/android/nl-NL/05-panoramax-upload-1.5.png",
+      "source_sha256": "d72b71905413f08a493692a1d1428681327ccda7af612d821c9420b50ce3b477",
+      "output_sha256": "db9c61931a7ce9685c735c7cd6532428f64d3a3d8c47e653e60294a5f1ab5491",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
-      "source_locale": "en-US",
-      "notes": "Retained native gallery showing a selected synthetic test photo and upload control. English UI. No completed upload; Android upload is disabled without a connected account."
+      "notes": "Localized native 1.5 gallery of one selected test image. A sample road photograph was loaded into the isolated capture fixture.",
+      "origin": "store/artwork/source/real-dashcam-5.5s.png"
     },
     "store/android/listing/nl-NL/phone-screenshots/06-reference-signs-DE.png": {
-      "source": "store/reference-screenshots/android/nl-NL/signs/DE.png",
-      "source_sha256": "8ad771f71803e2ceda2542944ccc5afe2edc6e1fd9d910998bafb9ff83726376",
-      "output_sha256": "38741661297306673571796a6e78eb321129653ab19de163fdbdef739e34b330",
+      "source": "store/reference-screenshots/android/nl-NL/signs/DE-1.5.png",
+      "source_sha256": "3e50e1731470f76e2ab741a65b77fc7f454acc3844346d369cfea2cf8d28e188",
+      "output_sha256": "6879962341c496853929d3cc538648ec6277d626eae4185863473dfb04d7d028",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result."
     },
     "store/android/listing/es-ES/phone-screenshots/02-live-assistance.png": {
       "source": "store/artwork/raw-screenshots/android/es-ES/04-traffic-signs.png",
-      "source_sha256": "4cba881eadbf6c001248c4120af4dde4c576c2165149c0b647ab8054ff5532de",
-      "output_sha256": "576328bad9989d96c1c1895f6e57a0f0fd2c56732d90739c4427ca12434bab7f",
+      "source_sha256": "ba62cb20da5164b61c9b79aa50a83407be405fc443c1f1fde7babeea25a429c7",
+      "output_sha256": "5fc898236ac91e02e0097b69997c569dd49fdf9f7f845922c850acdfbcf8f08c",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
@@ -893,8 +893,8 @@
     },
     "store/android/listing/es-ES/phone-screenshots/03-fine-calculation.png": {
       "source": "store/artwork/raw-screenshots/android/es-ES/05-france-fine.png",
-      "source_sha256": "e9eadda9657aea57dd8736bf90608529e603731f3709cca6310c1eb49868a30d",
-      "output_sha256": "eddaf0b6dc6e185ac028410419ed06f11f9ac691ac0c8c9da836c701e01d5f84",
+      "source_sha256": "e087fca888ece6f60df50c9485fa9093084ef8394ee4a9699350c2c89c1800de",
+      "output_sha256": "d2e97e0cc1313c1256c6505b551b0958f324985b8ffee99a142d7dc2c1b0dd5b",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
@@ -957,27 +957,27 @@
       "demonstration_speed_kmh": 27
     },
     "store/android/listing/es-ES/phone-screenshots/05-panoramax-upload.png": {
-      "source": "store/artwork/raw-screenshots/android/en-US/05-panoramax-upload.png",
-      "source_sha256": "be0d43a2495e89f501ce189dd7d73382c30631c4bce5b5f340e71357bbfc8a56",
-      "output_sha256": "456b1c1e2ff5b88d7827d821b9dacad93703ebeb45f544f784dafd6d39af786c",
+      "source": "store/artwork/raw-screenshots/android/es-ES/05-panoramax-upload-1.5.png",
+      "source_sha256": "f75f9c12f0c1179bb147db2dd5c9e6b0babda5023c4bebc74cefecbb94369611",
+      "output_sha256": "9f209c5df051d3ecd3c81b0864c5e2bfaf739edc541e1d5d13ce35891b6fbb9d",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
-      "source_locale": "en-US",
-      "notes": "Retained native gallery showing a selected synthetic test photo and upload control. English UI. No completed upload; Android upload is disabled without a connected account."
+      "notes": "Localized native 1.5 gallery of one selected test image. A sample road photograph was loaded into the isolated capture fixture.",
+      "origin": "store/artwork/source/real-dashcam-5.5s.png"
     },
     "store/android/listing/es-ES/phone-screenshots/06-reference-signs-DE.png": {
-      "source": "store/reference-screenshots/android/es-ES/signs/DE.png",
-      "source_sha256": "0d49c2a53fabb74be521f909fd08f9a7b323616123210a306229b2d12e961795",
-      "output_sha256": "b93a542c96fc23b622cfa9c56b5d6873e0a90895bf10c7dff81b4739d9f880f1",
+      "source": "store/reference-screenshots/android/es-ES/signs/DE-1.5.png",
+      "source_sha256": "6570a39ccf45a480471a2a2f9a41b080d1d538ab8aec274de098d713e9e16784",
+      "output_sha256": "0293032a48dd15cfe69572788af6ce21f2dc27b0c61f0c4ff20548090915896e",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result."
     },
     "store/android/listing/it-IT/phone-screenshots/02-live-assistance.png": {
       "source": "store/artwork/raw-screenshots/android/it-IT/04-traffic-signs.png",
-      "source_sha256": "4cba881eadbf6c001248c4120af4dde4c576c2165149c0b647ab8054ff5532de",
-      "output_sha256": "0c5eada7d4c7a68036d9c1ed7271f3b3fc02d77d81e2ced236ec5b9f6c5ce517",
+      "source_sha256": "ba62cb20da5164b61c9b79aa50a83407be405fc443c1f1fde7babeea25a429c7",
+      "output_sha256": "27f03cb677c24003699aff3d28da9d509fdb5ab2aeaf4e3ea5545d4ad08870b8",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
@@ -985,8 +985,8 @@
     },
     "store/android/listing/it-IT/phone-screenshots/03-fine-calculation.png": {
       "source": "store/artwork/raw-screenshots/android/it-IT/05-france-fine.png",
-      "source_sha256": "48132523b4a5055365e3370972cf7bac088f267574fd4d059870127253e93f2f",
-      "output_sha256": "aa070a2d41c5ea1df575103060f89cd60653a73c07f3cbaa6d745712bec9b861",
+      "source_sha256": "2e59c14ad82c3528e7ceaba5d7830636e5efeba9c95825b1a28c9d055f9e12a5",
+      "output_sha256": "801394446ec79114be146c24f085c4dc55233854ad2521363c20f4e892733f13",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
@@ -1049,27 +1049,27 @@
       "demonstration_speed_kmh": 27
     },
     "store/android/listing/it-IT/phone-screenshots/05-panoramax-upload.png": {
-      "source": "store/artwork/raw-screenshots/android/en-US/05-panoramax-upload.png",
-      "source_sha256": "be0d43a2495e89f501ce189dd7d73382c30631c4bce5b5f340e71357bbfc8a56",
-      "output_sha256": "1d4e98767db1540609806ff7d493cd74e15f46255f04cd72ce3e0bf83c4b6455",
+      "source": "store/artwork/raw-screenshots/android/it-IT/05-panoramax-upload-1.5.png",
+      "source_sha256": "5479f31f7b930a124c74f04d0115b301e9abb5f6a1b467b4b2c8fef4f1b33a2b",
+      "output_sha256": "7bb20321952bf8ade9ac7f6641f7d8042ffe4ecb81a51177f5299a03c6b12076",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
-      "source_locale": "en-US",
-      "notes": "Retained native gallery showing a selected synthetic test photo and upload control. English UI. No completed upload; Android upload is disabled without a connected account."
+      "notes": "Localized native 1.5 gallery of one selected test image. A sample road photograph was loaded into the isolated capture fixture.",
+      "origin": "store/artwork/source/real-dashcam-5.5s.png"
     },
     "store/android/listing/it-IT/phone-screenshots/06-reference-signs-DE.png": {
-      "source": "store/reference-screenshots/android/it-IT/signs/DE.png",
-      "source_sha256": "f31ccdda5a2d6240b99ecb5641846da1dc4194b20c17ca0bd4a6a78653b4ea0f",
-      "output_sha256": "926a6a976bc7b11f1bea5048080f8c22578cc3fe56168b39244e808ff65d8a38",
+      "source": "store/reference-screenshots/android/it-IT/signs/DE-1.5.png",
+      "source_sha256": "319c6a76e6ba465fd6a4616a07dfeea8f397db1002b1b97f6919a81a83abc9df",
+      "output_sha256": "634191a82a7a705478da2ab8c02d8983d8e3aab6da1d01cae0ef5ba944e21a96",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result."
     },
     "store/android/listing/pl-PL/phone-screenshots/02-live-assistance.png": {
       "source": "store/artwork/raw-screenshots/android/pl-PL/04-traffic-signs.png",
-      "source_sha256": "4cba881eadbf6c001248c4120af4dde4c576c2165149c0b647ab8054ff5532de",
-      "output_sha256": "467a33778ede8eebd5444a281581440696eb6da62b329175d4c1442ef900a319",
+      "source_sha256": "ba62cb20da5164b61c9b79aa50a83407be405fc443c1f1fde7babeea25a429c7",
+      "output_sha256": "78fd9a7af2344cbc6ddbdd61b00a93aea7bd7b9c151703e3997c1db9f6eb4c72",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
@@ -1077,8 +1077,8 @@
     },
     "store/android/listing/pl-PL/phone-screenshots/03-fine-calculation.png": {
       "source": "store/artwork/raw-screenshots/android/pl-PL/05-france-fine.png",
-      "source_sha256": "48132523b4a5055365e3370972cf7bac088f267574fd4d059870127253e93f2f",
-      "output_sha256": "3b80202b92315df7a2a406fa84b233e729730ab2a6d8101ab9b4be8b44b7d29f",
+      "source_sha256": "ad812ee02c4c2ce24edfe399b8fe4a5893b0454db04478b04b117876a7848c15",
+      "output_sha256": "e984cd583bc4179739e84392c8db1e406e4ac6deed9cd6889a7f68a5a312d18f",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
@@ -1141,27 +1141,27 @@
       "demonstration_speed_kmh": 27
     },
     "store/android/listing/pl-PL/phone-screenshots/05-panoramax-upload.png": {
-      "source": "store/artwork/raw-screenshots/android/en-US/05-panoramax-upload.png",
-      "source_sha256": "be0d43a2495e89f501ce189dd7d73382c30631c4bce5b5f340e71357bbfc8a56",
-      "output_sha256": "901e55513605ee6186ff627fed41f7362cc8835534ef971fbfc61f238a9ae0f6",
+      "source": "store/artwork/raw-screenshots/android/pl-PL/05-panoramax-upload-1.5.png",
+      "source_sha256": "c6afd117d5c4ff82704b981117c056ff6f05545727498f43c842921c1a9ad451",
+      "output_sha256": "d7062221c298385c9d1dab10d283c2be431a2c671d766cc63b85aff75fe39446",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
-      "source_locale": "en-US",
-      "notes": "Retained native gallery showing a selected synthetic test photo and upload control. English UI. No completed upload; Android upload is disabled without a connected account."
+      "notes": "Localized native 1.5 gallery of one selected test image. A sample road photograph was loaded into the isolated capture fixture.",
+      "origin": "store/artwork/source/real-dashcam-5.5s.png"
     },
     "store/android/listing/pl-PL/phone-screenshots/06-reference-signs-DE.png": {
-      "source": "store/reference-screenshots/android/pl-PL/signs/DE.png",
-      "source_sha256": "0b004b7f4422f1de478a471d5e3cc46589d5c78306c4a080eaf9e6426eddd53d",
-      "output_sha256": "8adfc6ee86226686c26752c7fd9e8843ef1a753bab667956532be20f7540b71a",
+      "source": "store/reference-screenshots/android/pl-PL/signs/DE-1.5.png",
+      "source_sha256": "0db60db4542fc224affb850e05a12b6a2a549c89e314779938e471021bb7b891",
+      "output_sha256": "6869bd14aac9c16de4acecc3e85a1e717886dcf139d4ce57d8f447075fcbf388",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result."
     },
     "store/android/listing/pt-BR/phone-screenshots/02-live-assistance.png": {
       "source": "store/artwork/raw-screenshots/android/pt-BR/04-traffic-signs.png",
-      "source_sha256": "4cba881eadbf6c001248c4120af4dde4c576c2165149c0b647ab8054ff5532de",
-      "output_sha256": "5932f77c74d0679d3545d6398f77574e4852a2ee5a6dc044dbd5866909cf6b0f",
+      "source_sha256": "ba62cb20da5164b61c9b79aa50a83407be405fc443c1f1fde7babeea25a429c7",
+      "output_sha256": "a0cbb071cddf7f76bfcf09e5c9976c3ef2bf32fe2584706f46b305da5a13ed69",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
@@ -1169,8 +1169,8 @@
     },
     "store/android/listing/pt-BR/phone-screenshots/03-fine-calculation.png": {
       "source": "store/artwork/raw-screenshots/android/pt-BR/05-france-fine.png",
-      "source_sha256": "8970066e092bf81731bf6db097608e7870aa5dad2d65c6b77541432103edeccf",
-      "output_sha256": "6c6d07ca124e6289fe075b16735bc144c741a1f0fd353c44efe9f1addf2cd1d7",
+      "source_sha256": "3f04dde8f82db8bf386466c9fc88c13a68eedff592ec5bf4856c933bde549037",
+      "output_sha256": "1957ade65357c244155a927363d4d8c20e03b9c4ae6580795bdc653ccb10b807",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
@@ -1178,8 +1178,8 @@
     },
     "store/android/listing/pt-BR/phone-screenshots/04-dashcam.png": {
       "source": "store/artwork/raw-screenshots/android/pt-BR/02-dashcam.png",
-      "source_sha256": "1a9b9daf9b2bd2a9bddef728d72cb03180ac37b01017f527b07f08582fdf4acd",
-      "output_sha256": "25ea9b9c0c8f7793cffcb56d4d98c4fad947fc04f9ca9acaf0ff4d761e2e48c1",
+      "source_sha256": "b27a11ac8d93a52b1da08fa9a9edaa19d041c72a2f8e5e2df108783f3feb2b09",
+      "output_sha256": "c6949c00a5f97d1f45f8309a4989b4d544773dcda6d66c848bb2515d833ff1ee",
       "width": 1920,
       "height": 1080,
       "content": "User-requested marketing composition: complete native demonstration UI with a genuine recorded Dashcam frame placed in its empty camera viewport. Not a live capture of the depicted session. No synthetic road imagery or recognition result.",
@@ -1216,7 +1216,7 @@
         "preserved": "All native pixels outside the camera pane, its border, caption capsules and non-black UI pixels (including Done). Raw source capture remains unchanged.",
         "changed_native_pixels": 675972,
         "replaced_native_pixels": 675972,
-        "composed_native_sha256": "472bda7cd09f9ef4e10266e18139564c83cc7914c9acf865bbba72ee8d638c82",
+        "composed_native_sha256": "c304030f9d46095b4c60aaad64736eb491b070464623dcdb8948b8d7c386c4cb",
         "native_placement": {
           "x": 422,
           "y": 410,
@@ -1233,27 +1233,27 @@
       "demonstration_speed_kmh": 27
     },
     "store/android/listing/pt-BR/phone-screenshots/05-panoramax-upload.png": {
-      "source": "store/artwork/raw-screenshots/android/en-US/05-panoramax-upload.png",
-      "source_sha256": "be0d43a2495e89f501ce189dd7d73382c30631c4bce5b5f340e71357bbfc8a56",
-      "output_sha256": "4b70becae0e16008be10af0b3693e04d971ca7fd90fef0ba05f150127238a1a9",
+      "source": "store/artwork/raw-screenshots/android/pt-BR/05-panoramax-upload-1.5.png",
+      "source_sha256": "c46c7498b0afce4c152006edc15c17de6d5994a141510e0a6fd3b3aef8f73b6f",
+      "output_sha256": "8b1066e3bf896a5aaf8973c36952c1cfda78447b29078da0e62b268c00a5d177",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
-      "source_locale": "en-US",
-      "notes": "Retained native gallery showing a selected synthetic test photo and upload control. English UI. No completed upload; Android upload is disabled without a connected account."
+      "notes": "Localized native 1.5 gallery of one selected test image. A sample road photograph was loaded into the isolated capture fixture.",
+      "origin": "store/artwork/source/real-dashcam-5.5s.png"
     },
     "store/android/listing/pt-BR/phone-screenshots/06-reference-signs-DE.png": {
-      "source": "store/reference-screenshots/android/pt-BR/signs/DE.png",
-      "source_sha256": "7ee599c987d6dd8b4882c473b5e49ef63bbaab1d466d01e61f9aa3b31210703e",
-      "output_sha256": "829ffc6f4efaa91d7b273202eb97066994155311d580e57090c7a39db6e41dc7",
+      "source": "store/reference-screenshots/android/pt-BR/signs/DE-1.5.png",
+      "source_sha256": "55e6a79fb84226de1bbd7e3fcc89f7ed999a4a9a237012ebcaf928330b7e4612",
+      "output_sha256": "c39b22d19e52fc3ec2a24dfded9b0a1cd047ba46777f8e8a4c413d5d6e278843",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result."
     },
     "store/android/listing/sv-SE/phone-screenshots/02-live-assistance.png": {
       "source": "store/artwork/raw-screenshots/android/sv-SE/04-traffic-signs.png",
-      "source_sha256": "4cba881eadbf6c001248c4120af4dde4c576c2165149c0b647ab8054ff5532de",
-      "output_sha256": "c4621009a2a615a275006c5851cd286ed7ec4ea4e1bb7829f7ecfa7c8dd08685",
+      "source_sha256": "ba62cb20da5164b61c9b79aa50a83407be405fc443c1f1fde7babeea25a429c7",
+      "output_sha256": "c071519998a75572eb23a7c556af773e432425ea4f3e1003119851a478238a6f",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
@@ -1261,8 +1261,8 @@
     },
     "store/android/listing/sv-SE/phone-screenshots/03-fine-calculation.png": {
       "source": "store/artwork/raw-screenshots/android/sv-SE/05-france-fine.png",
-      "source_sha256": "b5a58b32485dc7175e4056560a9a8c2a8ee0886b152173df605ce3f411ba2ff8",
-      "output_sha256": "c5ae7d1d89fe362ed65ad2f447dd79038f0f18d0ef6547f8350dca9afaa34c43",
+      "source_sha256": "bca9a8544d784b35d79a0d81359ade4ca017b1b923a2d2adcbdcb11892055adc",
+      "output_sha256": "e5ef38d53be3e123c566cc74358da8855e3c623a18e3f8318270bbebe08dfb0c",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
@@ -1325,19 +1325,19 @@
       "demonstration_speed_kmh": 27
     },
     "store/android/listing/sv-SE/phone-screenshots/05-panoramax-upload.png": {
-      "source": "store/artwork/raw-screenshots/android/en-US/05-panoramax-upload.png",
-      "source_sha256": "be0d43a2495e89f501ce189dd7d73382c30631c4bce5b5f340e71357bbfc8a56",
-      "output_sha256": "ec3cead7fbfbf18ab877b9846b75b65fd4961eb0522c5eb5898386eb56eb2a63",
+      "source": "store/artwork/raw-screenshots/android/sv-SE/05-panoramax-upload-1.5.png",
+      "source_sha256": "1a3d7331a2ee08b49edb699ff8d3b778a3097a9cfabbfab6b03e5eff2c960aa7",
+      "output_sha256": "b7b30032a759784bdf4ea37e092e0cd57a226d9a63ffa3bae338d952bec3227e",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result.",
-      "source_locale": "en-US",
-      "notes": "Retained native gallery showing a selected synthetic test photo and upload control. English UI. No completed upload; Android upload is disabled without a connected account."
+      "notes": "Localized native 1.5 gallery of one selected test image. A sample road photograph was loaded into the isolated capture fixture.",
+      "origin": "store/artwork/source/real-dashcam-5.5s.png"
     },
     "store/android/listing/sv-SE/phone-screenshots/06-reference-signs-DE.png": {
-      "source": "store/reference-screenshots/android/sv-SE/signs/DE.png",
-      "source_sha256": "8ec83d83ac4ce3ee57b20ff8959152bf59f6d0fb55035b26baf2c83f02a11034",
-      "output_sha256": "d5dd98a5207de74cb4f1dda064d0e2663a0c53e2051fa08e31da715b1519cf5a",
+      "source": "store/reference-screenshots/android/sv-SE/signs/DE-1.5.png",
+      "source_sha256": "a8952e6f611a282786dc0fc176ea3f95a255552e59c2a358896ce826eb794b9d",
+      "output_sha256": "2dc287c2bc71502dabc07be7730a850dc9ef00e99b51f5274ca2271c02f49e92",
       "width": 1080,
       "height": 1920,
       "content": "Complete native demonstration capture, proportionally scaled. No synthetic road preview or recognition result."

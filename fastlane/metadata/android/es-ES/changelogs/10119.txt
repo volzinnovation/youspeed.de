@@ -1,0 +1,1 @@
+Novedades de la versión 1.5. Lleva un diario de trayectos privado y opcional en el móvil. Los mapas sin conexión ocupan menos espacio. Se ha actualizado el reconocimiento de señales alemanas. Consulta el próximo límite cuando esté disponible en el mapa y las fuentes y licencias en Información. Consulta el tiempo restante estimado mientras se comprueban los mapas sin conexión.

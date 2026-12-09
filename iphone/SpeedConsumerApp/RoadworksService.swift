@@ -5,7 +5,6 @@ import SwiftUI
 
 /// Independent public-data download. No location or installation identity is sent.
 @MainActor final class RoadworksService: ObservableObject {
-    static let shared = RoadworksService()
     @Published private(set) var enabled: Bool
     @Published private(set) var status = "off"
     @Published private(set) var card: RoadworksRelevance.Card?
@@ -307,8 +306,8 @@ private func roadworksValidityText(_ feature: RoadworksAdvisory.Feature) -> Stri
 
 struct RoadworksSettingsSection: View {
     @ObservedObject private var service: RoadworksService
-    @MainActor init(service: RoadworksService? = nil) {
-        _service = ObservedObject(wrappedValue: service ?? .shared)
+    @MainActor init(service: RoadworksService) {
+        _service = ObservedObject(wrappedValue: service)
     }
     var body: some View {
         Section(roadworksText("Live road advisories", "Live-Verkehrsmeldungen", "Signalements routiers en direct", "Actuele verkeersmeldingen")) {
@@ -353,8 +352,8 @@ struct RoadworksSettingsSection: View {
 
 struct RoadworksDrivingAdvisoryView: View {
     @ObservedObject private var service: RoadworksService
-    @MainActor init(service: RoadworksService? = nil) {
-        _service = ObservedObject(wrappedValue: service ?? .shared)
+    @MainActor init(service: RoadworksService) {
+        _service = ObservedObject(wrappedValue: service)
     }
     var body: some View {
         if let card = service.card {

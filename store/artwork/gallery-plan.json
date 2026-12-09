@@ -36,15 +36,14 @@
       },
       {
         "file": "05-panoramax-upload.png",
-        "source": "store/artwork/raw-screenshots/apple/en-US/05-panoramax-upload.png",
+        "source": "store/artwork/raw-screenshots/apple/{locale}/05-panoramax-upload-1.5.png",
         "caption": "panoramax",
-        "source_locale": "en-US",
-        "notes": "Retained native gallery showing a selected synthetic test photo and upload control. English UI. No completed upload; Android upload is disabled without a connected account.",
-        "origin": "iphone/SpeedConsumerApp/Assets.xcassets/onboarding-photo-review.imageset/onboarding-photo-review.png"
+        "notes": "Localized native 1.5 gallery of one selected test image. A sample road photograph was loaded into the isolated capture fixture.",
+        "origin": "store/artwork/source/real-dashcam-5.5s.png"
       },
       {
         "file": "06-reference-signs-DE.png",
-        "source": "store/reference-screenshots/apple/{locale}/signs/DE.png",
+        "source": "store/reference-screenshots/apple/{locale}/signs/DE-1.5.png",
         "reference_country": "DE"
       }
     ],
@@ -75,15 +74,14 @@
       },
       {
         "file": "05-panoramax-upload.png",
-        "source": "store/artwork/raw-screenshots/android/en-US/05-panoramax-upload.png",
+        "source": "store/artwork/raw-screenshots/android/{locale}/05-panoramax-upload-1.5.png",
         "caption": "panoramax",
-        "source_locale": "en-US",
-        "notes": "Retained native gallery showing a selected synthetic test photo and upload control. English UI. No completed upload; Android upload is disabled without a connected account.",
-        "origin": "android/app/src/main/res/drawable-nodpi/onboarding_photo_review.png"
+        "notes": "Localized native 1.5 gallery of one selected test image. A sample road photograph was loaded into the isolated capture fixture.",
+        "origin": "store/artwork/source/real-dashcam-5.5s.png"
       },
       {
         "file": "06-reference-signs-DE.png",
-        "source": "store/reference-screenshots/android/{locale}/signs/DE.png",
+        "source": "store/reference-screenshots/android/{locale}/signs/DE-1.5.png",
         "reference_country": "DE"
       }
     ]

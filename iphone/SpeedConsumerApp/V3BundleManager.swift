@@ -290,7 +290,8 @@ actor V3BundleManager {
         if !fileManager.fileExists(atPath: dir.path) {
             try fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
         }
-        return dir
+        // Resolve sandbox aliases before appending generation paths that do not exist yet.
+        return dir.resolvingSymlinksInPath().standardizedFileURL
     }
 
     private func stateFileURL() throws -> URL {
@@ -1081,7 +1082,7 @@ actor V3BundleManager {
                 onProgress,
                 stage: .validating,
                 detail: "Checking downloaded database schema",
-                completedBytes: manifest.db.bytes,
+                completedBytes: 0,
                 totalBytes: manifest.db.bytes
             )
             // Full-file SHA256 was already validated during download/assembly.
@@ -2889,12 +2890,16 @@ actor V3BundleManager {
         }
 
         var hasher = SHA256()
-        while true {
-            let chunk = inHandle.readData(ofLength: 8 * 1024 * 1024)
-            if chunk.isEmpty {
-                break
+        var hasMoreBytes = true
+        while hasMoreBytes {
+            // Release Foundation buffers between reads, even for multi-GB bundles.
+            hasMoreBytes = try autoreleasepool {
+                guard let chunk = try inHandle.read(upToCount: 4 * 1024 * 1024), !chunk.isEmpty else {
+                    return false
+                }
+                hasher.update(data: chunk)
+                return true
             }
-            hasher.update(data: chunk)
         }
         let digest = hasher.finalize()
         return digest.map { String(format: "%02x", $0) }.joined()
