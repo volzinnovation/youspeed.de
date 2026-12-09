@@ -1,5 +1,7 @@
 Jedź bezpiecznie. Towarzysz dla Twojego auta.
 
+Nowości w wersji 1.5. Możesz prowadzić prywatny dziennik przejazdów na telefonie. Mapy offline zajmują mniej miejsca. Zaktualizowano rozpoznawanie znaków niemieckich. Kolejny limit prędkości pojawia się, gdy pozwalają na to dane mapy. Źródła i licencje znajdziesz w sekcji Informacje.
+
 YouSpeed zmienia smartfon w asystenta jazdy dla każdego auta, niezależnie od jego wieku. Obserwuj ograniczenia, słuchaj ostrzeżeń i nagrywaj przejazdy. Bez systemu wbudowanego w samochód.
 
 ROZPOZNAWAJ ZNAKI. ZACHOWAJ UWAGĘ NA DRODZE.
@@ -15,7 +17,7 @@ MAPY BEZ STAŁEGO POŁĄCZENIA.
 Pobierz mapy przed wyjazdem. Mapy i informacje krajowe obejmują Niemcy, Francję, Szwajcarię, Belgię i Holandię.
 
 TWOJE AUTO. TWOJA PRYWATNOŚĆ.
-Funkcje jazdy nie wymagają konta. Bez reklamowych i śledzących SDK. Koryguj limity głosem na obsługiwanych urządzeniach i w obsługiwanych językach. Sprawdź zdjęcia ulic przed opcjonalnym przesłaniem do Panoramax.
+Funkcje jazdy nie wymagają konta. Bez reklamowych i śledzących SDK. Sprawdź zdjęcia ulic przed opcjonalnym przesłaniem do Panoramax.
 
 Skonfiguruj YouSpeed na postoju. Rozpoznawanie może pominąć lub błędnie odczytać znaki; dostępność zależy od zainstalowanego modelu kraju i urządzenia. Zasięg map i informacje o karach różnią się w zależności od kraju. Znaki, przepisy i oficjalne decyzje są wiążące. YouSpeed nie gwarantuje obowiązującego limitu ani skutków prawnych.
 

@@ -4,7 +4,11 @@ package de.youspeed.android.alpha
 
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.Lifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Checkbox
 
@@ -18,6 +22,7 @@ import androidx.core.content.res.ResourcesCompat
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -48,14 +53,17 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -77,6 +85,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.WifiOff
@@ -117,12 +126,15 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
@@ -143,11 +155,14 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.testTag as semanticsTestTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
@@ -197,6 +212,8 @@ private val CITY_BADGE_HORIZONTAL_PADDING = 12.dp
 private val CITY_BADGE_VERTICAL_PADDING = 8.dp
 private val LOCATION_SLOT_MIN_HEIGHT = 84.dp
 private val CONTROL_BUTTON_DIAMETER = 48.dp
+private const val DASHBOARD_CONTROL_COUNT = 7
+private val DASHBOARD_CONTROL_ROW_SPACING = 4.dp
 private val TrafficSignFontFamily = FontFamily(
     Font(R.font.u_din_1451_mittelschrift_regular, weight = FontWeight.Normal),
 )
@@ -215,11 +232,13 @@ internal fun ConsumerApp(controller: ConsumerSessionController, reviewPrompt: Ap
     val ui = controller.uiState
     SignCollectionConsentDialog(controller.signCollection)
     var openSettings by rememberSaveable { mutableStateOf(false) }
+    var settingsStartAtJournal by rememberSaveable {mutableStateOf(false)}
     var openDataManager by rememberSaveable { mutableStateOf(false) }
     val dataManagerSavedState = rememberSaveableStateHolder()
     var openLegal by rememberSaveable { mutableStateOf(false) }
     var openDebug by rememberSaveable { mutableStateOf(false) }
     var openLocalRecordings by rememberSaveable { mutableStateOf(false) }
+    var openTrips by rememberSaveable { mutableStateOf(false) }
     var openPanoramaxGallery by rememberSaveable { mutableStateOf(false) }
 
     val reviewActivity = LocalContext.current as? ComponentActivity
@@ -231,7 +250,7 @@ internal fun ConsumerApp(controller: ConsumerSessionController, reviewPrompt: Ap
                 latest.startupDataState == StartupDataState.READY && !controller.shouldPresentOnboarding() &&
                 ConsumerMainScreenLogic.hasUsableGpsFix(latest),
             reviewActivity?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true,
-            openSettings || openDataManager || openLegal || openDebug || openLocalRecordings || openPanoramaxGallery ||
+            openTrips || openSettings || openDataManager || openLegal || openDebug || openLocalRecordings || openPanoramaxGallery ||
                 controller.calibrationVisible || ConsumerMainScreenLogic.isInSpeedCaptureMode(latest) ||
                 latest.dashcamButtonActionPending || latest.dashcamButtonActionError != null)
     })
@@ -254,6 +273,7 @@ internal fun ConsumerApp(controller: ConsumerSessionController, reviewPrompt: Ap
     LaunchedEffect(ui.drivingControlsAllowed) {
         if (!ui.drivingControlsAllowed) {
             openSettings = false
+            openTrips = false
             openLegal = false
             openDebug = false
             openLocalRecordings = false
@@ -262,8 +282,10 @@ internal fun ConsumerApp(controller: ConsumerSessionController, reviewPrompt: Ap
             controller.setSettingsVisible(false)
         }
     }
-    LaunchedEffect(ui.stationarySpeedObservedAt, ui.trafficSignRecognitionEnabled) {
+    LaunchedEffect(ui.stationarySpeedObservedAt, ui.trafficSignRecognitionEnabled, ui.phoneIsFlat) {
         controller.prepareVisionDismissalPermissionIfNeeded()
+        val stationary = ui.phoneIsFlat || (ui.drivingControlsAllowed && ui.currentSpeedKmh == 0.0 && ui.stationarySpeedObservedAt?.let { java.time.Duration.between(it, Instant.now()).seconds in 0..3 } == true)
+        if (!stationary) openTrips = false
     }
     SideEffect { controller.setSettingsVisible(openSettings && ui.drivingControlsAllowed) }
     DisposableEffect(controller) {
@@ -271,10 +293,14 @@ internal fun ConsumerApp(controller: ConsumerSessionController, reviewPrompt: Ap
     }
     val showSettings = {
         controller.setSettingsVisible(true)
+        settingsStartAtJournal=false
         openSettings = true
     }
 
     val showingOnboarding = controller.shouldPresentOnboarding()
+    LaunchedEffect(ui.appScreenshotState, ui.startupLogReviewState, showingOnboarding, ui.startupDataState) {
+        if(ui.appScreenshotState==null && ui.startupLogReviewState==StartupLogReviewState.COMPLETE && !showingOnboarding) controller.startJournalDrivingUse()
+    }
     LaunchedEffect(ui.startupDataState, ui.appScreenshotState, showingOnboarding, ui.drivingControlsAllowed) {
         if (showingOnboarding && ui.drivingControlsAllowed) {
             controller.pauseDrivingForOnboarding()
@@ -299,11 +325,13 @@ internal fun ConsumerApp(controller: ConsumerSessionController, reviewPrompt: Ap
                     MainScreen(
                         controller = controller,
                         ui = ui,
+                        presentationVisible = !openTrips && !openSettings && !openLegal && !openDebug && !openLocalRecordings && !openPanoramaxGallery && !controller.calibrationVisible,
                         onOpenSettings = { controller.performButtonAction(showSettings) },
                         onOpenCalibration = { controller.performButtonAction(controller::beginVisualCalibration) },
                         onOpenLegal = { controller.performButtonAction { openLegal = true } },
                         onOpenDebug = { controller.performButtonAction { openDebug = true } },
                         onTogglePanoramaxCapture = { controller.performButtonAction(controller::togglePanoramaxCapture) },
+                        onOpenTrips = { controller.performButtonAction { if (ui.phoneIsFlat || (ui.currentSpeedKmh == 0.0 && ui.stationarySpeedObservedAt?.let { java.time.Duration.between(it, Instant.now()).seconds in 0..3 } == true)) openTrips = true } },
                         onOpenPanoramaxGallery = { controller.performButtonAction { openPanoramaxGallery = true } },
                         onToggleDriveRecorder = controller::toggleDriveRecorder,
                         onCapture = { controller.performButtonAction(controller::beginSpeedCapture) },
@@ -329,6 +357,7 @@ internal fun ConsumerApp(controller: ConsumerSessionController, reviewPrompt: Ap
                         onRecognitionEnabled = controller::setTrafficSignRecognitionEnabled,
                         onIndependentRecognitionEnabled = controller::setTrafficSignRecognitionIndependentEnabled,
                         onPanoramaxEnabled = controller::setPanoramaxCaptureEnabled,
+                        journalOption = {TripJournalSetupOption(controller.tripJournal)},
                     )
                 }
 
@@ -369,6 +398,7 @@ internal fun ConsumerApp(controller: ConsumerSessionController, reviewPrompt: Ap
                         onOpenDebug = { controller.performButtonAction { openDebug = true } },
                         onOpenLocalRecordings = { controller.performButtonAction { openLocalRecordings = true } },
                         onOpenDataManager = { controller.performButtonAction { openDataManager = true } },
+                        initialJournalSection = settingsStartAtJournal,
                     )
                 }
             }
@@ -380,6 +410,12 @@ internal fun ConsumerApp(controller: ConsumerSessionController, reviewPrompt: Ap
             }
             if (openLocalRecordings && ui.drivingControlsAllowed) {
                 LocalRecordingsSheet(controller = controller, onDismiss = { openLocalRecordings = false })
+            }
+            if (openTrips && ui.drivingControlsAllowed) {
+                TripJournalScreen(controller.tripJournal, mediaCleanup = controller::tripMediaCleanup, mapDatabasePath = controller.uiState.activeDBPath, inspectorController = controller,
+                    galleryContent = {media, dismiss -> TripJournalLibrary(controller,media,dismiss)},onOpenSettings={
+                        controller.performButtonAction {openTrips=false;settingsStartAtJournal=true;controller.setSettingsVisible(true);openSettings=true}
+                    }) { openTrips = false }
             }
             if (openPanoramaxGallery && ui.drivingControlsAllowed) {
                 PanoramaxGallerySheet(controller = controller, onDismiss = { openPanoramaxGallery = false })
@@ -413,6 +449,7 @@ internal fun StartupScreen(
                 .testTag("startup-content"),
         ) {
             Text("YouSpeed", color = Color.White, style = roundedUiTextStyle(size = 42.sp, weight = FontWeight.Bold))
+            AppVersionLabel(color = Color.White, modifier = Modifier.testTag("startup.appVersion"))
             Text(stringResource(R.string.startup_loading_map_data), color = Color.White, style = roundedUiTextStyle(size = 20.sp, weight = FontWeight.SemiBold))
             LinearProgress(ui.startupProgress)
             Text(
@@ -443,6 +480,17 @@ internal fun StartupScreen(
             }
         }
     }
+}
+
+@Composable
+private fun AppVersionLabel(color: Color, modifier: Modifier = Modifier) {
+    Text(
+        stringResource(R.string.app_version_build, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
+        color = color,
+        style = MaterialTheme.typography.titleMedium,
+        textAlign = TextAlign.Center,
+        modifier = modifier,
+    )
 }
 
 private fun roundedUiTextStyle(
@@ -492,18 +540,80 @@ private fun rememberTrafficSignTypeface(): Typeface {
 }
 
 @Composable
-private fun MainScreen(
+internal fun MainScreen(
     controller: ConsumerSessionController,
     ui: ConsumerUiState,
+    presentationVisible: Boolean,
     onOpenSettings: () -> Unit,
     onOpenCalibration: () -> Unit,
     onOpenLegal: () -> Unit,
     onOpenDebug: () -> Unit,
     onTogglePanoramaxCapture: () -> Unit,
+    onOpenTrips: () -> Unit,
     onOpenPanoramaxGallery: () -> Unit,
     onToggleDriveRecorder: () -> Unit,
     onCapture: () -> Unit,
 ) {
+    val journalRecordingEnabled = rememberTripJournalRecordingEnabled(controller.tripJournal)
+    val tripScope=rememberCoroutineScope()
+    var stopCandidate by remember { mutableStateOf<TripStopPromptSnapshot?>(null) }
+    var stoppedTrip by remember { mutableStateOf<TripStopPromptSnapshot?>(null) }
+    var stoppedTripError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(controller, journalRecordingEnabled) {
+        while(true) {
+            stopCandidate=withContext(Dispatchers.IO) {controller.tripJournal.stoppedTripSnapshot()}
+            delay(500)
+        }
+    }
+    stoppedTrip?.let {snapshot ->
+        SheetScaffold(ConsumerUiStrings.text("Trip stopped","Fahrt beendet","Trajet terminé","Rit beëindigd"),{stoppedTrip=null},"trip-stop-editor",containerColor=Color.White,compact=true) {
+            TripStoppedOdometerPrompt(snapshot,foreground=Color.Black,save={reading ->
+                tripScope.launch {
+                    runCatching {withContext(Dispatchers.IO) {controller.tripJournal.saveEndedTripOdometer(snapshot.tripID,reading)}}
+                        .onSuccess {stoppedTrip=null;stoppedTripError=null}.onFailure {stoppedTripError=it.cause?.message ?: it.message}
+                }
+            },continueTrip={stoppedTrip=null;stoppedTripError=null})
+            stoppedTripError?.let {Text(it,color=Color.Red)}
+        }
+    }
+    val stopPromptVisible=stopCandidate!=null && journalRecordingEnabled && ui.presentationForeground && presentationVisible && ui.currentSpeedKmh==0.0 &&
+        ui.stationarySpeedObservedAt?.let {java.time.Duration.between(it,Instant.now()).toMillis() in 0..3000}==true && !ConsumerMainScreenLogic.isInSpeedCaptureMode(ui)
+    val stopPromptContent: (@Composable (Color) -> Unit)? = if(!stopPromptVisible) null else { { promptForeground ->
+        val snapshot=stopCandidate
+        if(snapshot!=null) {
+            TextButton({
+                tripScope.launch {
+                    runCatching {withContext(Dispatchers.IO) {controller.tripJournal.endStoppedTrip(snapshot.tripID)}}
+                        .onSuccess {saved -> stoppedTrip=if(saved) snapshot else null;stopCandidate=null;stoppedTripError=null}.onFailure {stoppedTripError=it.cause?.message ?: it.message}
+                }
+            },modifier=Modifier.heightIn(min = 48.dp).testTag("trip-stop-end")
+                .background(promptForeground.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
+                .border(1.dp, promptForeground.copy(alpha = 0.24f), RoundedCornerShape(8.dp)),
+                shape=RoundedCornerShape(8.dp),
+                contentPadding=androidx.compose.foundation.layout.PaddingValues(horizontal=16.dp,vertical=8.dp)) {
+                Box(Modifier.size(18.dp).background(promptForeground, RoundedCornerShape(1.dp)))
+                Spacer(Modifier.width(8.dp))
+                Text(ConsumerUiStrings.text("Stop trip","Fahrt beenden","Terminer le trajet","Rit stoppen"),color=promptForeground,
+                    fontSize=17.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
+            }
+            stoppedTripError?.let {Text(it,color=Color.Red)}
+        }
+    }}
+    val hasInventorySecondary = ui.inventorySignPictogram != null || ui.inventorySignCode != null
+    val cameraSecondaryPictogram = ui.lastTrafficSignPictogram.takeUnless { ui.cameraSecondaryExpired }
+    val secondaryIdentity = if (hasInventorySecondary) ui.inventorySignPresentationId else ui.cameraSecondaryPresentationId
+        ?: cameraSecondaryPictogram?.classId?.let { "camera:$it" }
+    val secondarySource = if (hasInventorySecondary) ui.inventorySignSourceId ?: "inventory" else "camera"
+    val secondaryCode = if (hasInventorySecondary) ui.inventorySignCode else cameraSecondaryPictogram?.classId
+    val secondaryVisible = ui.otherTrafficSignDisplayEnabled && presentationVisible && ui.presentationForeground &&
+        secondaryIdentity != null && (hasInventorySecondary || cameraSecondaryPictogram != null)
+    PresentationCompositionTelemetry(controller,"secondary",secondaryIdentity,secondarySource,secondaryCode,secondaryVisible)
+    val primaryKind = DriveEvidencePresentation.sourceKind(ui.effectiveSpeedLimitSource,
+        ui.speedLimitKmh != null || ui.speedLimitDisplayText != null || ui.isUnlimitedSpeedLimitActive,ui.bundleSpeedProvenance)
+    val primaryValue = ui.speedLimitDisplayText ?: ui.speedLimitKmh?.toString() ?: if (ui.isUnlimitedSpeedLimitActive) "unlimited" else "unknown"
+    val primaryOrigin = ui.bundleSpeedProvenance.takeIf { ui.effectiveSpeedLimitSource == EffectiveSpeedLimitSource.BUNDLE }
+    PresentationCompositionTelemetry(controller,"primary","$primaryKind:$primaryValue:${primaryOrigin?.signId.orEmpty()}:${primaryOrigin?.ruleId.orEmpty()}",
+        primaryKind,primaryValue,presentationVisible && ui.presentationForeground && !ConsumerMainScreenLogic.isInSpeedCaptureMode(ui))
     var previewSelected by rememberSaveable { mutableStateOf(true) }
     val recorderVisible = ui.driveRecorderState != DriveRecorderState.DISABLED
     var previousPhotoCaptureAt by remember { mutableStateOf(ui.panoramaxLastCaptureAt) }
@@ -533,7 +643,7 @@ private fun MainScreen(
     )
     val previewVisible = previewPresentation.isVisible
     val drivingPhotoVisible = DrivingPhotoCapturePolicy.replacesSettings(ui.currentSpeedKmh,
-        ui.appScreenshotState != null || ui.drivingControlHasSignal)
+        ui.appScreenshotState != null || ui.drivingControlHasSignal, phoneIsFlat = ui.phoneIsFlat)
     var photoReadinessNow by remember { mutableStateOf(Instant.now()) }
     LaunchedEffect(drivingPhotoVisible) {
         while (drivingPhotoVisible) {
@@ -577,6 +687,18 @@ private fun MainScreen(
         val workspaceWidth = if (landscape) maxWidth - signPaneWidth else maxWidth
         val minDimension = min(maxWidth.value, maxHeight.value)
         val screenInset = max(8f, minDimension * 0.02f).dp
+        val controlDensity = LocalDensity.current
+        val buttonPixels = with(controlDensity) { CONTROL_BUTTON_DIAMETER.roundToPx() }
+        val controlInsets = with(controlDensity) { screenInset.roundToPx() } * 2
+        val minimumControlWidth = buttonPixels * DASHBOARD_CONTROL_COUNT + controlInsets
+        val workspacePixels = with(controlDensity) { workspaceWidth.roundToPx() }
+        val controlWidth = if (landscape && workspacePixels >= minimumControlWidth) workspaceWidth else maxWidth
+        val availableControlWidth = with(controlDensity) { controlWidth.roundToPx() } - controlInsets
+        val controlColumns = if (availableControlWidth >= buttonPixels * DASHBOARD_CONTROL_COUNT) {
+            DASHBOARD_CONTROL_COUNT
+        } else {
+            (availableControlWidth / buttonPixels).coerceIn(1, 4)
+        }
         val compact = maxHeight.value < 780f
         // Keep the Android sign close to the iPhone's visual weight. The
         // previous limits made the circle noticeably smaller, especially in
@@ -607,7 +729,9 @@ private fun MainScreen(
         val horizontalPadding = max(12f, workspaceWidth.value * 0.04f).dp
         // Match the iPhone recorder layout: portrait status controls sit above
         // the bottom action row, whose overlay needs its own reserved space.
-        val workspaceBottomPadding = CONTROL_BUTTON_DIAMETER + 16.dp
+        val extraControlRows = if (ui.drivingControlsAllowed) (DASHBOARD_CONTROL_COUNT - 1) / controlColumns else 0
+        val workspaceBottomPadding = CONTROL_BUTTON_DIAMETER + 16.dp +
+            (CONTROL_BUTTON_DIAMETER + DASHBOARD_CONTROL_ROW_SPACING) * extraControlRows
         val locationHeight = if (landscape) 72.dp else max(LOCATION_SLOT_MIN_HEIGHT.value, minDimension * 0.225f).dp
         val locationBadgeWidth = if (landscape) {
             (workspaceWidth.value * 0.78f).coerceAtLeast(180f).dp
@@ -662,10 +786,18 @@ private fun MainScreen(
                             screenInset = screenInset,
                             landscape = landscape,
                         )
-                        if (pendingLimit == null && ui.isTrafficSignEndOverlayVisible && ui.trafficSignEndPictogram != null &&
+                        if (pendingLimit == null && ui.isTrafficSignEndOverlayVisible &&
                             !ConsumerMainScreenLogic.isInSpeedCaptureMode(ui)) {
-                            RecognizedTrafficSignPictogram(ui.trafficSignEndPictogram,
-                                modifier = Modifier.testTag("speed-limit-end-sign"), signSize = signSize)
+                            val sign = ui.trafficSignEndPictogram
+                            if (sign != null) {
+                                RecognizedTrafficSignPictogram(sign,
+                                    modifier = Modifier.testTag("speed-limit-end-sign"), signSize = signSize)
+                            } else {
+                                SupplementaryRestrictionText(ConsumerUiStrings.text("End of speed restriction",
+                                    "Ende der Geschwindigkeitsbegrenzung", "Fin de la limitation de vitesse",
+                                    "Einde van de snelheidsbeperking"), fontSize = 18.sp, lineHeight = 20.sp,
+                                    modifier = Modifier.widthIn(max = signSize).testTag("speed-limit-end-sign"))
+                            }
                         } else SpeedLimitSign(
                             limitText = limitText, signSize = signSize, numberFontSize = primaryMetricFont,
                             showsUnlimitedIcon = pendingLimit == null && !showsPedestrianZoneSign && ui.isUnlimitedSpeedLimitActive &&
@@ -673,20 +805,28 @@ private fun MainScreen(
                             showsPedestrianZoneIcon = showsPedestrianZoneSign,
                             showsActiveCameraLimitIndicator = showsActiveCameraLimitIndicator,
                             showsStaleBundleLimitIndicator = ui.effectiveSpeedLimitSource.isStale,
+                            showsMobiDataContour = MobiDataSignSourcePresentation.showsLimitContour(
+                                source = ui.effectiveSpeedLimitSource,
+                                hasValue = ui.speedLimitKmh != null || ui.speedLimitDisplayText != null || ui.isUnlimitedSpeedLimitActive,
+                                provenance = ui.bundleSpeedProvenance,
+                                isInSpeedCaptureMode = ConsumerMainScreenLogic.isInSpeedCaptureMode(ui),
+                                hasPendingCameraLimit = pendingLimit != null,
+                                showsCameraEndSign = ui.isTrafficSignEndOverlayVisible),
                             cameraSourceStateDescription = when {
                                 ui.isUnlimitedSpeedLimitActive -> stringResource(R.string.ui_camera_unlimited)
                                 ui.speedLimitDisplayText == "Schritt" -> stringResource(R.string.ui_camera_walking)
                                 ui.speedLimitKmh != null -> stringResource(R.string.ui_camera_speed_limit, ui.speedLimitKmh.toString())
                                 else -> stringResource(R.string.ui_camera_sign)
                             },
-                            touchEnabled = ui.drivingControlsAllowed,
-                            onDoubleTap = onCapture,
+                            touchEnabled = UserCorrectionAvailability.enabled && ui.drivingControlsAllowed,
+                            onDoubleTap = { if (UserCorrectionAvailability.enabled) onCapture() },
                         )
                         if (!ui.isTrafficSignEndOverlayVisible && !ConsumerMainScreenLogic.isInSpeedCaptureMode(ui)) {
-                            ui.retainedTrafficSignSupplementaryText?.takeIf {
+                            val restrictionText = ui.activeConditionalRestrictionText ?: ui.retainedTrafficSignSupplementaryText?.takeIf {
                                 it.matchesNumeric(ui.speedLimitKmh, cameraEvidence = true)
-                            }?.let { restriction ->
-                                SupplementaryRestrictionText(restriction.text, fontSize = 20.sp, lineHeight = 20.sp,
+                            }?.text
+                            restrictionText?.let { text ->
+                                SupplementaryRestrictionText(text, fontSize = 20.sp, lineHeight = 20.sp,
                                     modifier = Modifier.align(Alignment.BottomCenter).offset(y = 52.dp).height(48.dp).widthIn(max = signSize)
                                         .testTag("traffic-sign-supplementary-time"))
                             }
@@ -696,7 +836,17 @@ private fun MainScreen(
                         // iPhone implementation: it remains at the eye tip,
                         // but its artwork is in front of the speed-limit ring.
                         if (ui.otherTrafficSignDisplayEnabled) {
-                            ui.lastTrafficSignPictogram?.let { pictogram ->
+                            if (ui.inventorySignPictogram == null && ui.inventorySignCode != null) {
+                                Column(Modifier.align(Alignment.TopStart).offset(x = screenInset)
+                                    .mobiDataSourceContour(MobiDataSignSourcePresentation.isMobiData(ui.inventorySignSourceId), rectangular = true),
+                                    horizontalAlignment = Alignment.CenterHorizontally) {
+                                    SupplementaryRestrictionText(ui.inventorySignCode, fontSize = 14.sp, lineHeight = 17.sp,
+                                        modifier = Modifier.widthIn(max = 150.dp).testTag("inventory-sign-code"))
+                                    ui.inventorySignParameterText?.let { text -> SupplementaryRestrictionText(text, fontSize = 14.sp, lineHeight = 17.sp,
+                                        modifier = Modifier.widthIn(max = 150.dp).testTag("inventory-sign-parameter")) }
+                                }
+                            }
+                            (if (hasInventorySecondary) ui.inventorySignPictogram else cameraSecondaryPictogram)?.let { pictogram ->
                                 val eyeTipInset = if (landscape) {
                                     max(10f, (signPaneWidth.value - signSize.value) / 4f).dp
                                 } else {
@@ -704,7 +854,12 @@ private fun MainScreen(
                                 }
                                 Column(Modifier.align(Alignment.TopStart).offset(x = eyeTipInset),
                                     horizontalAlignment = Alignment.CenterHorizontally) {
-                                    RecognizedTrafficSignPictogram(pictogram = pictogram)
+                                    RecognizedTrafficSignPictogram(pictogram = pictogram, showsMobiDataContour =
+                                        ui.inventorySignPictogram != null && MobiDataSignSourcePresentation.isMobiData(ui.inventorySignSourceId))
+                                    if (ui.inventorySignPictogram == pictogram) ui.inventorySignParameterText?.let { text ->
+                                        SupplementaryRestrictionText(text, fontSize = 14.sp, lineHeight = 17.sp,
+                                            modifier = Modifier.widthIn(max = 150.dp).testTag("inventory-sign-parameter"))
+                                    }
                                     if (!ConsumerMainScreenLogic.isInSpeedCaptureMode(ui)) {
                                         ui.retainedTrafficSignSupplementaryText?.takeIf {
                                             it.matchesPictogram(pictogram.classId)
@@ -715,6 +870,17 @@ private fun MainScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+                    val previewPosition = Modifier.align(androidx.compose.ui.AbsoluteAlignment.BottomLeft)
+                        .absolutePadding(left = screenInset, bottom = 24.dp)
+                    val inactive = ui.inactiveSpeedLimitPreview
+                    val upcoming = ui.upcomingSpeedLimit
+                    if (inactive != null) {
+                        InactiveSpeedLimitPreview(inactive, previewPosition)
+                    } else if (upcoming != null && upcoming.previewOpacity > 0f) {
+                        androidx.compose.runtime.key(upcoming.identity) {
+                            UpcomingSpeedLimitPreview(upcoming, previewPosition)
                         }
                     }
 
@@ -749,7 +915,7 @@ private fun MainScreen(
                                 MetricStatusBlock(
                                     primaryMetric, secondaryMetric, foreground, ui,
                                     primaryMetricFont, secondaryFont, metricSlotMinHeight,
-                                    alignContentToTop = true,
+                                    alignContentToTop = true, stopPrompt = stopPromptContent,
                                 )
                                 LocationStatusBlock(
                                     ui, foreground, debugFont, max(2f, minDimension * 0.004f).dp,
@@ -767,7 +933,7 @@ private fun MainScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 MetricStatusBlock(primaryMetric, secondaryMetric, foreground, ui,
-                                    primaryMetricFont * metricScale, secondaryFont * metricScale, fittedMetricHeight)
+                                    primaryMetricFont * metricScale, secondaryFont * metricScale, fittedMetricHeight, stopPrompt=stopPromptContent)
                                 Spacer(Modifier.height(4.dp))
                                 Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                                     LocationStatusBlock(ui, foreground, debugFont, max(2f, minDimension * 0.004f).dp,
@@ -809,15 +975,17 @@ private fun MainScreen(
         if (ui.drivingControlsAllowed) BottomCornerButtons(
             horizontalPadding = screenInset, foreground = foreground,
             buttonBg = buttonBg, buttonBorder = buttonBorder,
+            controlColumns = controlColumns,
             onOpenLegal = onOpenLegal, onOpenSettings = onOpenSettings, onOpenCalibration = onOpenCalibration,
-            onOpenPanoramaxGallery = onOpenPanoramaxGallery,
+            onOpenTrips = onOpenTrips, onOpenPanoramaxGallery = onOpenPanoramaxGallery,
             onToggleDriveRecorder = onToggleDriveRecorder,
             onTogglePanoramaxCapture = onTogglePanoramaxCapture,
             panoramaxCaptureEnabled = ui.panoramaxCaptureEnabled,
-            reservePhotoSlot = drivingPhotoVisible,
+            journalRecordingEnabled = journalRecordingEnabled,
+            reservePhotoSlot = drivingPhotoVisible && !ui.phoneIsFlat,
             driveRecorderState = ui.driveRecorderState, panoramaxCaptureCount = ui.panoramaxCaptureCount,
             photoCaptureFeedbackVisible = photoCaptureFeedbackVisible,
-            modifier = Modifier.width(if (landscape) workspaceWidth else maxWidth)
+            modifier = Modifier.width(controlWidth)
                 .align(androidx.compose.ui.AbsoluteAlignment.BottomRight).padding(bottom = 8.dp),
         )
         if (drivingPhotoVisible) PillIconButton(
@@ -856,11 +1024,26 @@ private fun MainScreen(
     }
 }
 
+/** A committed Compose lifecycle, deliberately distinct from GPS selection or physical sign sighting. */
 @Composable
-private fun RecognizedTrafficSignPictogram(
+private fun PresentationCompositionTelemetry(controller: ConsumerSessionController, slot: String, identity: String?,
+                                             source: String?, code: String?, visible: Boolean) {
+    DisposableEffect(controller,slot,identity,visible) {
+        val startedAt = System.nanoTime()
+        if (visible && identity != null) controller.recordUiComposition(slot,"start",identity,source,code)
+        onDispose {
+            if (visible && identity != null) controller.recordUiComposition(slot,"end",identity,source,code,
+                (System.nanoTime()-startedAt)/1_000_000.0)
+        }
+    }
+}
+
+@Composable
+internal fun RecognizedTrafficSignPictogram(
     pictogram: TrafficSignPictogram,
     modifier: Modifier = Modifier,
     signSize: androidx.compose.ui.unit.Dp = 72.dp,
+    showsMobiDataContour: Boolean = false,
 ) {
     val pictogramModifier = modifier
         .size(signSize)
@@ -872,28 +1055,41 @@ private fun RecognizedTrafficSignPictogram(
             runCatching { context.assets.open(path).use(BitmapFactory::decodeStream)?.asImageBitmap() }.getOrNull()
         }
     }
+    val contour = remember(pictogram.imagePath, showsMobiDataContour) {
+        if (showsMobiDataContour && pictogram.imagePath?.startsWith("tsr/sign-pictograms/png/") == true) {
+            val path = "tsr/sign-pictograms/contours/" + pictogram.imagePath.substringAfterLast('/')
+            runCatching { context.assets.open(path).use(BitmapFactory::decodeStream)?.asImageBitmap() }.getOrNull()
+        } else null
+    }
     if (bitmap != null) {
-        Image(
-            bitmap = bitmap,
-            contentDescription = stringResource(R.string.ui_last_recognized_sign, pictogram.label()),
-            modifier = pictogramModifier,
-        )
+        Box(pictogramModifier.then(if (showsMobiDataContour) Modifier.semantics { stateDescription = "MobiData" } else Modifier),
+            contentAlignment = Alignment.Center) {
+            if (contour != null) Image(bitmap = contour, contentDescription = null,
+                modifier = Modifier.requiredSize((signSize - 10.dp) * 1.125f).testTag("mobidata-sign-source-contour"))
+            Image(bitmap = bitmap,
+                contentDescription = stringResource(R.string.ui_last_recognized_sign, pictogram.label()),
+                modifier = Modifier.fillMaxSize())
+        }
     }
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun BottomCornerButtons(
     horizontalPadding: androidx.compose.ui.unit.Dp,
     foreground: Color,
     buttonBg: Color,
     buttonBorder: Color,
+    controlColumns: Int,
     onOpenLegal: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenCalibration: () -> Unit,
+    onOpenTrips: () -> Unit,
     onOpenPanoramaxGallery: () -> Unit,
     onToggleDriveRecorder: () -> Unit,
     onTogglePanoramaxCapture: () -> Unit,
     panoramaxCaptureEnabled: Boolean,
+    journalRecordingEnabled: Boolean,
     reservePhotoSlot: Boolean,
     driveRecorderState: DriveRecorderState,
     panoramaxCaptureCount: Int,
@@ -903,12 +1099,15 @@ private fun BottomCornerButtons(
     androidx.compose.runtime.CompositionLocalProvider(
         androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
     ) {
-        Row(
+        // Wrap the 48 dp targets when the dashboard can't fit all seven on one row.
+        FlowRow(
             modifier = modifier
                 .fillMaxWidth()
                 .padding(horizontal = horizontalPadding)
                 .testTag("dashboard-bottom-controls"),
             horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(DASHBOARD_CONTROL_ROW_SPACING),
+            maxItemsInEachRow = controlColumns,
         ) {
             PillIconButton(
                 onClick = { if (driveRecorderState != DriveRecorderState.STOPPING) onToggleDriveRecorder() },
@@ -970,6 +1169,14 @@ private fun BottomCornerButtons(
             ) {
                 Icon(Icons.Default.Info, contentDescription = stringResource(R.string.ui_legal_title), tint = foreground)
             }
+            val journalState = if (journalRecordingEnabled) ConsumerUiStrings.text("On", "Ein", "Activé", "Aan")
+                else ConsumerUiStrings.text("Off", "Aus", "Désactivé", "Uit")
+            PillIconButton(onClick = onOpenTrips, background = buttonBg, border = buttonBorder,
+                modifier = Modifier.recordingOffSlash(!journalRecordingEnabled, foreground),
+                buttonTestTag = "trip-journal-button",
+                buttonModifier = Modifier.semantics { stateDescription = journalState }) {
+                Icon(Icons.Default.Route, contentDescription = ConsumerUiStrings.text("Trips", "Fahrten", "Trajets", "Ritten"), tint = foreground)
+            }
             if (reservePhotoSlot) {
                 Spacer(Modifier.size(CONTROL_BUTTON_DIAMETER))
             } else {
@@ -1005,19 +1212,21 @@ private fun PanoramaxCaptureToggleButton(
             role = Role.Switch
             toggleableState = if (captureEnabled) ToggleableState.On else ToggleableState.Off
         },
-        modifier = Modifier.drawWithContent {
-            drawContent()
-            if (!captureEnabled) drawLine(
-                color = foreground,
-                start = Offset(size.width * 0.1464466f, size.height * 0.8535534f),
-                end = Offset(size.width * 0.8535534f, size.height * 0.1464466f),
-                strokeWidth = 2.dp.toPx(),
-                cap = StrokeCap.Round,
-            )
-        },
+        modifier = Modifier.recordingOffSlash(!captureEnabled, foreground),
     ) {
         Icon(Icons.Default.CameraAlt, contentDescription = null, tint = foreground)
     }
+}
+
+private fun Modifier.recordingOffSlash(off: Boolean, foreground: Color): Modifier = drawWithContent {
+    drawContent()
+    if (off) drawLine(
+        color = foreground,
+        start = Offset(size.width * 0.1464466f, size.height * 0.8535534f),
+        end = Offset(size.width * 0.8535534f, size.height * 0.1464466f),
+        strokeWidth = 2.dp.toPx(),
+        cap = StrokeCap.Round,
+    )
 }
 
 @Composable
@@ -1067,6 +1276,44 @@ private fun SupplementaryRestrictionText(
 }
 
 @Composable
+internal fun UpcomingSpeedLimitPreview(upcoming: UpcomingSpeedLimitCandidate, modifier: Modifier = Modifier) {
+    val description = stringResource(R.string.upcoming_limit_accessibility, upcoming.speedKmh)
+    val opacity = remember { Animatable(0f) }
+    LaunchedEffect(upcoming.previewOpacity) {
+        opacity.animateTo(upcoming.previewOpacity, tween(220))
+    }
+    PreviewSpeedLimitCircle(upcoming.speedKmh, Color(0xFFD81920), description, "upcoming-speed-limit",
+        modifier.alpha(opacity.value))
+}
+
+@Composable
+private fun InactiveSpeedLimitPreview(preview: ConditionalSpeedPreview, modifier: Modifier) {
+    Box(modifier) {
+        PreviewSpeedLimitCircle(preview.speedKmh, Color(0xFF7A8087), "${preview.speedKmh} km/h, ${preview.localizedRestrictionText}",
+            "inactive-speed-limit")
+        Box(Modifier.matchParentSize(), contentAlignment = Alignment.TopStart) {
+            SupplementaryRestrictionText(preview.localizedRestrictionText, fontSize = 12.sp, lineHeight = 13.sp,
+                modifier = Modifier.offset(y = 62.dp).wrapContentWidth(Alignment.Start, unbounded = true)
+                    .widthIn(max = 116.dp).clearAndSetSemantics { })
+        }
+    }
+}
+
+@Composable
+private fun PreviewSpeedLimitCircle(speedKmh: Int, borderColor: Color, description: String, tag: String,
+                                    modifier: Modifier = Modifier) {
+    Box(
+        modifier.size(60.dp)
+            .background(Color.White, CircleShape).border(5.dp, borderColor, CircleShape)
+            .clearAndSetSemantics { contentDescription = description; semanticsTestTag = tag },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(speedKmh.toString(), color = Color.Black, fontSize = 25.sp,
+            fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+@Composable
 private fun SpeedLimitSign(
     limitText: String,
     modifier: Modifier = Modifier,
@@ -1077,6 +1324,7 @@ private fun SpeedLimitSign(
     showsActiveCameraLimitIndicator: Boolean,
     showsStaleBundleLimitIndicator: Boolean,
     cameraSourceStateDescription: String?,
+    showsMobiDataContour: Boolean = false,
     touchEnabled: Boolean = true,
     onDoubleTap: () -> Unit,
 ) {
@@ -1094,9 +1342,11 @@ private fun SpeedLimitSign(
         modifier = Modifier
             .then(modifier)
             .size(signSize)
+            .mobiDataSourceContour(showsMobiDataContour, rectangular = showsPedestrianZoneIcon)
             .then(if (touchEnabled) Modifier.pointerInput(Unit) { detectTapGestures(onDoubleTap = { currentCaptureAction() }) } else Modifier)
             .semantics {
                 contentDescription = signDescription
+                if (showsMobiDataContour) stateDescription = "MobiData"
                 if (touchEnabled) onClick(label = captureLabel) { currentCaptureAction(); true }
             }
             .testTag("speed-sign"),
@@ -1165,6 +1415,24 @@ private fun SpeedLimitSign(
     }
 }
 
+/** Two primitive strokes, with no filters, offscreen buffers, or animation. */
+private fun Modifier.mobiDataSourceContour(visible: Boolean, rectangular: Boolean = false): Modifier =
+    if (!visible) this else drawWithCache {
+        val outset = 4.dp.toPx()
+        val radius = max(3.dp.toPx(), size.minDimension * 0.025f) + outset
+        val bounds = Rect(-outset, -outset, size.width + outset, size.height + outset)
+        val path = Path().apply {
+            if (rectangular) addRoundRect(RoundRect(bounds, CornerRadius(radius))) else addOval(bounds)
+        }
+        val backing = Stroke(4.dp.toPx())
+        val white = Stroke(2.dp.toPx())
+        onDrawWithContent {
+            drawContent()
+            drawPath(path, Color.Black, style = backing)
+            drawPath(path, Color.White, style = white)
+        }
+    }
+
 @Composable
 private fun ActiveCameraSpeedLimitEye(
     signSize: androidx.compose.ui.unit.Dp,
@@ -1227,34 +1495,56 @@ private fun MetricStatusBlock(
     secondaryFont: androidx.compose.ui.unit.TextUnit,
     metricSlotMinHeight: androidx.compose.ui.unit.Dp,
     alignContentToTop: Boolean = false,
+    stopPrompt: (@Composable (Color) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val safeStop=ui.currentSpeedKmh==0.0 && ui.presentationForeground && !ConsumerMainScreenLogic.isInSpeedCaptureMode(ui) &&
+        ui.stationarySpeedObservedAt?.let {java.time.Duration.between(it,Instant.now()).toMillis() in 0..3000}==true
+    val showsStopPrompt=stopPrompt!=null && safeStop
     Column(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = metricSlotMinHeight)
             .padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = if (alignContentToTop) Arrangement.Top else Arrangement.Center,
+        verticalArrangement = if (alignContentToTop && !showsStopPrompt) Arrangement.Top else Arrangement.Center,
     ) {
-        Text(
-            displayedPrimaryMetric,
-            color = foreground,
-            style = primaryMetricTextStyle(ui = ui, baseSize = primaryMetricFont),
-            textAlign = TextAlign.Center,
-            modifier = Modifier.testTag("primary-metric"),
-            maxLines = if (ConsumerMainScreenLogic.isInSpeedCaptureMode(ui)) 2 else 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            if (secondaryMetric.isBlank()) " " else secondaryMetric,
-            color = foreground.copy(alpha = if (secondaryMetric.isBlank()) 0f else 1f),
-            style = roundedUiTextStyle(size = secondaryFont, weight = FontWeight.Bold),
-            textAlign = TextAlign.Center,
-            modifier = Modifier.testTag("secondary-metric"),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (showsStopPrompt) {
+            stopPrompt?.invoke(foreground)
+        } else if (ui.tunnelModeState == TunnelModeState.ACTIVE && !ConsumerMainScreenLogic.isInSpeedCaptureMode(ui)) {
+            val iconSize = with(LocalDensity.current) { (primaryMetricFont * 0.72f).toDp() }
+            Icon(
+                painterResource(R.drawable.ic_tunnel_status),
+                contentDescription = null,
+                tint = foreground,
+                modifier = Modifier.size(iconSize),
+            )
+            Text(
+                stringResource(R.string.ui_tunnel),
+                color = foreground,
+                style = roundedUiTextStyle(size = secondaryFont, weight = FontWeight.Bold),
+                modifier = Modifier.testTag("tunnel-status"),
+            )
+        } else {
+            Text(
+                displayedPrimaryMetric,
+                color = foreground,
+                style = primaryMetricTextStyle(ui = ui, baseSize = primaryMetricFont),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.testTag("primary-metric"),
+                maxLines = if (ConsumerMainScreenLogic.isInSpeedCaptureMode(ui)) 2 else 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                if (secondaryMetric.isBlank()) " " else secondaryMetric,
+                color = foreground.copy(alpha = if (secondaryMetric.isBlank()) 0f else 1f),
+                style = roundedUiTextStyle(size = secondaryFont, weight = FontWeight.Bold),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.testTag("secondary-metric"),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -1343,16 +1633,6 @@ private fun LocationStatusBlock(
                 Text(
                     runtimeBanner.text,
                     color = runtimeBanner.foreground,
-                    modifier = Modifier.padding(14.dp),
-                    textAlign = TextAlign.Center,
-                )
-            }
-        }
-        if (ui.maintenanceMessage.isNotBlank()) {
-            ElevatedCard(colors = CardDefaults.elevatedCardColors(containerColor = SoftCard)) {
-                Text(
-                    ui.maintenanceMessage,
-                    color = Color.Black,
                     modifier = Modifier.padding(14.dp),
                     textAlign = TextAlign.Center,
                 )
@@ -1456,13 +1736,26 @@ private fun SettingsSheet(
     onOpenDebug: () -> Unit,
     onOpenLocalRecordings: () -> Unit,
     onOpenDataManager: () -> Unit,
+    initialJournalSection:Boolean=false,
 ) {
+    var showTrips by remember {mutableStateOf(false)}
+    var showInspectorFiles by remember { mutableStateOf(false) }
+    var journalSettingsRequest by remember {mutableStateOf(0)}
+    if (showInspectorFiles) InspectorFilesSheet(controller) { showInspectorFiles = false }
+    val settingsListState=rememberLazyListState()
+    LaunchedEffect(initialJournalSection,journalSettingsRequest) {if(initialJournalSection || journalSettingsRequest>0) settingsListState.scrollToItem(2)}
+    val journalStationary=controller.uiState.phoneIsFlat || (controller.uiState.currentSpeedKmh==0.0 && controller.uiState.stationarySpeedObservedAt?.let {java.time.Duration.between(it,Instant.now()).seconds in 0..3}==true)
+    LaunchedEffect(journalStationary) {if(!journalStationary) showTrips=false}
+    if(showTrips && journalStationary) {
+        TripJournalScreen(controller.tripJournal,mediaCleanup=controller::tripMediaCleanup,mapDatabasePath=controller.uiState.activeDBPath,galleryContent={media,dismiss->TripJournalLibrary(controller,media,dismiss)},onOpenSettings={showTrips=false;journalSettingsRequest++},inspectorController=controller) {showTrips=false}
+        return
+    }
     val ui = controller.uiState
     val thresholdInputState = remember(ui.audioAlertThresholdKmh) {
         mutableStateOf(ui.audioAlertThresholdKmh.toString())
     }
     SheetScaffold(title = stringResource(R.string.ui_settings_title), onDismiss = onDismiss, testTag = "settings-sheet") {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxSize()) {
+        LazyColumn(state=settingsListState,verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxSize().testTag("settings-list")) {
             item {
                 SectionCard(stringResource(R.string.data_manager_title)) {
                     Text(stringResource(R.string.data_manager_entry_help), color = Color(0xFF555555), fontSize = 13.sp)
@@ -1493,8 +1786,19 @@ private fun SettingsSheet(
                     }
                 }
             }
+            item { SectionCard(ConsumerUiStrings.text("Trip journal","Fahrtenbuch","Carnet de trajets","Rittenboek")) {
+                TripJournalRecordingPreferences(controller.tripJournal)
+                TripJournalDataManagement(controller.tripJournal)
+                OutlinedButton({showTrips=true},enabled=journalStationary,modifier=Modifier.fillMaxWidth().testTag("settings-trip-history")) {Text(ConsumerUiStrings.text("Open trip history","Fahrtenverlauf öffnen","Ouvrir l’historique des trajets","Ritgeschiedenis openen"))}
+            } }
             item { SignCollectionSettings(controller.signCollection) }
             item { RecorderParitySettings(controller) }
+            item {
+                OutlinedButton(
+                    onClick = { showInspectorFiles = true },
+                    enabled = !DriveRecorderPolicy.isActive(ui.driveRecorderState),
+                ) { Text(stringResource(R.string.inspector_files_title)) }
+            }
             item {
                 SectionCard(stringResource(R.string.ui_audio_alerts)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1664,6 +1968,13 @@ private fun DebugSheet(
                             modifier = Modifier.testTag("debug-share-match-log-button"),
                         ) {
                             Text(stringResource(R.string.ui_share_matcher_log))
+                        }
+                    }
+                    if (ui.inventorySignLogPath.isNotBlank()) {
+                        DebugLabel(SignCollectionText.text("Map-sign confirmation log", "Kartenzeichen-Bestätigungsprotokoll"), ui.inventorySignLogPath)
+                        OutlinedButton(onClick = controller::shareInventorySignLog,
+                            modifier = Modifier.testTag("debug-share-inventory-sign-log-button")) {
+                            Text(SignCollectionText.text("Share map-sign log", "Kartenzeichen-Protokoll teilen"))
                         }
                     }
                     if (ui.runtimeDiagnosticsLogPath.isNotBlank()) {
@@ -1853,41 +2164,6 @@ private fun LocalRecordingsSheet(
     }
 }
 
-@Composable
-private fun LegalSheet(
-    ui: ConsumerUiState,
-    onDismiss: () -> Unit,
-) {
-    var openAttributions by rememberSaveable { mutableStateOf(false) }
-    var openPenaltyDocumentation by rememberSaveable { mutableStateOf(false) }
-    var openTrafficSignDocumentation by rememberSaveable { mutableStateOf(false) }
-    SheetScaffold(title = stringResource(R.string.ui_legal_title), onDismiss = onDismiss, testTag = "legal-sheet") {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            OutlinedButton(onClick = { openPenaltyDocumentation = true }, modifier = Modifier.fillMaxWidth().testTag("penalty-documentation-button")) {
-                Text(stringResource(R.string.penalty_documentation_title))
-            }
-            OutlinedButton(onClick = { openTrafficSignDocumentation = true }, modifier = Modifier.fillMaxWidth().testTag("traffic-sign-documentation-button")) {
-                Text(stringResource(R.string.traffic_sign_documentation_title))
-            }
-            OutlinedButton(onClick = { openAttributions = true }, modifier = Modifier.fillMaxWidth().testTag("attribution-button")) {
-                Text(stringResource(R.string.credits_title))
-            }
-            SectionCard(stringResource(R.string.ui_legal_notice)) {
-                Text(stringResource(R.string.legal_disclaimer_long), color = Color.Black)
-            }
-            Text(ui.legalText.ifBlank { stringResource(R.string.ui_legal_missing) }, color = Color.Black, lineHeight = 22.sp)
-        }
-    }
-    if (openAttributions) AttributionSheet(onDismiss = { openAttributions = false })
-    if (openPenaltyDocumentation) PenaltyDocumentationSheet(ui.activePenaltyRules.ruleSet, onDismiss = { openPenaltyDocumentation = false })
-    if (openTrafficSignDocumentation) TrafficSignDocumentationSheet(ui.activePenaltyRules.ruleSet.countryCode, onDismiss = { openTrafficSignDocumentation = false })
-}
-
 private data class RuntimeBanner(
     val text: String,
     val background: Color,
@@ -1976,6 +2252,9 @@ internal fun SheetScaffold(
     testTag: String,
     onBack: (() -> Unit)? = null,
     contentPadding: Dp = 16.dp,
+    containerColor: Color = Paper,
+    compact: Boolean = false,
+    headerContentColor: Color = Color.Black,
     content: @Composable BoxScope.() -> Unit,
 ) {
     Dialog(
@@ -1988,21 +2267,22 @@ internal fun SheetScaffold(
         val window = (LocalView.current.parent as DialogWindowProvider).window
         SideEffect {
             if (window.attributes.width != WindowManager.LayoutParams.MATCH_PARENT ||
-                window.attributes.height != WindowManager.LayoutParams.MATCH_PARENT) {
-                window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+                window.attributes.height != (if(compact) WindowManager.LayoutParams.WRAP_CONTENT else WindowManager.LayoutParams.MATCH_PARENT)) {
+                window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, if(compact) WindowManager.LayoutParams.WRAP_CONTENT else WindowManager.LayoutParams.MATCH_PARENT)
             }
         }
         Surface(
             modifier = Modifier
-                .fillMaxSize()
+                .then(if(compact) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
                 .safeDrawingPadding()
                 .padding(12.dp)
                 .semantics { testTagsAsResourceId = true }
                 .testTag(testTag),
             shape = RoundedCornerShape(28.dp),
-            color = Paper,
+            color = containerColor,
+            contentColor = if(containerColor==Color.White) Color.Black else androidx.compose.material3.LocalContentColor.current,
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = if(compact) Modifier.fillMaxWidth() else Modifier.fillMaxSize()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2013,22 +2293,22 @@ internal fun SheetScaffold(
                     if (onBack != null) {
                         IconButton(onClick = onBack, modifier = Modifier.size(48.dp).testTag("$testTag-back")) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.data_manager_back), tint = Color.Black)
+                                contentDescription = stringResource(R.string.data_manager_back), tint = headerContentColor)
                         }
                         Spacer(Modifier.width(8.dp))
                     }
-                    Text(title, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = Color.Black,
+                    Text(title, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = headerContentColor,
                         maxLines = 2, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).testTag("$testTag-title"))
                     Spacer(Modifier.width(8.dp))
                     IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp).testTag("$testTag-close")) {
-                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.ui_close), tint = Color.Black)
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.ui_close), tint = headerContentColor)
                     }
                 }
                 HorizontalDivider()
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
+                        .then(if(compact) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
                         .testTag("$testTag-content")
                         .padding(contentPadding),
                     content = content,
@@ -2167,8 +2447,8 @@ internal fun PanoramaxGalleryPane(controller: ConsumerSessionController) {
                             Icon(if (videoTab) Icons.Default.VideoLibrary else Icons.Default.PhotoLibrary,
                                 contentDescription = null, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text(if (videoTab) ConsumerUiStrings.text("Videos", "Videos", "Vidéos", "Video’s")
-                                else ConsumerUiStrings.text("Pictures", "Bilder", "Photos", "Foto’s"),
+                            Text(if (videoTab) stringResource(R.string.photo_gallery_videos)
+                                else stringResource(R.string.photo_gallery_pictures),
                                 style = MaterialTheme.typography.labelMedium)
                         }
                     }
@@ -2178,14 +2458,14 @@ internal fun PanoramaxGalleryPane(controller: ConsumerSessionController) {
                     selected = !videos,
                     onClick = { videos = false },
                     icon = { Icon(Icons.Default.PhotoLibrary, contentDescription = null) },
-                    label = { Text(ConsumerUiStrings.text("Pictures", "Bilder", "Photos", "Foto’s")) },
+                    label = { Text(stringResource(R.string.photo_gallery_pictures)) },
                     modifier = Modifier.testTag("gallery-tab-pictures"),
                 )
                 NavigationBarItem(
                     selected = videos,
                     onClick = { videos = true },
                     icon = { Icon(Icons.Default.VideoLibrary, contentDescription = null) },
-                    label = { Text(ConsumerUiStrings.text("Videos", "Videos", "Vidéos", "Video’s")) },
+                    label = { Text(stringResource(R.string.photo_gallery_videos)) },
                     modifier = Modifier.testTag("gallery-tab-videos"),
                 )
             }
@@ -2314,6 +2594,7 @@ private fun StartupLogReviewScreen(ui: ConsumerUiState, controller: ConsumerSess
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Text("YouSpeed", color = Color.White, style = MaterialTheme.typography.headlineLarge)
+            AppVersionLabel(color = Color.White, modifier = Modifier.testTag("startup.appVersion"))
             when (ui.startupLogReviewState) {
                 StartupLogReviewState.CHECKING, StartupLogReviewState.CLEARING -> {
                     CircularProgressIndicator(color = Color.Red)

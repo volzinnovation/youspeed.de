@@ -1,0 +1,5 @@
+• La app muestra con antelación los límites de velocidad más bajos para que conduzcas de forma más eficiente.
+• Se tienen en cuenta los paneles complementarios. Si un límite no está en vigor en ese momento, su borde aparece en gris.
+• Lleva un registro de tus trayectos en tu dispositivo.
+• Mejor reconocimiento de las señales de tráfico alemanas.
+• Muchas otras mejoras.

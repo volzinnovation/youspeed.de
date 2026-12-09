@@ -6,11 +6,10 @@ import org.junit.Test
 
 class TrafficSignInferenceTimingPolicyTests {
     @Test
-    fun verifiedWarmReferenceUsesSlowestInferenceWithSchedulingMargin() {
+    fun usesSlowestInferenceWithSchedulingMargin() {
         val profile = requireNotNull(TrafficSignInferenceTimingPolicy.profile(
             manifestConfirmationWindowMs = 1_500,
-            referenceVerified = true,
-            warmInferenceTimesMs = listOf(2_300.0, 2_900.0, 2_600.0),
+            inferenceTimesMs = listOf(2_300.0, 2_900.0, 2_600.0),
         ))
         assertEquals(2_900.0, profile.measuredWarmMaxMs, 0.0)
         assertEquals(5_800L, profile.confirmationWindowMs)
@@ -25,8 +24,7 @@ class TrafficSignInferenceTimingPolicyTests {
     }
 
     @Test
-    fun failedReferenceOrInvalidMeasurementCannotExtendTiming() {
-        assertNull(TrafficSignInferenceTimingPolicy.profile(1_500, false, listOf(2_900.0)))
+    fun invalidMeasurementCannotExtendTiming() {
         assertNull(profile(emptyList()))
         listOf(0.0, -1.0, Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY).forEach { invalid ->
             assertNull(profile(listOf(2_900.0, invalid)))
@@ -35,8 +33,8 @@ class TrafficSignInferenceTimingPolicyTests {
 
     @Test
     fun manifestWindowIsNeverReduced() {
-        assertEquals(8_000L, TrafficSignInferenceTimingPolicy.profile(8_000, true, listOf(4_000.0))?.confirmationWindowMs)
+        assertEquals(8_000L, TrafficSignInferenceTimingPolicy.profile(8_000, listOf(4_000.0))?.confirmationWindowMs)
     }
 
-    private fun profile(timings: List<Double>) = TrafficSignInferenceTimingPolicy.profile(1_500, true, timings)
+    private fun profile(timings: List<Double>) = TrafficSignInferenceTimingPolicy.profile(1_500, timings)
 }

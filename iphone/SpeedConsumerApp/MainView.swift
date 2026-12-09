@@ -11,6 +11,13 @@ private let drivingBanPulseCycleSeconds: Double = 2.2
 private let gpsBadgeSlotMinHeight: CGFloat = 58
 private let cityBadgeSlotMinHeight: CGFloat = 84
 
+private struct RoadworksAdvisoryHeightPreference: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
 enum SpeedLimitSignPalette {
     static let borderRed = 0.76
     static let borderGreen = 0.07
@@ -132,6 +139,8 @@ enum LegalDisclaimerText {
 
 struct MainView: View {
     @ObservedObject var viewModel: DriveSessionViewModel
+    var tripJournal: TripJournal = .shared
+    var roadworksService: RoadworksService? = nil
     @Environment(\.requestReview) private var requestReview
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
@@ -142,18 +151,27 @@ struct MainView: View {
     @State private var showingSettings = false
     @State private var showingLegalInfo = false
     @State private var showingDebug = false
+    @State private var showingTripJournal = false
+    @State private var stoppedTrip: TripStopPromptSnapshot?
+    @State private var tripStopCandidate: TripStopPromptSnapshot?
+    @State private var stoppedTripError: String?
+    @State private var journalSettingsAfterDismiss = false
     @State private var showingPanoramaxGallery = false
     @State private var showingTrafficSignDetails = false
     @State private var showingVisualCalibration = false
+    @State private var dashboardMounted = false
+    @State private var consentObscuresDashboard = false
     @State private var photoCaptureFeedbackToken: UUID?
     @State private var photoCaptureFeedbackVisible = false
     @AppStorage("youspeed.debug.show_tsr_badge") private var showsTrafficSignRecognitionDebugBadge = false
+    @AppStorage("youspeed.journal.enabled") private var journalRecordingEnabled = false
     // Keep the user's selection independent from transient recorder
     // availability. Published recorder fields arrive one after another; if a
     // short unavailable state overwrites this preference, the preview flashes
     // once and then incorrectly stays hidden.
     @State private var driveRecorderWorkspaceSelection: DriveRecorderWorkspaceSelection = .preview
     @State private var driveRecorderPreviewDismissalAllowedAt = Date.distantPast
+    @State private var roadworksAdvisoryHeight: CGFloat = 0
 
     var body: some View {
         GeometryReader { proxy in
@@ -177,10 +195,11 @@ struct MainView: View {
                 : 52
             let locationReserve = viewModel.isInSpeedCaptureMode ? CGFloat(0)
                 : (landscape ? 68 : max(cityBadgeSlotMinHeight, minDimension * 0.225))
+            let advisoryReserve = roadworksAdvisoryHeight > 0 ? roadworksAdvisoryHeight + sectionGap : 0
             let signWidthBudget = min(paneWidth * 0.82, paneWidth - horizontalPadding * 2)
             // Preserve the pre-OCR circle size; the workspace accommodates visible text.
             let portraitSignHeight = (proxy.size.height - contentTopInset - contentBottomInset
-                - locationReserve - sectionGap * 2)
+                - locationReserve - sectionGap * 2 - advisoryReserve)
                 / (1 + speedLimitNumberScale * (1.05 + secondaryTextRatio * 1.2))
             let signSize = landscape
                 ? max(60, min(signWidthBudget, proxy.size.height - contentTopInset - screenInset))
@@ -212,7 +231,7 @@ struct MainView: View {
             let signTop = landscape ? (signPaneHeight - signSize) / 2 : contentTopInset
             let workspaceBudget = max(0, workspacePaneHeight - contentBottomInset - workspaceTopInset)
             let primaryMetricFontSize = min(signSize * speedLimitNumberScale,
-                max(0, (workspaceBudget - locationReserve - sectionGap) / (1.05 + secondaryTextRatio * 1.2)))
+                max(0, (workspaceBudget - locationReserve - sectionGap - advisoryReserve) / (1.05 + secondaryTextRatio * 1.2)))
             let baseSecondaryFont = primaryMetricFontSize * secondaryTextRatio
             let secondaryFont = baseSecondaryFont * sharedSecondaryScale(
                 baseSecondaryFont: baseSecondaryFont, availableWidth: paneWidth - horizontalPadding * 2)
@@ -231,10 +250,17 @@ struct MainView: View {
                     ZStack(alignment: .top) {
                         ZStack {
                             if viewModel.trafficSignEndOverlayVisible, !viewModel.isInSpeedCaptureMode,
-                               let sign = viewModel.trafficSignEndPictogram {
-                                TrafficSignPictogramView(sign: sign)
-                                    .frame(width: signSize, height: signSize)
-                                    .accessibilityIdentifier("dashboard.speedLimitEndSign")
+                               viewModel.trafficSignPendingSpeedKmh == nil {
+                                Group {
+                                    if let sign = viewModel.trafficSignEndPictogram {
+                                        TrafficSignPictogramView(sign: sign)
+                                    } else {
+                                        supplementaryRestrictionText(NSLocalizedString("limit.accessibility.end", comment: ""),
+                                            fontSize: min(24, signSize * 0.13))
+                                    }
+                                }
+                                .frame(width: signSize, height: signSize)
+                                .accessibilityIdentifier("dashboard.speedLimitEndSign")
                             } else {
                               SpeedLimitSignView(
                                 limitText: limitText,
@@ -244,9 +270,15 @@ struct MainView: View {
                                 showsPedestrianZoneIcon: showsPedestrianZoneSign,
                                 showsActiveCameraLimitIndicator: showsActiveCameraLimitIndicator,
                                 showsStaleBundleLimitIndicator: viewModel.effectiveSpeedLimitState.source.isStale,
+                                showsMobiDataContour: showsMobiDataLimitContour,
                                 accessibilityDescription: speedLimitAccessibilityDescription
                             )
                             .frame(width: signSize, height: signSize)
+                            .overlay {
+                                if showsMobiDataLimitContour {
+                                    MobiDataSourceContour(rectangular: showsPedestrianZoneSign)
+                                }
+                            }
                             }
                             Color.clear
                                 .frame(width: signSize, height: signSize)
@@ -292,20 +324,23 @@ struct MainView: View {
                         .contentShape(Rectangle())
                         .highPriorityGesture(
                             TapGesture(count: 2).onEnded {
-                                guard viewModel.drivingControlsAllowed else { return }
+                                guard UserCorrectionAvailability.enabled, viewModel.drivingControlsAllowed else { return }
                                 viewModel.performDriveInteraction { viewModel.beginSpeedLimitCapture() }
-                            }
+                            }, including: UserCorrectionAvailability.enabled ? .all : .none
                         )
                         if viewModel.trafficSignPictogramEnabled,
-                           let sign = viewModel.trafficSignPictogram {
+                           let sign = viewModel.trafficSignPictogramForDisplay {
                             ZStack(alignment: .topLeading) {
-                                TrafficSignPictogramView(sign: sign)
+                                TrafficSignPictogramView(sign: sign, showsMobiDataContour:
+                                    MobiDataSignSourcePresentation.isMobiData(sourceID: viewModel.inventorySecondarySign?.sourceID))
                                     .frame(width: 76, height: 76)
                                     .padding(5)
                                 Color.clear
                                     .frame(width: 86, height: 86)
                                     .allowsHitTesting(false)
                                     .accessibilityLabel(Text(sign.localizedLabel()))
+                                    .accessibilityValue(MobiDataSignSourcePresentation.isMobiData(
+                                        sourceID: viewModel.inventorySecondarySign?.sourceID) ? "MobiData" : "")
                                     .accessibilityIdentifier("dashboard.trafficSignPictogram")
                             }
                             .frame(width: 86, height: 86)
@@ -318,6 +353,22 @@ struct MainView: View {
                                 }
                             }
                                 .position(x: eyeLeft + 43, y: signTop + 43)
+                        } else if viewModel.trafficSignPictogramEnabled,
+                                  let sign=viewModel.inventorySecondarySign {
+                            VStack(spacing:4) {
+                                Text(sign.code).font(.caption.monospaced())
+                                if let text=viewModel.inventorySecondaryValueText {
+                                    Text(text).font(.caption).multilineTextAlignment(.center)
+                                }
+                            }
+                            .frame(width:110,height:86)
+                            .overlay {
+                                if MobiDataSignSourcePresentation.isMobiData(sourceID: sign.sourceID) {
+                                    MobiDataSourceContour(rectangular: true)
+                                }
+                            }
+                            .accessibilityIdentifier("dashboard.inventorySignText")
+                            .position(x:eyeLeft+43,y:signTop+43)
                         }
                     }
                     .frame(width: paneWidth, height: signPaneHeight)
@@ -357,6 +408,23 @@ struct MainView: View {
                 }
                 .environment(\.layoutDirection, .leftToRight)
                 .allowsHitTesting(viewModel.drivingControlsAllowed)
+                Group {
+                    if let inactive = viewModel.inactiveSpeedLimitPreview {
+                        UpcomingSpeedLimitPreview(speedKmh: inactive.speedKmh, restrictionText: inactive.localizedRestrictionText)
+                            .overlay(alignment: .top) {
+                                supplementaryRestrictionText(inactive.localizedRestrictionText, fontSize: 12)
+                                    .frame(width: 116)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .offset(x: 20, y: 61)
+                                    .accessibilityHidden(true)
+                            }
+                    } else if let upcoming = viewModel.upcomingSpeedLimitForDisplay, upcoming.previewOpacity > 0 {
+                        UpcomingSpeedLimitPreview(speedKmh: upcoming.speedKmh, opacity: upcoming.previewOpacity)
+                    }
+                }
+                .position(x: screenInset + 29,
+                    y: landscape ? proxy.size.height - bottomPadding - 58 : signTop + signSize - 44)
+                .allowsHitTesting(false)
                 if showsGravityAlignment {
                     GravityAlignmentOverlay(orientation: viewModel.screenOrientation, foregroundColor: primaryForegroundColor)
                         .frame(width: proxy.size.width * 0.1, height: proxy.size.height * 0.1)
@@ -384,6 +452,32 @@ struct MainView: View {
             }
 
         }
+        .onPreferenceChange(RoadworksAdvisoryHeightPreference.self) { height in
+            let measured = max(0, height)
+            if abs(roadworksAdvisoryHeight - measured) > 0.25 { roadworksAdvisoryHeight = measured }
+        }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { tripStopCandidate = nil; return }
+            while !Task.isCancelled {
+                tripStopCandidate = await Task.detached { tripJournal.stoppedTripSnapshot() }.value
+                try? await Task.sleep(for:.milliseconds(500))
+            }
+        }
+        .sheet(item: $stoppedTrip) { snapshot in
+            VStack(spacing:12) {
+                TripStoppedOdometerView(snapshot:snapshot,foreground:.black,save:{ reading in
+                    Task { @MainActor in
+                        do {
+                            try await Task.detached { try tripJournal.saveEndedTripOdometer(snapshot.tripID,odometer:reading) }.value
+                            stoppedTrip=nil; stoppedTripError=nil
+                        } catch { stoppedTripError=error.localizedDescription }
+                    }
+                },continueTrip:{ stoppedTrip=nil; stoppedTripError=nil })
+                if let stoppedTripError { Text(stoppedTripError).font(.caption).foregroundStyle(.red) }
+            }
+            .padding(20).preferredColorScheme(.light)
+            .presentationDetents([.height(280)])
+        }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             viewModel.signCollection.visualTSRChanged(enabled: viewModel.trafficSignRecognitionEnabled)
@@ -406,6 +500,7 @@ struct MainView: View {
         .onChange(of: viewModel.drivingControlsAllowed) { _, allowed in
             guard !allowed else { return }
             settingsPresentation.wrappedValue = false
+            showingTripJournal = false
             showingLegalInfo = false
             showingDebug = false
             showingPanoramaxGallery = false
@@ -435,6 +530,19 @@ struct MainView: View {
                 SettingsView(viewModel: viewModel, account: viewModel.panoramaxAccount)
             }
         }
+        .sheet(isPresented: $showingTripJournal,onDismiss:{
+            if journalSettingsAfterDismiss { journalSettingsAfterDismiss = false; settingsPresentation.wrappedValue = true }
+        }) {
+            DismissibleNavigationSheet {
+                TripJournalView(viewModel: viewModel, gallery: { photoIDs, videoIDs in
+                    AnyView(PanoramaxGalleryView(viewModel: viewModel, tripPhotoIDs: photoIDs, tripVideoIDs: videoIDs))
+                }, deleteMedia: { photoIDs, videoIDs in
+                    await viewModel.deleteTripJournalMedia(photoIDs: photoIDs, videoIDs: videoIDs)
+                },openSettings:{journalSettingsAfterDismiss = true; showingTripJournal = false})
+            }
+            .preferredColorScheme(.light)
+            .presentationBackground(.white)
+        }
         .sheet(isPresented: $showingLegalInfo) {
             DismissibleNavigationSheet {
                 LegalInformationView(activePenaltyRules: viewModel.activePenaltyRules)
@@ -459,6 +567,8 @@ struct MainView: View {
             }
         }
         .onAppear {
+            dashboardMounted=true
+            recordDashboardPresentation(reason:"screen_appeared")
             viewModel.setSettingsPresented(showingSettings)
             if openSettingsOnAppear && !showingSettings && viewModel.drivingControlsAllowed {
                 settingsPresentation.wrappedValue = true
@@ -470,6 +580,23 @@ struct MainView: View {
             hasAutoTriggeredSyncForTests = true
             print("SPEEDCONSUMER_TEST_AUTOTAP_SYNC triggered")
             viewModel.bootstrapAndSync()
+        }
+        .onDisappear {
+            dashboardMounted=false
+            recordDashboardPresentation(reason:"screen_disappeared")
+        }
+        .onChange(of:viewModel.secondaryUIPresentationDescriptor) { _,_ in
+            recordDashboardPresentation(reason:viewModel.secondaryDisplayChangeReason)
+        }
+        .onChange(of:viewModel.primarySpeedUIPresentationDescriptor) { _,_ in
+            recordDashboardPresentation(reason:"effective_limit_changed")
+        }
+        .onChange(of:dashboardPresentationVisible) { _, visible in
+            recordDashboardPresentation(reason:visible ? "screen_visible" : scenePhase == .active ? "screen_obscured" : "background")
+        }
+        .onReceive(viewModel.signCollection.$consentPresented) { presented in
+            consentObscuresDashboard=presented
+            recordDashboardPresentation(reason:presented ? "consent_sheet" : "consent_dismissed")
         }
         .onChange(of: viewModel.canStartDrivingFromDashboard && scenePhase == .active, initial: true) { _, ready in
             if ready { viewModel.startDriving() }
@@ -487,6 +614,16 @@ struct MainView: View {
                 setDriveRecorderPreviewVisible(true)
             }
         }
+    }
+
+    private var dashboardPresentationVisible: Bool {
+        dashboardMounted && scenePhase == .active && !consentObscuresDashboard
+            && !showingTripJournal && !showingSettings && !showingLegalInfo && !showingDebug && !showingPanoramaxGallery
+            && !showingTrafficSignDetails && !showingVisualCalibration
+    }
+    private func recordDashboardPresentation(reason: String) {
+        viewModel.recordDashboardUIPresentation(visible:dashboardPresentationVisible,
+            screenMounted:dashboardMounted,applicationActive:scenePhase == .active,reason:reason)
     }
 
     private var settingsPresentation: Binding<Bool> {
@@ -508,7 +645,7 @@ struct MainView: View {
                 viewModel.startupDataState == .ready && viewModel.onboardingStateLoaded &&
                 !viewModel.shouldPresentOnboarding && viewModel.gpsSignalBars > 0,
             active: scenePhase == .active,
-            interrupted: showingSettings || showingLegalInfo || showingDebug ||
+            interrupted: showingTripJournal || showingSettings || showingLegalInfo || showingDebug ||
                 showingPanoramaxGallery || showingTrafficSignDetails || showingVisualCalibration ||
                 viewModel.isInSpeedCaptureMode || viewModel.driveInteractionPending || viewModel.driveInteractionError != nil)
     }
@@ -537,6 +674,14 @@ struct MainView: View {
         )
     }
 
+    private var showsMobiDataLimitContour: Bool {
+        MobiDataSignSourcePresentation.showsLimitContour(
+            state: viewModel.effectiveSpeedLimitState, provenance: viewModel.currentBundleSpeedProvenance,
+            isInSpeedCaptureMode: viewModel.isInSpeedCaptureMode,
+            hasPendingCameraLimit: viewModel.trafficSignPendingSpeedKmh != nil,
+            showsCameraEndSign: viewModel.trafficSignEndOverlayVisible)
+    }
+
     private func supplementaryRestrictionText(_ text: String, fontSize: CGFloat) -> some View {
         Text(text)
             .font(.system(size: fontSize, weight: .semibold).monospacedDigit())
@@ -551,19 +696,81 @@ struct MainView: View {
             .accessibilityLabel(Text(text))
     }
 
-    private struct TrafficSignPictogramView: View {
+    struct TrafficSignPictogramView: View {
         let sign: TrafficSignPresentationCatalog.Sign
+        var showsMobiDataContour = false
 
         var body: some View {
-            Group {
-                if let url = sign.imageURL(), let image = UIImage(contentsOfFile: url.path) {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFit()
+            GeometryReader { proxy in
+                if let url = sign.imageURL(), let image = SignPresentationImageCache.image(at: url) {
+                    ZStack {
+                        if showsMobiDataContour,
+                           sign.imagePath?.hasPrefix("tsr/sign-pictograms/png/") == true,
+                           let contourURL = Bundle.main.url(forResource: url.deletingPathExtension().lastPathComponent,
+                               withExtension: "png", subdirectory: "sign-pictograms/contours"),
+                           let contour = SignPresentationImageCache.image(at: contourURL) {
+                            // Shared mask has 16 px padding around a 256 px reference square.
+                            Image(uiImage: contour).resizable().interpolation(.high)
+                                .frame(width: proxy.size.width * 1.125, height: proxy.size.height * 1.125)
+                                .accessibilityHidden(true).allowsHitTesting(false)
+                        }
+                        Image(uiImage: image).resizable().scaledToFit()
+                            .frame(width: proxy.size.width, height: proxy.size.height)
+                    }
+                    .frame(width: proxy.size.width, height: proxy.size.height)
                 }
             }
             .accessibilityLabel(Text(sign.localizedLabel()))
         }
+    }
+
+    private enum SignPresentationImageCache {
+        private static let images: NSCache<NSURL, UIImage> = {
+            let cache = NSCache<NSURL, UIImage>()
+            cache.countLimit = 48
+            return cache
+        }()
+        static func image(at url: URL) -> UIImage? {
+            if let image = images.object(forKey: url as NSURL) { return image }
+            guard let image = UIImage(contentsOfFile: url.path) else { return nil }
+            images.setObject(image, forKey: url as NSURL)
+            return image
+        }
+    }
+
+    /// A constant-cost source cue, outside the existing sign's measured bounds.
+    private struct MobiDataSourceContour: View {
+        var rectangular = false
+        var body: some View {
+            GeometryReader { proxy in
+                let radius = max(3, min(proxy.size.width, proxy.size.height) * 0.025) + 4
+                ZStack {
+                    if rectangular {
+                        RoundedRectangle(cornerRadius: radius).stroke(.black, lineWidth: 4)
+                        RoundedRectangle(cornerRadius: radius).stroke(.white, lineWidth: 2)
+                    } else {
+                        Circle().stroke(.black, lineWidth: 4)
+                        Circle().stroke(.white, lineWidth: 2)
+                    }
+                }
+                .padding(-4)
+            }
+            .allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+
+    private var recordingOffSlash: some View {
+        GeometryReader { geometry in
+            Path { path in
+                let inset: CGFloat = (1 - sqrt(0.5)) / 2
+                path.move(to: CGPoint(x: geometry.size.width * inset, y: geometry.size.height * (1 - inset)))
+                path.addLine(to: CGPoint(x: geometry.size.width * (1 - inset), y: geometry.size.height * inset))
+            }
+            .stroke(primaryForegroundColor, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+        }
+        .clipShape(Circle())
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     private func panoramaxCaptureButton(diameter: CGFloat = 44) -> some View {
@@ -582,18 +789,7 @@ struct MainView: View {
         }
         .overlay {
             if !viewModel.panoramaxCaptureEnabled {
-                GeometryReader { geometry in
-                    Path { path in
-                        // A 45° diameter reaches the circular rim at both ends.
-                        let inset: CGFloat = (1 - sqrt(0.5)) / 2
-                        path.move(to: CGPoint(x: geometry.size.width * inset, y: geometry.size.height * (1 - inset)))
-                        path.addLine(to: CGPoint(x: geometry.size.width * (1 - inset), y: geometry.size.height * inset))
-                    }
-                    .stroke(primaryForegroundColor, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                }
-                .clipShape(Circle())
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+                recordingOffSlash
             }
         }
         .contentShape(Circle())
@@ -602,6 +798,7 @@ struct MainView: View {
             ? "panoramax.capture.stop" : "panoramax.capture.start", comment: ""))
         .accessibilityValue(NSLocalizedString(viewModel.panoramaxCaptureEnabled
             ? "drive_recorder.status.on" : "drive_recorder.status.off", comment: ""))
+        .accessibilityHint(NSLocalizedString(viewModel.photoCameraActive ? "capture.photo_camera.active" : "capture.photo_camera.off", comment: ""))
     }
 
     private func drivingPhotoButton(diameter: CGFloat) -> some View {
@@ -642,7 +839,7 @@ struct MainView: View {
             for: viewModel.driveRecorderState
         )
 
-        return HStack(alignment: .bottom) {
+        return HStack(alignment: .bottom, spacing: 0) {
             if viewModel.drivingControlsAllowed {
                 RecordingSafeButton {
                     viewModel.toggleDriveRecorder()
@@ -660,13 +857,14 @@ struct MainView: View {
                 }
                 .contentShape(Circle())
                 .accessibilityLabel(NSLocalizedString(recorderControl.accessibilityLocalizationKey, comment: ""))
+                .accessibilityIdentifier("dashboard.recorderButton")
                 .disabled(!recorderControl.isEnabled || (recorderControl.action == .start
                     && viewModel.panoramaxCaptureEnabled && viewModel.panoramaxQueueMaintenanceInProgress))
 
-                Spacer()
+                Spacer(minLength: 0)
                 panoramaxCaptureButton(diameter: buttonDiameter)
 
-                Spacer()
+                Spacer(minLength: 0)
 
                 RecordingSafeButton {
                     guard galleryControl.isEnabled else { return }
@@ -691,9 +889,10 @@ struct MainView: View {
                 .contentShape(Circle())
                 .opacity(galleryControl.opacity)
                 .accessibilityLabel(NSLocalizedString("panoramax.gallery.open", comment: ""))
+                .accessibilityIdentifier("dashboard.galleryButton")
                 .disabled(!galleryControl.isEnabled)
 
-                Spacer()
+                Spacer(minLength: 0)
 
                 RecordingSafeButton {
                     guard viewModel.drivingControlsAllowed else { return }
@@ -708,7 +907,7 @@ struct MainView: View {
                 .background(actionButtonBackgroundColor, in: Circle())
                 .overlay { Circle().strokeBorder(actionButtonBorderColor, lineWidth: 1.5) }
 
-                Spacer()
+                Spacer(minLength: 0)
 
                 RecordingSafeButton { showingLegalInfo = true } label: {
                     Image(systemName: "info.circle.fill")
@@ -721,9 +920,30 @@ struct MainView: View {
                 .background(actionButtonBackgroundColor, in: Circle())
                 .overlay { Circle().strokeBorder(actionButtonBorderColor, lineWidth: 1.5) }
 
-                Spacer()
+                Spacer(minLength: 0)
             } else {
-                Spacer()
+                Spacer(minLength: 0)
+            }
+
+            if viewModel.drivingControlsAllowed {
+                RecordingSafeButton {
+                    guard viewModel.drivingControlsAllowed else { return }
+                    showingTripJournal = true
+                } label: {
+                    Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
+                        .font(.title3.weight(.semibold))
+                        .frame(width: buttonDiameter, height: buttonDiameter)
+                }
+                .accessibilityLabel(journalText("navigation"))
+                .accessibilityIdentifier("dashboard.tripsButton")
+                .accessibilityValue(NSLocalizedString(journalRecordingEnabled
+                    ? "drive_recorder.status.on" : "drive_recorder.status.off", comment: ""))
+                .buttonStyle(.plain)
+                .background(actionButtonBackgroundColor, in: Circle())
+                .overlay { Circle().strokeBorder(actionButtonBorderColor, lineWidth: 1.5) }
+                .overlay { if !journalRecordingEnabled { recordingOffSlash } }
+                .contentShape(Circle())
+                Spacer(minLength: 0)
             }
 
             if viewModel.replacesSettingsWithDrivingPhotoButton {
@@ -820,7 +1040,8 @@ struct MainView: View {
                     selected: viewModel.trafficSignRecognitionEnabled,
                     active: viewModel.driveRecorderTrafficSignRecognitionActive,
                     available: viewModel.driveRecorderTrafficSignRecognitionAvailable,
-                    transitioning: false
+                    transitioning: false,
+                    status: viewModel.trafficSignCaptureActivityText
                 ) {
                     if !viewModel.toggleDriveRecorderTrafficSignRecognition() {
                         showingTrafficSignDetails = true
@@ -884,6 +1105,7 @@ struct MainView: View {
         active: Bool,
         available: Bool,
         transitioning: Bool,
+        status: String? = nil,
         action: @escaping () -> Void
     ) -> some View {
         if !viewModel.drivingControlsAllowed {
@@ -929,7 +1151,8 @@ struct MainView: View {
                 available: available,
                 transitioning: transitioning
             ))
-            .accessibilityHint(NSLocalizedString("drive_recorder.status.toggle_hint", comment: ""))
+            .accessibilityHint([status, NSLocalizedString("drive_recorder.status.toggle_hint", comment: "")]
+                .compactMap { $0 }.joined(separator: ". "))
         }
     }
 
@@ -998,6 +1221,9 @@ struct MainView: View {
     }
 
     private var trafficSignRecognitionStatusText: String {
+        if viewModel.trafficSignCaptureActivity != .running {
+            return viewModel.trafficSignCaptureActivityText
+        }
         switch trafficSignRecognitionPresentationState {
         case .disabled:
             return NSLocalizedString("tsr.state.disabled", comment: "")
@@ -1098,7 +1324,8 @@ struct MainView: View {
         availableHeight: CGFloat
     ) -> some View {
         let metricSlotMinHeight = (primaryFont * 1.05) + (secondaryFont * 1.2)
-        let workspaceHeight = metricSlotMinHeight + reservedHeight + sectionGap
+        let advisoryReserve = roadworksAdvisoryHeight > 0 ? roadworksAdvisoryHeight + sectionGap : 0
+        let workspaceHeight = metricSlotMinHeight + reservedHeight + sectionGap + advisoryReserve
         let previewSession = viewModel.driveRecorderPreviewSession
         let previewPresentation = DriveRecorderPreviewPresentation.resolve(
             sessionAvailable: previewSession != nil,
@@ -1120,6 +1347,17 @@ struct MainView: View {
                     reservedHeight: reservedHeight,
                     compact: landscape
                 )
+                if let roadworksService {
+                    RoadworksDrivingAdvisoryView(service: roadworksService)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .background {
+                            GeometryReader { geometry in
+                                Color.clear.preference(key: RoadworksAdvisoryHeightPreference.self, value: geometry.size.height)
+                            }
+                        }
+                        .foregroundStyle(primaryForegroundColor)
+                        .allowsHitTesting(false)
+                }
             }
             .frame(maxWidth: .infinity, minHeight: workspaceHeight, alignment: .center)
             .contentShape(Rectangle())
@@ -1236,10 +1474,40 @@ struct MainView: View {
 
         VStack(spacing: 0) {
             VStack(spacing: valueUnitSpacing) {
-                if shouldShowTunnelCurrentSpeedIcon {
+                if let candidate = tripStopCandidate, dashboardPresentationVisible, tripJournal.enabled,
+                   viewModel.currentSpeedKmh == 0, !viewModel.isInSpeedCaptureMode,
+                   let observed = viewModel.stationarySpeedObservedAt, (0...3).contains(Date().timeIntervalSince(observed)) {
+                    Button {
+                        Task { @MainActor in
+                            do {
+                                let saved = try await Task.detached { try tripJournal.endStoppedTrip(candidate.tripID) }.value
+                                stoppedTripError=nil; stoppedTrip=saved ? candidate : nil; tripStopCandidate=nil
+                            } catch { stoppedTripError=error.localizedDescription }
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "stop.fill")
+                                .resizable()
+                                .frame(width: 18, height: 18)
+                            Text(tripStopText("Stop trip", "Fahrt beenden", "Terminer le trajet", "Rit stoppen"))
+                                .font(.system(size: 17, weight: .semibold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                        }
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 48)
+                        .background(primaryForegroundColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 8)
+                                .strokeBorder(primaryForegroundColor.opacity(0.24), lineWidth: 1)
+                        }
+                    }
+                    .buttonStyle(.plain).accessibilityIdentifier("trip.stop.end")
+                    if let stoppedTripError { Text(stoppedTripError).font(.caption).foregroundStyle(.red) }
+                } else if shouldShowTunnelCurrentSpeedIcon {
                     Image(systemName: "tunnel.fill")
                         .font(.system(size: primaryFont * 0.72, weight: .bold, design: .rounded))
-                    Text("Tunnel")
+                    Text("diagnostics.tunnel")
                         .font(.system(size: secondaryFont, weight: .bold, design: .default))
                 } else {
                     Text(primaryMetricText)
@@ -1815,6 +2083,9 @@ private struct TrafficSignRecognitionDetailsView: View {
     }
 
     private var statusText: String {
+        if viewModel.trafficSignCaptureActivity != .running {
+            return viewModel.trafficSignCaptureActivityText
+        }
         switch viewModel.trafficSignRecognitionState {
         case .disabled:
             return NSLocalizedString("tsr.state.disabled", comment: "")
@@ -1832,6 +2103,9 @@ private struct TrafficSignRecognitionDetailsView: View {
     }
 
     private var stateDescription: String {
+        if viewModel.trafficSignCaptureActivity == .pausedNight {
+            return NSLocalizedString("capture.tsr.night_description", comment: "")
+        }
         switch viewModel.trafficSignRecognitionState {
         case .disabled:
             return NSLocalizedString("tsr.details.disabled", comment: "")
@@ -1875,6 +2149,7 @@ private struct SpeedLimitSignView: View {
     let showsPedestrianZoneIcon: Bool
     let showsActiveCameraLimitIndicator: Bool
     let showsStaleBundleLimitIndicator: Bool
+    let showsMobiDataContour: Bool
     let accessibilityDescription: String
 
     var body: some View {
@@ -1960,6 +2235,35 @@ private struct SpeedLimitSignView: View {
                 ? "\(accessibilityDescription), von der Kamera übernommen"
                 : accessibilityDescription
         )
+        .accessibilityValue(showsMobiDataContour ? "MobiData" : "")
+        .accessibilityIdentifier("dashboard.speedLimitSign")
+    }
+}
+
+private struct UpcomingSpeedLimitPreview: View {
+    let speedKmh: Int
+    var opacity: Double = 1
+    var restrictionText: String? = nil
+
+    var body: some View {
+        ZStack {
+            Circle().fill(.white)
+            Circle().stroke(restrictionText == nil ? SpeedLimitSignPalette.borderColor : SpeedLimitSignPalette.staleBorderColor,
+                lineWidth: 5)
+                .padding(2.5)
+            Text(String(speedKmh))
+                .font(trafficSignNumberFont(size: 31))
+                .foregroundStyle(.black)
+                .minimumScaleFactor(0.6)
+                .lineLimit(1)
+                .padding(8)
+        }
+        .frame(width: 58, height: 58)
+        .opacity(opacity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(restrictionText.map { "\(speedKmh) km/h, \($0)" }
+            ?? String(format: NSLocalizedString("speed.upcoming.accessibility", comment: ""), speedKmh))
+        .accessibilityIdentifier(restrictionText == nil ? "dashboard.upcomingSpeedLimit" : "dashboard.inactiveSpeedLimit")
     }
 }
 
@@ -2044,109 +2348,116 @@ private func trafficSignNumberFont(size: CGFloat) -> Font {
 }
 
 private struct LegalInformationView: View {
+    private enum CreditDestination: String {
+        case sources, licenses
+    }
+
+    private let night = Color(red: 8 / 255, green: 11 / 255, blue: 20 / 255)
+    private let gold = Color(red: 1, green: 213 / 255, blue: 127 / 255)
     let activePenaltyRules: SpeedPenaltyRuleSet
-    @State private var legalText: String = LegalTextLoader.load()
-    @State private var trafficSignNoticesText: String = TrafficSignThirdPartyNoticesLoader.load()
+    @State private var destination: CreditDestination?
+    @State private var html = try? LegalCreditsHTML.make()
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                NavigationLink {
-                    PenaltyDocumentationView(activeRules: activePenaltyRules)
-                } label: {
-                    Label(NSLocalizedString("penalty.documentation.title", comment: ""), systemImage: "tablecells")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(14)
-                        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
-                }
-                .accessibilityIdentifier("penalty-documentation-button")
-
-                NavigationLink {
-                    TrafficSignDocumentationView(activeCountry: activePenaltyRules.countryCode)
-                } label: {
-                    Label(NSLocalizedString("traffic.sign.documentation.title", comment: ""), systemImage: "signpost.right")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(14)
-                        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
-                }
-                .accessibilityIdentifier("traffic-sign-documentation-button")
-
-
-                NavigationLink {
-                    SourceAttributionsView()
-                } label: {
-                    Label(NSLocalizedString("about.sources.title", comment: ""), systemImage: "books.vertical")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(14)
-                        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
-                }
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(NSLocalizedString("welcome.legal_heading", comment: ""))
-                        .font(.system(size: 16, weight: .bold, design: .default))
-                    Text(LegalDisclaimerText.long)
-                        .font(.system(size: 14, weight: .regular, design: .default))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.yellow.opacity(0.16), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(NSLocalizedString("about.tsr_attribution.title", comment: ""))
-                        .font(.system(size: 16, weight: .bold, design: .default))
-                    Text(NSLocalizedString("about.tsr_attribution.intro", comment: ""))
-                        .font(.system(size: 14, weight: .regular, design: .default))
-                    Link(
-                        NSLocalizedString("about.tsr_attribution.detector", comment: ""),
-                        destination: TrafficSignModelAttributionLinks.detector
-                    )
-                    Link(
-                        NSLocalizedString("about.tsr_attribution.classifier", comment: ""),
-                        destination: TrafficSignModelAttributionLinks.classifier
-                    )
-                    Link(
-                        NSLocalizedString("about.tsr_attribution.training_data", comment: ""),
-                        destination: TrafficSignModelAttributionLinks.trainingData
-                    )
-                    Link(
-                        NSLocalizedString("about.tsr_attribution.exporter", comment: ""),
-                        destination: TrafficSignModelAttributionLinks.exporter
-                    )
-                    Link(
-                        NSLocalizedString("about.tsr_attribution.coremltools", comment: ""),
-                        destination: TrafficSignModelAttributionLinks.coreMLTools
-                    )
-                    Link(
-                        NSLocalizedString("about.tsr_attribution.pytorch", comment: ""),
-                        destination: TrafficSignModelAttributionLinks.pyTorch
-                    )
-                    Divider()
-                    NavigationLink {
-                        TrafficSignThirdPartyNoticesView(text: trafficSignNoticesText)
-                    } label: {
-                        Label(
-                            NSLocalizedString("about.tsr_attribution.licenses", comment: ""),
-                            systemImage: "doc.text"
-                        )
-                    }
-                }
-                .font(.system(size: 14, weight: .regular, design: .default))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(14)
-                .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-
-                Text(legalText)
-                    .font(.system(size: 15, weight: .regular, design: .default))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .textSelection(.enabled)
+        VStack(spacing: 0) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { referenceButtons(singleLine: true) }
+                VStack(spacing: 6) { referenceButtons(singleLine: false) }
             }
-            .padding(16)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 8)
+            .frame(maxWidth: .infinity)
+
+            OfflineDocumentationWebView(
+                html: html,
+                identifier: "legal-credits",
+                handleLink: { url in
+                    guard url.scheme == "youspeed-credits", let host = url.host,
+                          let page = CreditDestination(rawValue: host) else { return false }
+                    destination = page
+                    return true
+                }
+            )
+            .background(night)
         }
+        .background(night.ignoresSafeArea())
         .navigationTitle(NSLocalizedString("legal.title", comment: ""))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(night, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .toolbarColorScheme(.dark, for: .navigationBar)
         .subscreenCloseButton()
-        .background(Color(.systemBackground))
+        .navigationDestination(item: $destination) { page in
+            switch page {
+            case .sources:
+                SourceAttributionsView()
+            case .licenses:
+                TrafficSignThirdPartyNoticesView(text: TrafficSignThirdPartyNoticesLoader.load())
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func referenceButtons(singleLine: Bool) -> some View {
+        NavigationLink {
+            PenaltyDocumentationView(activeRules: activePenaltyRules)
+        } label: {
+            referenceLabel("penalty.documentation.title", singleLine: singleLine)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("penalty-documentation-button")
+
+        NavigationLink {
+            TrafficSignDocumentationView(activeCountry: activePenaltyRules.countryCode)
+        } label: {
+            referenceLabel("traffic.sign.documentation.title", singleLine: singleLine)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("traffic-sign-documentation-button")
+    }
+
+    private func referenceLabel(_ key: String, singleLine: Bool) -> some View {
+        Text(NSLocalizedString(key, comment: ""))
+            .font(.subheadline.weight(.semibold))
+            .multilineTextAlignment(.center)
+            .foregroundStyle(gold)
+            .fixedSize(horizontal: singleLine, vertical: true)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
+            .frame(minHeight: 44)
+            .frame(maxWidth: .infinity)
+            .background(RoundedRectangle(cornerRadius: 12).fill(gold.opacity(0.09)))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(gold.opacity(0.35)))
+            .contentShape(Rectangle())
+    }
+}
+
+private enum LegalCreditsHTML {
+    static func make(bundle: Bundle = .main) throws -> String {
+        guard let root = bundle.resourceURL else { throw CocoaError(.fileNoSuchFile) }
+        let folder = root.appendingPathComponent("legal-credits")
+        let template = try String(contentsOf: folder.appendingPathComponent("index.html"), encoding: .utf8)
+        let translations = try JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent("translations.json")))
+        let sources = SourceAttributionCatalog.load(bundle: bundle)?.entries.map { entry in
+            ["id": entry.id, "title": entry.title, "attribution": entry.attribution, "source_url": entry.sourceURL]
+        } ?? []
+        let input: [String: Any] = [
+            "locale": bundle.preferredLocalizations.first ?? "en",
+            "title": NSLocalizedString("legal.title", comment: ""),
+            "noticeTitle": NSLocalizedString("welcome.legal_heading", comment: ""),
+            "disclaimer": LegalDisclaimerText.long,
+            "legal": LegalTextLoader.load(bundle: bundle),
+            "version": bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—",
+            "build": bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—",
+            "reduceMotion": UIAccessibility.isReduceMotionEnabled || UIAccessibility.isVoiceOverRunning,
+            "translations": translations,
+            "sources": sources,
+        ]
+        let data = try JSONSerialization.data(withJSONObject: input, options: [.sortedKeys])
+        return template.replacingOccurrences(
+            of: "__YOUSPEED_INPUT__",
+            with: String(decoding: data, as: UTF8.self).replacingOccurrences(of: "<", with: "\\u003c")
+        )
     }
 }
 
@@ -2185,27 +2496,6 @@ private struct LicenseNoticesTextView: UIViewRepresentable {
             uiView.text = text
         }
     }
-}
-
-private enum TrafficSignModelAttributionLinks {
-    static let detector = URL(
-        string: "https://github.com/cquest/sgblur/blob/169451970702aca0dde9ff3106dba0f67e0b88a8/models/yolo11n_panoramax.pt"
-    )!
-    static let classifier = URL(
-        string: "https://huggingface.co/Panoramax/classify_de_road_signs/blob/5360aa6f4ef6c7b1998044b18d00b4d0b1a5a790/README.md"
-    )!
-    static let trainingData = URL(
-        string: "https://huggingface.co/datasets/Panoramax/classified_de_road_signs/tree/b4856947ed7cb6312587258acc90e8cf88a4aa13"
-    )!
-    static let exporter = URL(
-        string: "https://github.com/ultralytics/ultralytics/tree/v8.4.56"
-    )!
-    static let coreMLTools = URL(
-        string: "https://github.com/apple/coremltools/tree/9.0"
-    )!
-    static let pyTorch = URL(
-        string: "https://github.com/pytorch/pytorch/tree/v2.13.0"
-    )!
 }
 
 private enum LegalTextLoader {
@@ -2500,6 +2790,8 @@ private struct LocalRecordingsView: View {
 
 private struct DashcamRecordingsView: View {
     @ObservedObject var viewModel: DriveSessionViewModel
+    var tripVideoIDs: Set<String>? = nil
+    private var recordings: [DashcamRecording] { viewModel.dashcamRecordings.filter { tripVideoIDs == nil || tripVideoIDs!.contains($0.url.lastPathComponent) } }
     @State private var sharedRecording: DashcamRecording?
     @State private var selectedRecordingIDs: Set<String> = []
     @State private var showingDeleteConfirmation = false
@@ -2507,7 +2799,7 @@ private struct DashcamRecordingsView: View {
     var body: some View {
         VStack(spacing: 0) {
             Group {
-                if viewModel.dashcamRecordings.isEmpty {
+                if recordings.isEmpty {
                     ContentUnavailableView(
                         NSLocalizedString("drive_recorder.library.empty", comment: ""),
                         systemImage: "video.slash"
@@ -2515,7 +2807,7 @@ private struct DashcamRecordingsView: View {
                 } else {
                     List {
                         Section {
-                            ForEach(viewModel.dashcamRecordings) { recording in
+                            ForEach(recordings) { recording in
                                 HStack(spacing: 12) {
                                     RecordingSafeButton {
                                         if selectedRecordingIDs.contains(recording.id) {
@@ -2559,7 +2851,7 @@ private struct DashcamRecordingsView: View {
             }
             .frame(maxHeight: .infinity)
 
-            if !viewModel.dashcamRecordings.isEmpty {
+            if !recordings.isEmpty {
                 HStack(spacing: 8) {
                     RecordingSafeButton {
                         selectedRecordingIDs = Set(viewModel.dashcamRecordings.map(\.id))
@@ -2792,14 +3084,16 @@ private struct PanoramaxReviewItemRow: View {
 
 private struct PanoramaxGalleryView: View {
     @ObservedObject var viewModel: DriveSessionViewModel
+    var tripPhotoIDs: Set<String>? = nil
+    var tripVideoIDs: Set<String>? = nil
 
     var body: some View {
         TabView {
-            PictureGalleryView(viewModel: viewModel)
+            PictureGalleryView(viewModel: viewModel, tripPhotoIDs: tripPhotoIDs)
                 .tabItem {
                     Label(NSLocalizedString("gallery.tab.pictures", comment: ""), systemImage: "photo.on.rectangle")
                 }
-            DashcamRecordingsView(viewModel: viewModel)
+            DashcamRecordingsView(viewModel: viewModel, tripVideoIDs: tripVideoIDs)
                 .tabItem {
                     Label(NSLocalizedString("gallery.tab.videos", comment: ""), systemImage: "video.fill")
                 }
@@ -2812,6 +3106,7 @@ private struct PanoramaxGalleryView: View {
 
 private struct PictureGalleryView: View {
     @ObservedObject var viewModel: DriveSessionViewModel
+    var tripPhotoIDs: Set<String>? = nil
     @State private var selectedItem: GalleryItem?
     @State private var selectedItemIDs: Set<String> = []
     @State private var showingDeleteConfirmation = false
@@ -2824,7 +3119,9 @@ private struct PictureGalleryView: View {
         let item: PanoramaxItemRecord
     }
 
-    private var allEntries: [(batch: PanoramaxBatchRecord, item: PanoramaxItemRecord)] { viewModel.panoramaxGalleryItems }
+    private var allEntries: [(batch: PanoramaxBatchRecord, item: PanoramaxItemRecord)] {
+        viewModel.panoramaxGalleryItems.filter { tripPhotoIDs == nil || tripPhotoIDs!.contains($0.item.metadata.captureID) }
+    }
     private var entries: [(batch: PanoramaxBatchRecord, item: PanoramaxItemRecord)] {
         allEntries.filter { !signsOnly || $0.item.metadata.captureReason == "recognized_sign" || !($0.item.metadata.trafficSignAnnotations ?? []).isEmpty }
     }
@@ -2855,8 +3152,8 @@ private struct PictureGalleryView: View {
     }
     var body: some View {
         VStack(spacing: 0) {
-            Toggle(SignCollectionText.text("Show traffic-sign captures only", "Nur Verkehrszeichen-Aufnahmen anzeigen"), isOn: $signsOnly).padding(.horizontal)
-            if signsOnly { Text(SignCollectionText.text("Filter active · selected hidden photos stay selected", "Filter aktiv · ausgeblendete Bilder bleiben ausgewählt")).font(.caption).foregroundStyle(.secondary) }
+            Toggle(NSLocalizedString("panoramax.gallery.sign_photos_only", comment: ""), isOn: $signsOnly).padding(.horizontal)
+            if signsOnly { Text(NSLocalizedString("panoramax.gallery.hidden_selection", comment: "")).font(.caption).foregroundStyle(.secondary) }
 
             Group {
                 if entries.isEmpty {
@@ -2916,7 +3213,9 @@ private struct PictureGalleryView: View {
                                 .padding(6)
                             }
                             .overlay(alignment: .bottomLeading) {
-                                Text((entry.item.metadata.captureReason == "recognized_sign" ? SignCollectionText.text("Sign · ", "Zeichen · ") : "") + entry.item.metadata.capturedAt.formatted(date: .omitted, time: .shortened))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text((entry.item.metadata.captureReason == "recognized_sign" ? SignCollectionText.text("Sign · ", "Zeichen · ") : "") + entry.item.metadata.capturedAt.formatted(date: .omitted, time: .shortened))
+                                }
                                     .font(.caption2.monospacedDigit())
                                     .foregroundStyle(.white)
                                     .padding(5)
@@ -3216,12 +3515,24 @@ private struct ShareSheet: UIViewControllerRepresentable {
     func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }
 
-private struct SettingsView: View {
+struct SettingsView: View {
     @ObservedObject var viewModel: DriveSessionViewModel
     @ObservedObject var account: PanoramaxAccountModel
 
     var body: some View {
         Form {
+            Section(journalText("title")) {
+                TripJournalRecordingSettings()
+                NavigationLink {
+                    TripJournalView(viewModel: viewModel, gallery: { photoIDs, videoIDs in
+                        AnyView(PanoramaxGalleryView(viewModel: viewModel, tripPhotoIDs: photoIDs, tripVideoIDs: videoIDs))
+                    }, deleteMedia: { photoIDs, videoIDs in
+                        await viewModel.deleteTripJournalMedia(photoIDs: photoIDs, videoIDs: videoIDs)
+                    })
+                } label: { Label(journalText("navigation"), systemImage: "point.topleft.down.to.point.bottomright.curvepath") }
+                .accessibilityIdentifier("settings.trips")
+                TripJournalDataSettings()
+            }
             Section(NSLocalizedString("settings.maps.section", comment: "")) {
                 NavigationLink {
                     DataManagerView(viewModel: viewModel)
@@ -3280,14 +3591,15 @@ private struct SettingsView: View {
             SignCollectionSettingsSection(collection: viewModel.signCollection)
 
             Section(NSLocalizedString("drive_recorder.settings.section", comment: "")) {
-                Text(NSLocalizedString("drive_recorder.settings.description", comment: ""))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-
                 LabeledContent(NSLocalizedString("drive_recorder.settings.status", comment: ""), value: driveRecorderStatusText)
 
                 Toggle(NSLocalizedString("drive_recorder.settings.tsr", comment: ""), isOn: $viewModel.trafficSignRecognitionEnabled)
                     .disabled(viewModel.isDriveRecorderActive)
+                LabeledContent(NSLocalizedString("capture.tsr.status", comment: ""), value:viewModel.trafficSignCaptureActivityText)
+                if viewModel.trafficSignCaptureActivity == .pausedNight {
+                    Text(NSLocalizedString("capture.tsr.night_description",comment: ""))
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
                 Text(NSLocalizedString("drive_recorder.settings.tsr_description", comment: ""))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -3321,32 +3633,21 @@ private struct SettingsView: View {
                 }
                 .pickerStyle(.menu)
                 .disabled(!viewModel.trafficSignRecognitionEnabled)
-                Text(NSLocalizedString("drive_recorder.settings.tsr_feedback_description", comment: ""))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-
                 Toggle(NSLocalizedString("drive_recorder.settings.panoramax", comment: ""), isOn: $viewModel.panoramaxCaptureEnabled)
                     .disabled(viewModel.isDriveRecorderActive)
-                Text(NSLocalizedString("drive_recorder.settings.panoramax_description", comment: ""))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-
-                Label(NSLocalizedString("drive_recorder.settings.shared_camera", comment: ""), systemImage: "camera.viewfinder")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-
-                Label(NSLocalizedString("drive_recorder.settings.upload_later", comment: ""), systemImage: "clock.arrow.circlepath")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
 
                 if viewModel.panoramaxCaptureEnabled {
                     Toggle(SignCollectionText.text("Capture recognized traffic signs only", "Nur erkannte Verkehrszeichen aufnehmen"), isOn: $viewModel.panoramaxRecognizedSignsOnly)
+                    Toggle(SignCollectionText.text("Capture inventory traffic signs only", "Nur Verkehrszeichen aus dem Offline-Bestand aufnehmen"), isOn: $viewModel.panoramaxInventorySignsOnly)
+                    if viewModel.panoramaxInventorySignsOnly {
+                        Text(NSLocalizedString("inventory.display.persistence",comment: "")).font(.footnote).foregroundStyle(.secondary)
+                    }
                     if viewModel.panoramaxRecognizedSignsOnly {
                         Text(SignCollectionText.text("Waiting for camera recognition of a stable sign. Distance/time capture is paused; photos still require Panoramax review and approval.", "Wartet auf die Kameraerkennung eines stabilen Zeichens. Abstand-/Zeitaufnahmen pausieren; Bilder benötigen weiterhin die Panoramax-Prüfung und Freigabe.")).font(.footnote).foregroundStyle(.secondary)
                     }
                     LabeledContent(NSLocalizedString("panoramax.settings.saved_images", comment: ""), value: "\(viewModel.panoramaxCaptureCount)")
 
-                    if !viewModel.panoramaxRecognizedSignsOnly {
+                    if !viewModel.panoramaxRecognizedSignsOnly && !viewModel.panoramaxInventorySignsOnly {
                         Picker(NSLocalizedString("panoramax.settings.trigger", comment: ""), selection: $viewModel.panoramaxTriggerMode) {
                             ForEach(PanoramaxCaptureTriggerMode.allCases, id: \.self) { mode in
                                 Text(mode.label).tag(mode)
@@ -3410,9 +3711,6 @@ private struct SettingsView: View {
                     NSLocalizedString("panoramax.settings.delete_uploaded", comment: ""),
                     isOn: $viewModel.panoramaxDeleteUploadedImages
                 )
-                Text(NSLocalizedString("panoramax.settings.delete_uploaded_description", comment: ""))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
             }
 
             Section(NSLocalizedString("panoramax.account.section", comment: "")) {
@@ -3422,6 +3720,7 @@ private struct SettingsView: View {
                     }
                 }
                 .pickerStyle(.menu)
+                .accessibilityIdentifier("settings.panoramax.server")
                 .disabled(account.isBusy || !viewModel.activePanoramaxUploadBatchIDs.isEmpty)
 
                 Text(NSLocalizedString("panoramax.account.security_description", comment: ""))
@@ -3445,6 +3744,13 @@ private struct SettingsView: View {
                     }
                     .disabled(account.isBusy)
                 }
+            }
+
+            Section {
+                NavigationLink("inspector.files.title") {
+                    InspectorFilesView(account: account, viewModel: viewModel)
+                }
+                .disabled(viewModel.isDriveRecorderActive)
             }
 
             Section(NSLocalizedString("settings.penalty.section", comment: "")) {
@@ -3689,7 +3995,8 @@ private struct DataManagerView: View {
     private var recoveryControls: some View {
         VStack(alignment: .leading, spacing: 12) {
             if viewModel.isSyncingNow && !viewModel.hasActiveBundleDownload {
-                Text(viewModel.syncProgressDetail).font(.caption)
+                BundleSyncProgressDetail(detail: viewModel.syncProgressDetail,
+                                         validationDeadline: viewModel.syncValidationDeadline).font(.caption)
                 if viewModel.syncProgressTotalBytes > 0 {
                     ProgressView(value: Double(max(0, min(viewModel.syncProgressCompletedBytes, viewModel.syncProgressTotalBytes)))
                         / Double(viewModel.syncProgressTotalBytes))
@@ -3994,8 +4301,12 @@ private struct DataManagerView: View {
             if let progress = viewModel.activeBundleDownloadProgress(option) {
                 ProgressView(value: progress)
             } else { ProgressView() }
-            Text(viewModel.activeBundleDownloadBytesText(option)).font(.caption)
-            Text(viewModel.syncProgressDetail).font(.caption).foregroundStyle(.secondary)
+            if viewModel.syncProgressTotalBytes > 0 {
+                Text(viewModel.activeBundleDownloadBytesText(option)).font(.caption)
+            }
+            BundleSyncProgressDetail(detail: viewModel.syncProgressDetail,
+                                     validationDeadline: viewModel.syncValidationDeadline)
+                .font(.caption).foregroundStyle(.secondary)
             Text(dataManagerText("continues_in_background")).font(.caption).foregroundStyle(.secondary)
         }
     }
@@ -4136,60 +4447,65 @@ private struct DebugInformationView: View {
 
     var body: some View {
         List {
-            Section("Anzeige") {
-                Toggle("TSR-Kamerabox anzeigen", isOn: $showsTrafficSignRecognitionDebugBadge)
+            Section(NSLocalizedString("diagnostics.display", comment: "")) {
+                Toggle(NSLocalizedString("diagnostics.camera_box", comment: ""), isOn: $showsTrafficSignRecognitionDebugBadge)
             }
 
-            Section("Letzter Fix") {
+            Section(NSLocalizedString("diagnostics.last_fix", comment: "")) {
                 if hasUsableFix {
                     DebugKeyValueTable(rows: fixRows)
                 } else {
-                    Text("Noch kein verwertbarer GPS-Fix vorhanden.")
+                    Text(NSLocalizedString("diagnostics.no_fix", comment: ""))
                         .foregroundStyle(.secondary)
                 }
             }
 
             Section("Logs") {
-                Button(SignCollectionText.text("Clear pending observations", "Ausstehende Beobachtungen löschen"), role: .destructive) { viewModel.signCollection.clearPendingForDeveloper() }
+                Button(NSLocalizedString("diagnostics.clear_observations", comment: ""), role: .destructive) { viewModel.signCollection.clearPendingForDeveloper() }
                 if let gpsLogURL {
-                    RecordingSafeButton("GPS-CSV teilen") {
+                    RecordingSafeButton(NSLocalizedString("diagnostics.share_gps", comment: "")) {
                         shareItem = LocalDebugShareItem(url: gpsLogURL)
                     }
                 }
                 if let matchLogURL {
-                    RecordingSafeButton("Matcher-Log teilen") {
+                    RecordingSafeButton(NSLocalizedString("diagnostics.share_matcher", comment: "")) {
                         shareItem = LocalDebugShareItem(url: matchLogURL)
                     }
                 }
                 if let tsrLogURL {
-                    RecordingSafeButton("TSR-Log teilen") {
+                    RecordingSafeButton(NSLocalizedString("diagnostics.share_tsr", comment: "")) {
                         shareItem = LocalDebugShareItem(url: tsrLogURL)
                     }
                 }
+                if let url=viewModel.inventorySignLogURL {
+                    RecordingSafeButton(NSLocalizedString("diagnostics.share_inventory", comment: "")) {
+                        shareItem=LocalDebugShareItem(url:url)
+                    }
+                }
                 if gpsLogURL != nil || matchLogURL != nil || tsrLogURL != nil {
-                    RecordingSafeButton("Fahrlog leeren", role: .destructive) {
+                    RecordingSafeButton(NSLocalizedString("diagnostics.clear_drive", comment: ""), role: .destructive) {
                         showingClearDrivingLogConfirm = true
                     }
                 }
                 if gpsLogURL == nil && matchLogURL == nil && tsrLogURL == nil {
-                    Text("Noch keine Logdateien vorhanden.")
+                    Text(NSLocalizedString("diagnostics.no_logs", comment: ""))
                         .foregroundStyle(.secondary)
                 }
             }
 
-            Section("Matcher") {
-                Picker("Profil", selection: $viewModel.matcherDebugProfile) {
+            Section(NSLocalizedString("diagnostics.matcher", comment: "")) {
+                Picker(NSLocalizedString("diagnostics.profile", comment: ""), selection: $viewModel.matcherDebugProfile) {
                     ForEach(MatcherDebugProfile.allCases) { profile in
                         Text(profile.debugLabel).tag(profile)
                     }
                 }
-                Text("Aktiv: \(viewModel.matcherDebugProfile.debugLabel)")
+                Text(String(format: NSLocalizedString("diagnostics.active_profile", comment: ""), viewModel.matcherDebugProfile.debugLabel))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
             if !viewModel.lastCandidateTraces.isEmpty {
-                Section("Matcher-Kandidaten") {
+                Section(NSLocalizedString("diagnostics.candidates", comment: "")) {
                     ForEach(Array(viewModel.lastCandidateTraces.enumerated()), id: \.offset) { _, trace in
                         VStack(alignment: .leading, spacing: 4) {
                             Text("#\(trace.rank) \(trace.streetName ?? trace.wayID ?? "n/a")")
@@ -4212,7 +4528,7 @@ private struct DebugInformationView: View {
             }
 
             if !viewModel.lastSelectionTrace.isEmpty {
-                Section("Inference Chain") {
+                Section(NSLocalizedString("diagnostics.inference", comment: "")) {
                     ForEach(Array(viewModel.lastSelectionTrace.enumerated()), id: \.offset) { _, item in
                         VStack(alignment: .leading, spacing: 3) {
                             Text(item.step)
@@ -4230,7 +4546,7 @@ private struct DebugInformationView: View {
             if let target = osmTarget {
                 Section("OSM") {
                     HStack {
-                        Text("Way")
+                        Text(NSLocalizedString("diagnostics.way", comment: ""))
                         Spacer()
                         Text(target.wayID)
                             .font(.body.monospaced())
@@ -4238,10 +4554,10 @@ private struct DebugInformationView: View {
                     }
 
                     HStack(spacing: 12) {
-                        Link("Im Browser öffnen", destination: target.url)
+                        Link(NSLocalizedString("diagnostics.open_browser", comment: ""), destination: target.url)
                             .buttonStyle(.bordered)
 
-                        RecordingSafeButton("In App-Browser") {
+                        RecordingSafeButton(NSLocalizedString("diagnostics.open_app_browser", comment: "")) {
                             showingOSMBrowser = true
                         }
                         .buttonStyle(.borderedProminent)
@@ -4250,7 +4566,7 @@ private struct DebugInformationView: View {
             }
 
             if !viewModel.lastError.isEmpty {
-                Section("Fehler") {
+                Section(NSLocalizedString("diagnostics.errors", comment: "")) {
                     Text(viewModel.lastError)
                         .foregroundStyle(.red)
                 }
@@ -4264,16 +4580,16 @@ private struct DebugInformationView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("Debug")
+        .navigationTitle(NSLocalizedString("diagnostics.title", comment: ""))
         .navigationBarTitleDisplayMode(.inline)
         .subscreenCloseButton()
-        .alert("Fahrlog leeren?", isPresented: $showingClearDrivingLogConfirm) {
+        .alert(NSLocalizedString("diagnostics.clear_title", comment: ""), isPresented: $showingClearDrivingLogConfirm) {
             RecordingSafeButton(NSLocalizedString("common.cancel", comment: ""), role: .cancel) {}
-            RecordingSafeButton("Leeren", role: .destructive) {
+            RecordingSafeButton(NSLocalizedString("diagnostics.clear_action", comment: ""), role: .destructive) {
                 viewModel.clearDrivingLogs()
             }
         } message: {
-            Text("GPS-CSV, Matcher-Log und TSR-Log werden geleert. Neue Fahrdaten werden anschliessend wieder normal aufgezeichnet.")
+            Text(NSLocalizedString("diagnostics.clear_detail", comment: ""))
         }
         .sheet(isPresented: $showingOSMBrowser) {
             if let target = osmTarget {
@@ -4281,7 +4597,7 @@ private struct DebugInformationView: View {
                     .ignoresSafeArea()
             } else {
                 DismissibleNavigationSheet {
-                    Text("No OSM URL available")
+                    Text(NSLocalizedString("diagnostics.no_osm", comment: ""))
                         .subscreenCloseButton()
                         .font(.footnote)
                         .padding()

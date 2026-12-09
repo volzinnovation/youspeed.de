@@ -7,6 +7,15 @@ import CryptoKit
 import ImageIO
 import OSLog
 import UniformTypeIdentifiers
+
+@_silgen_name("ysp_german_town_sign_face")
+private func germanTownSignFace(_ rgba: UnsafePointer<UInt8>, _ width: Double,
+                                _ height: Double, _ townExit: Int32) -> Int32
+@_silgen_name("ysp_german_town_exit_rescue")
+private func germanTownExitRescue(_ rgba: UnsafePointer<UInt8>) -> Int32
+@_silgen_name("ysp_german_cargo_plate")
+private func germanCargoPlate(_ rgba: UnsafePointer<UInt8>, _ primaryWidth: Double,
+                             _ bounds: UnsafeMutablePointer<Int32>) -> Int32
 @preconcurrency import Vision
 
 #if TRAFFIC_SIGN_RUNTIME_STANDALONE_TYPECHECK
@@ -116,6 +125,7 @@ struct TrafficSignVerifiedModelPack: Sendable {
     let classifierArtifactURL: URL?
     let shadowRuntimeConfigurationV2: TrafficSignShadowRuntimeConfigurationV2?
     let manifestSHA256: String?
+    var usesGermanD4: Bool { manifest.countries == ["DE"] && manifest.detector.componentId == "streetshots-d4" }
 
     init(
         directoryURL: URL,
@@ -644,10 +654,25 @@ final class TrafficSignVisionTwoStageCoreMLBackend: TrafficSignShadowInferenceBa
     private let classifierModel: VNCoreMLModel
     private let mappingsByClassID: [String: TrafficSignModelPackManifest.ClassMapping]
     private let unknownThreshold: Double
+    private let detectorThreshold: Double
+    private let usesGermanD4: Bool
+    private let usesS1Classifier: Bool
+    static let generalTrialProposalThreshold = 0.840783
+    static let townExitProposalThreshold = 0.70
+    private let usesTwoDetectorWindows: Bool
+    private let verifiesGermanTownFaces: Bool
+    private let detectorContext = CIContext(options: [.cacheIntermediates: false])
+    private var lastAnalysisSize: CGSize?
+
+    private struct DetectorPass {
+        let handler: VNImageRequestHandler
+        let sourceRegion: (CGRect) -> CGRect?
+    }
 
     init(
         verifiedPack: TrafficSignVerifiedModelPack,
-        computeUnits: MLComputeUnits = .all
+        computeUnits: MLComputeUnits = .all,
+        useTwoDetectorWindows: Bool? = nil
     ) throws {
         guard verifiedPack.manifest.pipeline == .proposalClassification,
               verifiedPack.detectorArtifact.outputSchema == "vision_recognized_objects_v1",
@@ -658,11 +683,19 @@ final class TrafficSignVisionTwoStageCoreMLBackend: TrafficSignShadowInferenceBa
                 detail: "The bundled traffic-sign detector and classifier are incomplete."
             )
         }
+        let usesS1 = verifiedPack.manifest.classifier?.componentId == TrafficSignClassifierInput.s1ComponentID
+        let side = usesS1 ? TrafficSignClassifierInput.s1Size : TrafficSignClassifierInput.size
+        guard verifiedPack.classifierArtifact?.inputShape == [1, 3, side, side] else {
+            throw TrafficSignRuntimeUnavailability(code: .noCompatibleArtifact,
+                detail: "The bundled traffic-sign classifier has an unsupported input size.")
+        }
+        let classifierPreprocessing = usesS1 ? TrafficSignClassifierInput.s1PreprocessingVersion
+            : TrafficSignClassifierInput.preprocessingVersion
         if let shadow = verifiedPack.shadowRuntimeConfigurationV2 {
             guard shadow.detector.preprocessingVersion
                     == "vision-scale-fit-letterbox-rgb-1024-v2",
                   shadow.classifier.preprocessingVersion
-                    == "vision-roi-xpad10-lower35-upper5-scale-fill-rgb-224-v2" else {
+                    == classifierPreprocessing else {
                 throw TrafficSignRuntimeUnavailability(
                     code: .manifestInvalid,
                     detail: "The TSR v2 stage preprocessing does not match the installed Vision pipeline."
@@ -672,7 +705,7 @@ final class TrafficSignVisionTwoStageCoreMLBackend: TrafficSignShadowInferenceBa
 
         detectorModel = try Self.loadVisionModel(
             at: verifiedPack.detectorArtifactURL,
-            computeUnits: computeUnits,
+            computeUnits: verifiedPack.usesGermanD4 && computeUnits == .all ? .cpuAndNeuralEngine : computeUnits,
             componentName: "detector"
         )
         classifierModel = try Self.loadVisionModel(
@@ -684,6 +717,11 @@ final class TrafficSignVisionTwoStageCoreMLBackend: TrafficSignShadowInferenceBa
             uniqueKeysWithValues: verifiedPack.manifest.classMapping.map { ($0.classId, $0) }
         )
         unknownThreshold = verifiedPack.manifest.thresholds.unknown
+        usesGermanD4 = verifiedPack.usesGermanD4
+        usesS1Classifier = usesS1
+        detectorThreshold = verifiedPack.usesGermanD4 ? Self.townExitProposalThreshold : unknownThreshold
+        usesTwoDetectorWindows = useTwoDetectorWindows ?? verifiedPack.usesGermanD4
+        verifiesGermanTownFaces = verifiedPack.manifest.countries == ["DE"]
     }
 
     func detections(
@@ -697,13 +735,8 @@ final class TrafficSignVisionTwoStageCoreMLBackend: TrafficSignShadowInferenceBa
         in pixelBuffer: CVPixelBuffer,
         orientation: CGImagePropertyOrientation
     ) throws -> TrafficSignTwoStageInferenceResultV2 {
-        try perform(
-            VNImageRequestHandler(
-                cvPixelBuffer: pixelBuffer,
-                orientation: orientation,
-                options: [:]
-            )
-        )
+        try shadowInference(source: CIImage(cvPixelBuffer: pixelBuffer), orientation: orientation,
+                            context: detectorContext, live: true)
     }
 
     func detections(
@@ -717,96 +750,177 @@ final class TrafficSignVisionTwoStageCoreMLBackend: TrafficSignShadowInferenceBa
         in cgImage: CGImage,
         orientation: CGImagePropertyOrientation
     ) throws -> TrafficSignTwoStageInferenceResultV2 {
-        try perform(
-            VNImageRequestHandler(
-                cgImage: cgImage,
-                orientation: orientation,
-                options: [:]
-            )
+        try shadowInference(source: CIImage(cgImage: cgImage), orientation: orientation,
+                            context: detectorContext)
+    }
+
+    func shadowInference(in input: TrafficSignDetectorInput) throws -> TrafficSignTwoStageInferenceResultV2 {
+        if usesTwoDetectorWindows || usesGermanD4 {
+            return try shadowInference(source: input.uprightSource, orientation: .up, context: detectorContext)
+        }
+        return try perform(
+            source: input.uprightSource, context: detectorContext,
+            detectorPasses: [DetectorPass(handler: VNImageRequestHandler(cgImage: input.image, options: [:]),
+                                          sourceRegion: input.geometry.sourceRegion(for:))]
         )
     }
 
+    func shadowInference(source: CIImage, orientation: CGImagePropertyOrientation,
+                         context: CIContext, live: Bool = false) throws -> TrafficSignTwoStageInferenceResultV2 {
+        let oriented = TrafficSignDetectorInput.upright(source: source, orientation: orientation)
+        let upright = live || usesGermanD4 ? Self.phoneAnalysisSource(oriented) : oriented
+        let width = Int(upright.extent.width), height = Int(upright.extent.height)
+        guard width > 0, height > 0 else { throw TrafficSignInferenceBackendError.incompatibleOutput }
+        let windows = usesTwoDetectorWindows
+            ? TrafficSignDetectorGeometry.twoEdgeWindows(width: width, height: height)
+            : [CGRect(x: 0, y: 0, width: width, height: height)]
+        let inputs = try windows.map { window in
+            try TrafficSignDetectorInput(source: upright, orientation: .up, context: context, window: window)
+        }
+        return try perform(source: upright, context: context,
+            detectorPasses: inputs.map { input in
+                DetectorPass(handler: VNImageRequestHandler(cgImage: input.image, options: [:]),
+                             sourceRegion: input.geometry.sourceRegion(for:))
+            }, captureSize: live ? oriented.extent.size : nil)
+    }
+
+    // Apply the same pixel-size gate to Full HD camera frames and higher-resolution replay images.
+    static func phoneAnalysisSource(_ upright: CIImage) -> CIImage {
+        let size = upright.extent.size
+        let scale = min(1920 / max(size.width, size.height), 1080 / min(size.width, size.height))
+        guard scale < 1 else { return upright }
+        let bounds = CGRect(x: 0, y: 0, width: (size.width * scale).rounded(.down),
+                            height: (size.height * scale).rounded(.down))
+        return upright.transformed(by: CGAffineTransform(scaleX: scale, y: scale), highQualityDownsample: true)
+            .cropped(to: bounds)
+    }
+
+    static func meetsTownTrialMinimumSize(_ box: CGRect, sourceSize: CGSize) -> Bool {
+        min(box.width * sourceSize.width, box.height * sourceSize.height) >= 32
+    }
+
     private func perform(
-        _ handler: VNImageRequestHandler
+        source: CIImage,
+        context: CIContext,
+        detectorPasses: [DetectorPass],
+        captureSize: CGSize? = nil
     ) throws -> TrafficSignTwoStageInferenceResultV2 {
         inferenceLock.lock()
         defer { inferenceLock.unlock() }
 
-        let detectorRequest = VNCoreMLRequest(model: detectorModel)
-        detectorRequest.imageCropAndScaleOption = .scaleFit
+        let analysisSize = source.extent.size
+        if let captureSize, analysisSize != lastAnalysisSize {
+            lastAnalysisSize = analysisSize
+            NSLog("YouSpeedTSR camera frame %dx%d, recognition frame %dx%d",
+                  Int(captureSize.width), Int(captureSize.height), Int(analysisSize.width), Int(analysisSize.height))
+        }
         let detectorStartedAt = ProcessInfo.processInfo.systemUptime
-        try handler.perform([detectorRequest])
+        var admittedProposals: [(confidence: Float, box: CGRect)] = []
+        var proposalsTruncated = false
+        for pass in detectorPasses {
+            let request = VNCoreMLRequest(model: detectorModel)
+            request.imageCropAndScaleOption = .scaleFit
+            try pass.handler.perform([request])
+            let results = request.results ?? []
+            guard results.allSatisfy({ $0 is VNRecognizedObjectObservation }) else {
+                throw TrafficSignInferenceBackendError.incompatibleOutput
+            }
+            let candidates = results.compactMap { result -> (confidence: Float, box: CGRect)? in
+                guard let object = result as? VNRecognizedObjectObservation,
+                      let label = object.labels.first, object.confidence.isFinite,
+                      Self.isSignProposal(label.identifier), Double(object.confidence) >= detectorThreshold,
+                      Self.isValidNormalizedRegion(object.boundingBox),
+                      let box = pass.sourceRegion(object.boundingBox), Self.isValidNormalizedRegion(box) else { return nil }
+                return (object.confidence, box)
+            }.sorted { $0.confidence > $1.confidence }
+            proposalsTruncated = proposalsTruncated || candidates.count > Self.maximumProposalsPerRole
+            admittedProposals += candidates.prefix(Self.maximumProposalsPerRole)
+        }
         let detectorLatencyMs = max(
             0,
             (ProcessInfo.processInfo.systemUptime - detectorStartedAt) * 1_000
         )
-        let results = detectorRequest.results ?? []
-        guard results.allSatisfy({ $0 is VNRecognizedObjectObservation }) else {
-            throw TrafficSignInferenceBackendError.incompatibleOutput
+        let signObjects = Self.mergedProposals(admittedProposals).filter { proposal in
+            !usesGermanD4 || Self.meetsTownTrialMinimumSize(proposal.box, sourceSize: source.extent.size)
         }
-
-        let objects = results.compactMap { $0 as? VNRecognizedObjectObservation }
-        let admittedProposals = objects.filter { object in
-            guard let label = object.labels.first,
-                  object.confidence.isFinite,
-                  Self.isValidNormalizedRegion(object.boundingBox) else { return false }
-            return Self.isSignProposal(label.identifier)
-                && Double(object.confidence) >= unknownThreshold
-        }
-        .sorted { $0.confidence > $1.confidence }
-        let signObjects = Array(admittedProposals.prefix(Self.maximumProposalsPerRole))
         var classified: [TrafficSignSpatialAssembly.ClassifiedDetection] = []
         classified.reserveCapacity(signObjects.count)
-        var classifierLatencyMs: Double = 0
+        var classifierLatencyMs: Double?
         for object in signObjects {
-            let classifierStartedAt = ProcessInfo.processInfo.systemUptime
             let result = try classify(
-                object,
+                object.box,
                 detectorConfidence: Double(object.confidence),
-                using: handler
-            )
-            classifierLatencyMs += max(
-                0,
-                (ProcessInfo.processInfo.systemUptime - classifierStartedAt) * 1_000
+                source: source, context: context, classifierLatencyMs: &classifierLatencyMs
             )
             guard let result else { continue }
             classified.append(result)
         }
 
-        // Live mobile TSR intentionally handles primary traffic signs only.
-        // Supplementary signs are a separate offline-first postprocessing
-        // concern based on Panoramax-linkable evidence and reviewed annotations.
-        let grouped = Self.primarySignOnlyAssemblies(classified)
+        let grouped = TrafficSignSpatialAssembly.assembleWithMembers(classified)
+        let primaryDetections = grouped.map(\.detection)
+        let detections = verifiesGermanTownFaces
+            ? Self.withCargoPlates(primaryDetections, source: source, context: context) : primaryDetections
         return TrafficSignTwoStageInferenceResultV2(
-            legacyDetections: grouped.map(\.detection),
+            legacyDetections: detections,
             assemblies: grouped.compactMap(Self.shadowAssembly),
             detectorLatencyMs: detectorLatencyMs,
-            classifierInvoked: !signObjects.isEmpty,
-            classifierLatencyMs: classifierLatencyMs,
-            proposalsTruncated: admittedProposals.count > Self.maximumProposalsPerRole
+            classifierInvoked: classifierLatencyMs != nil,
+            classifierLatencyMs: classifierLatencyMs ?? 0,
+            proposalsTruncated: proposalsTruncated
         )
     }
 
+    static func mergedProposals(_ proposals: [(confidence: Float, box: CGRect)]) -> [(confidence: Float, box: CGRect)] {
+        var retained: [(confidence: Float, box: CGRect)] = []
+        for proposal in proposals.sorted(by: { $0.confidence > $1.confidence }) {
+            if retained.allSatisfy({ previous in
+                let intersection = previous.box.intersection(proposal.box)
+                let area = intersection.isNull ? 0 : intersection.width * intersection.height
+                let union = previous.box.width * previous.box.height + proposal.box.width * proposal.box.height - area
+                return union <= 0 || area / union <= 0.45
+            }) { retained.append(proposal) }
+        }
+        return retained
+    }
+
     private func classify(
-        _ object: VNRecognizedObjectObservation,
+        _ visionBox: CGRect,
         detectorConfidence: Double,
-        using handler: VNImageRequestHandler
+        source: CIImage,
+        context: CIContext,
+        classifierLatencyMs: inout Double?
     ) throws -> TrafficSignSpatialAssembly.ClassifiedDetection? {
-        guard Self.isValidNormalizedRegion(object.boundingBox) else { return nil }
-        let classifierRegion = Self.classifierRegion(for: object.boundingBox)
-        guard Self.isValidNormalizedRegion(classifierRegion) else { return nil }
+        guard let crop = TrafficSignClassifierInput.sourceCrop(for: visionBox, in: source.extent) else { return nil }
+        let exitOnly = usesGermanD4 && detectorConfidence < Self.generalTrialProposalThreshold
+        if exitOnly && !Self.matchesTownFace(source: source, context: context, box: visionBox,
+                                            townExit: true, recoverRejectedExit: true) {
+            return nil
+        }
+        guard let image = TrafficSignClassifierInput.image(source: source, crop: crop, context: context,
+                                                             usesS1: usesS1Classifier) else {
+            throw TrafficSignInferenceBackendError.incompatibleOutput
+        }
         let request = VNCoreMLRequest(model: classifierModel)
         request.imageCropAndScaleOption = .scaleFill
-        request.regionOfInterest = classifierRegion
-        try handler.perform([request])
+        let classifierStartedAt = ProcessInfo.processInfo.systemUptime
+        try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
+        classifierLatencyMs = (classifierLatencyMs ?? 0)
+            + max(0, (ProcessInfo.processInfo.systemUptime - classifierStartedAt) * 1_000)
         guard let classification = request.results?
             .compactMap({ $0 as? VNClassificationObservation })
             .first else {
             throw TrafficSignInferenceBackendError.incompatibleOutput
         }
 
-        let visionBox = object.boundingBox
         guard let contractBox = Self.contractBox(from: visionBox) else { return nil }
+        let classID = classification.identifier
+        if exitOnly {
+            guard classID == "city:end", classification.confidence >= 0.45 else { return nil }
+        } else if verifiesGermanTownFaces && (classID == "city:start" || classID == "city:end") {
+            guard Self.matchesTownFace(source: source, context: context, box: visionBox,
+                                       townExit: classID == "city:end",
+                                       recoverRejectedExit: usesGermanD4 && classification.confidence >= 0.45) else { return nil }
+        }
         let mapping = mappingsByClassID[classification.identifier]
         let score = min(detectorConfidence, Double(classification.confidence))
         return TrafficSignSpatialAssembly.ClassifiedDetection(
@@ -830,6 +944,83 @@ final class TrafficSignVisionTwoStageCoreMLBackend: TrafficSignShadowInferenceBa
             classifierRawScore: Double(classification.confidence),
             classifierCalibratedConfidence: nil
         )
+    }
+
+    static func withCargoPlates(_ detections: [TrafficSignDetection], source: CIImage, context: CIContext) -> [TrafficSignDetection] {
+        detections.enumerated().map { index, detection in
+            let primary = detection.boundingBox
+            guard detection.semantic.kind == .maximumSpeed,
+                  TrafficSignRestriction.cargoPlate(in: detection.restrictions) == nil,
+                  let result = classifyCargoPlate(source: source, context: context, primary: primary) else { return detection }
+            let plate = result.box
+            let middle = plate.x + plate.width / 2
+            // Another credible primary above the same plate makes the stack ambiguous.
+            let competing = detections.enumerated().contains { otherIndex, other in
+                guard index != otherIndex, other.semantic.kind != .unknown else { return false }
+                let box = other.boundingBox
+                let gap = plate.y - box.y - box.height
+                return abs(box.x + box.width / 2 - middle) <= box.width * 0.25
+                    && (-0.25...0.35).contains(gap / box.height)
+            }
+            return competing ? detection : detection.addingCargoPlate(result.code)
+        }
+    }
+
+    static func classifyCargoPlate(source: CIImage, context: CIContext,
+                                   primary: TrafficSignNormalizedRect) -> (code: Int32, box: TrafficSignNormalizedRect)? {
+        let extent = source.extent
+        let width = primary.width * extent.width
+        guard primary.isValid, width >= 24 else { return nil }
+        let side = 1.5 * width
+        let left = primary.x * extent.width - 0.25 * width
+        let top = (primary.y + primary.height) * extent.height - 0.25 * width
+        let crop = CGRect(x: extent.minX + left, y: extent.maxY - top - side, width: side, height: side)
+        guard extent.contains(crop) else { return nil }
+        var bounds: [Int32] = [0, 0, 0, 0]
+        let size = 96
+        let code = withFacePixels(source: source, context: context, crop: crop, width: size, height: size) { pixels in
+            germanCargoPlate(pixels, width, &bounds)
+        }
+        guard let code, code == 30 || code == 31 else { return nil }
+        let step = side / Double(size)
+        return (code, .init(x: (left + Double(bounds[0]) * step) / extent.width,
+            y: (top + Double(bounds[1]) * step) / extent.height, width: Double(bounds[2]) * step / extent.width,
+            height: Double(bounds[3]) * step / extent.height))
+    }
+
+    static func matchesTownFace(source: CIImage, context: CIContext, box: CGRect, townExit: Bool,
+                                recoverRejectedExit: Bool = false) -> Bool {
+        let extent = source.extent
+        let crop = CGRect(x: extent.minX + box.minX * extent.width, y: extent.minY + box.minY * extent.height,
+                          width: box.width * extent.width, height: box.height * extent.height)
+        guard !crop.isEmpty else { return false }
+        let accepted = withFacePixels(source: source, context: context, crop: crop, width: 80, height: 64) {
+            germanTownSignFace($0, Double(crop.width), Double(crop.height), townExit ? 1 : 0) != 0
+        } ?? false
+        guard !accepted, townExit, recoverRejectedExit else { return accepted }
+        return withFacePixels(source: source, context: context, crop: crop, width: 96, height: 72) {
+            germanTownExitRescue($0) != 0
+        } ?? false
+    }
+
+    private static func withFacePixels<T>(source: CIImage, context: CIContext, crop: CGRect,
+                                          width: Int, height: Int, match: (UnsafePointer<UInt8>) -> T) -> T? {
+        let size = CGRect(x: 0, y: 0, width: width, height: height)
+        let scaled = source.cropped(to: crop)
+            .transformed(by: CGAffineTransform(translationX: -crop.minX, y: -crop.minY))
+            .transformed(by: CGAffineTransform(scaleX: size.width / crop.width, y: size.height / crop.height))
+        guard let rgb = CGColorSpace(name: CGColorSpace.sRGB),
+              let image = context.createCGImage(scaled, from: size, format: .RGBA8, colorSpace: rgb) else { return nil }
+        // Drawing the CGImage gives the native check top-down sRGB rows.
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        return pixels.withUnsafeMutableBufferPointer { buffer in
+            guard let base = buffer.baseAddress,
+                  let bitmap = CGContext(data: base, width: width, height: height, bitsPerComponent: 8,
+                                         bytesPerRow: width * 4, space: rgb,
+                                         bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+            bitmap.draw(image, in: size)
+            return match(base)
+        }
     }
 
     static func shadowAssembly(
@@ -861,44 +1052,24 @@ final class TrafficSignVisionTwoStageCoreMLBackend: TrafficSignShadowInferenceBa
                 classifierCalibratedConfidence: source.classifierCalibratedConfidence,
                 classifierThreshold: source.detection.classThreshold
             ),
-            supplementaryPlates: []
+            supplementaryPlates: grouped.supplementaryPlates.enumerated().map { index, plate in
+                .init(objectId: "\(assemblyId)-plate-\(index)", classId: plate.detection.rawClassId,
+                    boundingBox: plate.detection.boundingBox, detectorScore: plate.detectorRawScore,
+                    detectorCalibratedConfidence: plate.detectorCalibratedConfidence,
+                    classifierRawScore: plate.classifierRawScore,
+                    classifierCalibratedConfidence: plate.classifierCalibratedConfidence,
+                    auxiliaryEvidence: plate.auxiliaryEvidence, classifierThreshold: plate.detection.classThreshold,
+                    readability: .unreadable, restriction: nil)
+            }
         )
     }
 
-    /// The on-device camera lane intentionally emits only primary signs.
-    /// Supplementary-sign interpretation belongs to a separate offline
-    /// Panoramax/manual-review pipeline and must not affect live activation.
+    /// Compatibility entry point; preserve every actual associated plate and uncertainty.
     static func primarySignOnlyAssemblies(
         _ classified: [TrafficSignSpatialAssembly.ClassifiedDetection],
         assemblyIDPrefix: String = UUID().uuidString.lowercased()
     ) -> [TrafficSignSpatialAssembly.GroupedAssembly] {
-        classified
-            .filter { $0.signRole == .primarySign }
-            .enumerated()
-            .map { index, primary in
-                let source = primary.detection
-                let detection = TrafficSignDetection(
-                    rawClassId: source.rawClassId,
-                    rawLabel: source.rawLabel,
-                    semantic: source.semantic,
-                    rawScore: source.rawScore,
-                    calibratedConfidence: source.calibratedConfidence,
-                    detectorRawScore: primary.detectorRawScore,
-                    detectorCalibratedConfidence: primary.detectorCalibratedConfidence,
-                    classifierRawScore: primary.classifierRawScore,
-                    classifierCalibratedConfidence: primary.classifierCalibratedConfidence,
-                    boundingBox: source.boundingBox,
-                    classThreshold: source.classThreshold,
-                    assemblyId: "\(assemblyIDPrefix)-assembly-\(index + 1)",
-                    conditionState: .none,
-                    restrictions: []
-                )
-                return TrafficSignSpatialAssembly.GroupedAssembly(
-                    detection: detection,
-                    primary: primary,
-                    supplementaryPlates: []
-                )
-            }
+        TrafficSignSpatialAssembly.assembleWithMembers(classified, assemblyIDPrefix: assemblyIDPrefix)
     }
 
     private static let shadowNumericSpeedValues: Set<Int> = [
@@ -968,22 +1139,6 @@ final class TrafficSignVisionTwoStageCoreMLBackend: TrafficSignShadowInferenceBa
         case .unknown:
             return "other_or_unknown_primary"
         }
-    }
-
-    static func classifierRegion(for signBox: CGRect) -> CGRect {
-        let horizontalPadding = signBox.width * 0.10
-        let lowerExtension = signBox.height * 0.35
-        let upperPadding = signBox.height * 0.05
-        let minX = max(0, signBox.minX - horizontalPadding)
-        let minY = max(0, signBox.minY - lowerExtension)
-        let maxX = min(1, signBox.maxX + horizontalPadding)
-        let maxY = min(1, signBox.maxY + upperPadding)
-        return CGRect(
-            x: minX,
-            y: minY,
-            width: max(0, maxX - minX),
-            height: max(0, maxY - minY)
-        )
     }
 
     static func isValidNormalizedRegion(_ region: CGRect) -> Bool {
@@ -1056,6 +1211,7 @@ final class TrafficSignVisionTwoStageCoreMLBackend: TrafficSignShadowInferenceBa
 // MARK: - Atomic frame state
 
 struct TrafficSignFrameSnapshot: Equatable, Sendable {
+    let collectionPhoneRoadMatch: SignCollectionPhoneRoadMatch?
     let applicabilityMapFix: TSRMapFix?
     let context: TrafficSignDetectionContext?
     let coordinate: TrafficSignCoordinate?
@@ -1073,7 +1229,8 @@ struct TrafficSignFrameSnapshot: Equatable, Sendable {
         sessionGeneration: UInt64 = 0,
         contextGeneration: UInt64 = 0,
         captureSessionId: String? = nil,
-        diagnosticCaptureEnabled: Bool = false
+        diagnosticCaptureEnabled: Bool = false,
+        collectionPhoneRoadMatch: SignCollectionPhoneRoadMatch? = nil
     ) {
         self.context = context
         self.applicabilityMapFix = applicabilityMapFix
@@ -1085,6 +1242,7 @@ struct TrafficSignFrameSnapshot: Equatable, Sendable {
         self.contextGeneration = contextGeneration
         self.captureSessionId = captureSessionId
         self.diagnosticCaptureEnabled = diagnosticCaptureEnabled
+        self.collectionPhoneRoadMatch = collectionPhoneRoadMatch
     }
 }
 
@@ -1137,8 +1295,10 @@ struct TrafficSignRuntimeEmission: Equatable, Sendable {
     let annotationEvent: TrafficSignRecognitionEvent?
     let collectionDetections: [TrafficSignDetection]
     let collectionFrame: SignCollectionFrame?
+    let collectionCaptureAt: Date?
     /// Boxes describe the mobile recognition window, not a full-size captured photo.
     let usesDetectorWindow: Bool
+    let collectionPhoneRoadMatch: SignCollectionPhoneRoadMatch?
 
     init(
         event: TrafficSignRecognitionEvent,
@@ -1161,7 +1321,9 @@ struct TrafficSignRuntimeEmission: Equatable, Sendable {
         annotationEvent: TrafficSignRecognitionEvent? = nil,
         collectionDetections: [TrafficSignDetection] = [],
         collectionFrame: SignCollectionFrame? = nil,
-        usesDetectorWindow: Bool = false
+        collectionCaptureAt: Date? = nil,
+        usesDetectorWindow: Bool = false,
+        collectionPhoneRoadMatch: SignCollectionPhoneRoadMatch? = nil
     ) {
         precondition(
             event.roadContext == frameContext,
@@ -1187,7 +1349,9 @@ struct TrafficSignRuntimeEmission: Equatable, Sendable {
         self.annotationEvent = annotationEvent
         self.collectionDetections = collectionDetections
         self.collectionFrame = collectionFrame
+        self.collectionCaptureAt = collectionCaptureAt
         self.usesDetectorWindow = usesDetectorWindow
+        self.collectionPhoneRoadMatch = collectionPhoneRoadMatch
     }
 }
 
@@ -1230,9 +1394,8 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
     private struct WorkItem: @unchecked Sendable {
         let eventId: String
         let frameId: String
-        var image: Image
-        var orientation: CGImagePropertyOrientation
-        var collectionSource: (image: Image, orientation: CGImagePropertyOrientation)? = nil
+        let image: Image
+        let orientation: CGImagePropertyOrientation
         let source: TrafficSignRecognitionSource
         let timestampUTC: Date
         let snapshot: TrafficSignFrameSnapshot
@@ -1242,7 +1405,7 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
 
     private struct SuccessfulProcessingResult {
         let event: TrafficSignRecognitionEvent
-        let shadowEventV2: TrafficSignRecognitionEventV2?
+        var shadowEventV2: TrafficSignRecognitionEventV2?
         let passageUpdate: TrafficSignPassageFinalizerUpdate
         let applicabilityDiagnostic: TSRApplicabilityDiagnostic
         let roadPathDiagnostic: String?
@@ -1282,6 +1445,19 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
     private let shadowEvidenceStoreV2: TrafficSignShadowEvidenceStoreV2?
     private let callbackQueue: DispatchQueue
     private let inferenceQueue: DispatchQueue
+    private let supplementaryQueue = DispatchQueue(label: "de.youspeed.traffic-sign-recognition.plates", qos: .utility, autoreleaseFrequency: .workItem)
+    private let supplementaryLock = NSLock()
+    private var supplementaryInFlight = false
+    private struct SupplementaryWork {
+        let item: WorkItem
+        let processed: SuccessfulProcessingResult
+        let displayObservation: TrafficSignDisplayObservation?
+    }
+    private var latestPendingSupplementary: SupplementaryWork?
+    private var supplementaryGeneration: TrafficSignGenerationToken?
+    private var supplementaryScope: TSRApplicabilityScope?
+    private let supplementaryCropContext = CIContext(options: [.cacheIntermediates: false])
+    private let supplementaryOCRReader: ((CGImage) throws -> TrafficSignSupplementaryOCRRead)?
     private let lock = NSLock()
     private var schedulingState = SchedulingState()
     private var fusion: TrafficSignFusionEngine
@@ -1313,9 +1489,11 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
         shadowRuntimeV2: TrafficSignShadowRuntimeV2? = nil,
         shadowEvidenceStoreV2: TrafficSignShadowEvidenceStoreV2? = nil,
         roadPathSession: RoadPathSession? = nil,
-        visualCalibrationProvider: @escaping @Sendable () -> VisualRoadCalibration? = { nil }
+        visualCalibrationProvider: @escaping @Sendable () -> VisualRoadCalibration? = { nil },
+        supplementaryOCRReader: ((CGImage) throws -> TrafficSignSupplementaryOCRRead)? = nil
     ) {
         self.verifiedPack = verifiedPack
+        self.supplementaryOCRReader = supplementaryOCRReader
         self.roadPathSession = roadPathSession
         self.visualCalibrationProvider = visualCalibrationProvider
         self.passageFinalizer = TrafficSignPassageFinalizer(countryCode: verifiedPack.manifest.countries.first ?? "DE")
@@ -1362,7 +1540,8 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
             components.append(TrafficSignModelComponentLineage(
                 role: "semantic_classifier",
                 artifactSHA256: classifier.sha256,
-                preprocessingVersion: preprocessing,
+                preprocessingVersion: pack.manifest.classifier?.componentId == TrafficSignClassifierInput.s1ComponentID
+                    ? TrafficSignClassifierInput.s1PreprocessingVersion : TrafficSignClassifierInput.preprocessingVersion,
                 calibrationID: calibration
             ))
         }
@@ -1447,7 +1626,8 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
         schedulingState.latestPendingStill = nil
         lock.unlock()
         roadPathSession?.invalidateOverlay()
-        inferenceQueue.async { [weak self] in self?.supplementaryTextTracker.reset() }
+        supplementaryLock.lock(); latestPendingSupplementary = nil; supplementaryLock.unlock()
+        supplementaryQueue.async { [weak self] in self?.supplementaryTextTracker.reset() }
     }
 
     var metrics: TrafficSignRuntimeMetrics {
@@ -1547,11 +1727,10 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
     private func perform(_ item: WorkItem) {
         inferenceQueue.async { [weak self] in
             guard let self else { return }
-            var item = item
             let dimensions = Self.orientedDimensions(for: item.image, orientation: item.orientation)
             let frameScope = TSRApplicabilityScope(sessionId: item.snapshot.captureSessionId ?? "no-session",
                 bundleId: item.snapshot.context?.sourceSignature.bundleSHA256 ?? "unverified",
-                cameraGeometryId: "mobile-right-1024-v1:\(item.orientation.rawValue):\(dimensions.width)x\(dimensions.height):visual=\(item.visualCalibration?.revision ?? "none")",
+                cameraGeometryId: "mobile-full-frame-1024-v1:\(item.orientation.rawValue):\(dimensions.width)x\(dimensions.height):visual=\(item.visualCalibration?.revision ?? "none")",
                 generation: item.snapshot.sessionGeneration, contextGeneration: item.snapshot.contextGeneration,
                 traversalEpoch: item.snapshot.context?.traversalEpoch ?? 0)
             var preparedRoadPath: RoadPathPreparedFrame?
@@ -1579,21 +1758,15 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
             let startedAt = ProcessInfo.processInfo.systemUptime
             if let preparedRoadPath { TrafficSignRuntimeLog.lanePreparation(preparedRoadPath, tsrStartedAt: startedAt) }
             do {
-                // One mobile window feeds detection, classification and auxiliary reads.
-                // Results remain in window coordinates; no full-frame remapping.
-                let source: CIImage
-                switch item.image {
-                case .pixelBuffer(let pixel): source = CIImage(cvPixelBuffer: pixel)
-                case .cgImage(let image): source = CIImage(cgImage: image)
-                }
-                let input = try TrafficSignDetectorInput(source: source, orientation: item.orientation,
-                    context: self.inferenceCropContext)
-                item.collectionSource = (item.image, item.orientation)
-                item.image = .cgImage(input.image)
-                item.orientation = .up
                 let rawDetections: [TrafficSignDetection]
                 let rawTwoStage: TrafficSignTwoStageInferenceResultV2?
-                if let twoStageBackend = self.backend as? any TrafficSignShadowInferenceBackendV2 {
+                if let twoStageBackend = self.backend as? TrafficSignVisionTwoStageCoreMLBackend {
+                    let live: Bool
+                    if case .pixelBuffer = item.image { live = true } else { live = false }
+                    let result = try twoStageBackend.shadowInference(source: Self.ciImage(item.image),
+                        orientation: item.orientation, context: self.inferenceCropContext, live: live)
+                    rawDetections = result.legacyDetections; rawTwoStage = result
+                } else if let twoStageBackend = self.backend as? any TrafficSignShadowInferenceBackendV2 {
                     let result: TrafficSignTwoStageInferenceResultV2
                     switch item.image {
                     case .pixelBuffer(let pixel): result = try twoStageBackend.shadowInference(in: pixel, orientation: item.orientation)
@@ -1608,11 +1781,16 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                     rawTwoStage = nil
                 }
                 let detections = rawDetections
+                let ordinarySpeedPresent = detections.contains {
+                    $0.semantic.kind == .maximumSpeed && $0.isQualifiedObservation(
+                        runtimeOutput: self.verifiedPack.manifest.calibration.runtimeOutput,
+                        unknownThreshold: self.verifiedPack.manifest.thresholds.unknown)
+                }
                 let verifiedZoneIndices = Set(detections.enumerated().filter {
-                    $0.element.semantic.kind == .zoneStart
+                    !ordinarySpeedPresent && $0.element.semantic.kind == .zoneStart
                 }.sorted { $0.element.rawScore > $1.element.rawScore }.prefix(2).compactMap { index, detection -> Int? in
                     guard let speed = detection.semantic.value,
-                          let crop = self.primaryPanelCrop(image: item.image, orientation: item.orientation, box: detection.boundingBox),
+                          let crop = self.primaryPanelCrop(source:self.nativeAuxiliarySource(item),box:detection.boundingBox),
                           TrafficSignSupplementaryOCR.verifiesZone(in: crop, speed: speed) else { return nil }
                     return index
                 })
@@ -1628,7 +1806,6 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                         self.passageFinalizer.reset()
                         self.applicabilitySession.reset()
                         self.shadowRuntimeV2?.reset()
-                        self.supplementaryTextTracker.reset()
                         self.fusionSessionGeneration = item.snapshot.sessionGeneration
                         self.fusionContextGeneration = item.snapshot.contextGeneration
                     }
@@ -1654,7 +1831,6 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                         country: self.verifiedPack.manifest.countries.count == 1 ? self.verifiedPack.manifest.countries.first : nil)
                     if TSRApplicabilityConfiguration.defaultMode != "shadow", self.applicabilityScope != scope {
                         self.fusion.reset(); self.annotationFusion.reset(); self.passageFinalizer.reset()
-                        self.supplementaryTextTracker.reset()
                     }
                     if self.applicabilityScope != scope { self.liveAdmissionTrackID = nil }
                     self.applicabilityScope = scope
@@ -1672,7 +1848,8 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                         }
                         if let preparedRoadPath {
                             roadPathDiagnostic = session.evaluate(prepared: preparedRoadPath, diagnostic: applicability,
-                                tsrStartedAtUptime: startedAt, associateSigns: false)
+                                tsrStartedAtUptime: startedAt, associateSigns: false,
+                                recognitionInputMode: "full_frame_letterbox_1024")
                                 ?? skipped("path_processing_failed")
                         } else { roadPathDiagnostic = skipped(preparationUnavailableReason) }
                     } else { roadPathDiagnostic = nil }
@@ -1702,6 +1879,11 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                     let eligibleTracks = applicability.tracks.filter { track in
                         applicability.decisions.contains { $0.trackId == track.trackId && $0.immediateEligible }
                     }.sorted {
+                        let leftSemantic = $0.samples.last?.candidate.semanticKey ?? ""
+                        let rightSemantic = $1.samples.last?.candidate.semanticKey ?? ""
+                        let leftNumeric = ["maximum_speed:", "zone_start:", "temporary:"].contains { leftSemantic.hasPrefix($0) }
+                        let rightNumeric = ["maximum_speed:", "zone_start:", "temporary:"].contains { rightSemantic.hasPrefix($0) }
+                        if leftNumeric != rightNumeric { return leftNumeric }
                         if $0.trackId == activeTrackID { return true }; if $1.trackId == activeTrackID { return false }
                         let a = $0.samples.last?.candidate.rawScore ?? 0, b = $1.samples.last?.candidate.rawScore ?? 0
                         return a == b ? $0.trackId < $1.trackId : a > b
@@ -1767,26 +1949,17 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                         passage.applicabilityDecision = self.applicabilitySession.passageDecision(trackId: passage.physicalTrackID)
                         passageUpdate = passage.permitsApplicability() ? .committed(passage) : .idle
                     }
-                    // Shadow QA must never disable the existing recognition
-                    // UI. The admission gate covers staging/JPEG/event sinks,
-                    // so invalidating a generation is a barrier after which an
-                    // old frame cannot write any diagnostic artifact.
-                    let shadowEventV2: TrafficSignRecognitionEventV2?
-                    do {
-                        shadowEventV2 = try self.processShadowV2(
-                            result: twoStageResult,
-                            item: item
-                        )
-                    } catch {
-                        shadowEventV2 = nil
-                    }
                     return SuccessfulProcessingResult(
                         event: event,
-                        shadowEventV2: shadowEventV2,
+                        shadowEventV2: nil,
                         passageUpdate: passageUpdate,
                         applicabilityDiagnostic: applicability,
                         roadPathDiagnostic: roadPathDiagnostic,
-                        displayDetections: selectedDetections,
+                        displayDetections: enforcing ? exitEligibleDetections.filter { detection in
+                            guard let index = detections.firstIndex(where: { $0.rawClassId == detection.rawClassId && $0.boundingBox == detection.boundingBox }),
+                                  let track = applicability.tracks.first(where: { $0.samples.last?.candidate.candidateId == "\(item.frameId):\(index)" }) else { return false }
+                            return applicability.decisions.contains { $0.trackId == track.trackId && $0.displayEligible }
+                        } : exitEligibleDetections,
                         annotationEvent: annotationEvent,
                         collectionDetections: detections
                     )
@@ -1804,41 +1977,53 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                 } else {
                     processed = nil
                 }
-                guard let processed else {
+                guard var processed else {
                     self.roadPathSession?.invalidatePreparedOverlay(frameId: item.frameId)
                     notifyAdmissionMismatch(item, reason: "processing_gate_rejected")
                     self.discardStaleWorkItem()
                     return
                 }
-                let displayObservation = TrafficSignDisplayObservation.accepted(
+                // Core fusion/passage mutations are already admitted. Keep
+                // optional JPEG and QA file work on this same serial queue but
+                // outside the gate, so MainActor invalidation never waits for
+                // diagnostic I/O. An admitted diagnostic may finish after a
+                // later invalidation; its immutable source scope stays intact.
+                if self.canDeliverCallback && self.isWorkItemStillCurrent(item) {
+                    do {
+                        processed.shadowEventV2 = try self.processShadowV2(result: twoStageResult, item: item)
+                    } catch {
+                        // Optional shadow QA cannot disable live recognition.
+                        processed.shadowEventV2 = nil
+                    }
+                }
+                guard self.canDeliverCallback, self.isWorkItemStillCurrent(item) else {
+                    self.roadPathSession?.invalidatePreparedOverlay(frameId: item.frameId)
+                    notifyAdmissionMismatch(item, reason: "diagnostic_completion_stale_frame")
+                    self.discardStaleWorkItem()
+                    return
+                }
+                let country = self.verifiedPack.manifest.countries.first ?? "DE"
+                var displayObservation = TrafficSignDisplayObservation.accepted(
                     from: processed.displayDetections, timestamp: item.timestampUTC,
-                    classifierCheckpointSHA256: self.verifiedPack.manifest.classifier?.sourceCheckpoint.sha256
+                    classifierCheckpointSHA256: self.verifiedPack.manifest.classifier?.sourceCheckpoint.sha256,
+                    preferSecondary: true, country: country
                 )
-                let finishPrimary = { (phase: TrafficSignSupplementaryOCRPhase, annotation: TrafficSignSupplementaryOCRAnnotation?) in
-                    self.complete(item: item, event: processed.event, shadowEventV2: processed.shadowEventV2,
-                        passageUpdate: processed.passageUpdate, displayObservation: displayObservation,
-                        supplementaryText: annotation?.supplementaryText, ocrPhase: phase, ocrAnnotation: annotation,
-                        ocrDiagnostic: self.supplementaryOCRDiagnostic, applicabilityDiagnostic: processed.applicabilityDiagnostic,
-                        roadPathDiagnostic: processed.roadPathDiagnostic, annotationEvent: processed.annotationEvent,
-                        collectionDetections: processed.collectionDetections)
+                if let displayed = TrafficSignDisplayObservation.acceptedDetection(from: processed.displayDetections,
+                    preferSecondary: true, country: country),
+                   let index = processed.collectionDetections.firstIndex(where: { $0.rawClassId == displayed.rawClassId && $0.boundingBox == displayed.boundingBox }),
+                   let track = processed.applicabilityDiagnostic.tracks.first(where: { $0.samples.last?.candidate.candidateId == "\(item.frameId):\(index)" }) {
+                    displayObservation?.applicabilityDecision = processed.applicabilityDiagnostic.decisions.first { $0.trackId == track.trackId }
                 }
-                switch self.prepareSupplementaryOCR(item: item, processed: processed) {
-                case .notRequired:
-                    finishPrimary(.notRequired, nil)
-                case .cached(let annotation):
-                    finishPrimary(.completed, annotation)
-                case .perform(let attempt):
-                    // Preserve the initial numeric read's publication boundary.
-                    // Later, clearer reads update only supplementary evidence.
-                    let waitsForInitialRead = attempt.number == 1 && attempt.primary.speedKmh != nil
-                    finishPrimary(waitsForInitialRead ? .pending : (attempt.cachedAnnotation == nil ? .notRequired : .completed),
-                        attempt.cachedAnnotation)
-                    let actualRead = self.performSupplementaryOCR(item: item, attempt: attempt)
-                    self.deliverOCRCompletion(item: item, processed: processed,
-                        displayObservation: displayObservation,
-                        annotation: self.supplementaryTextTracker.presentationAnnotation(at: item.timestampUTC),
-                        attemptAnnotation: actualRead, supplementaryOnly: !waitsForInitialRead)
-                }
+                // Primary and secondary delivery never wait for plate pixels, OCR or retries.
+                let pendingPlate = processed.event.state == .confirmed && processed.event.candidate?.value != nil
+                self.complete(item: item, event: processed.event, shadowEventV2: processed.shadowEventV2,
+                    passageUpdate: processed.passageUpdate, displayObservation: displayObservation,
+                    ocrPhase: pendingPlate ? .pending : .notRequired,
+                    applicabilityDiagnostic: processed.applicabilityDiagnostic,
+                    roadPathDiagnostic: processed.roadPathDiagnostic, annotationEvent: processed.annotationEvent,
+                    collectionDetections: processed.collectionDetections)
+                self.scheduleSupplementary(.init(item: item, processed: processed, displayObservation: displayObservation))
+
             } catch {
                 self.roadPathSession?.invalidatePreparedOverlay(frameId: item.frameId)
                 self.handleInferenceFailure(item: item, error: error)
@@ -1846,9 +2031,64 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
         }
     }
 
-    /// Read only a native primary-plus-lower rectangle, after primary admission.
-    /// OCR publishes a separate restriction-text annotation. It cannot modify
-    /// fusion, passages, resolver assertions, or primary traffic-sign semantics.
+    /// One active scan plus the latest pending frame bounds retained pixels even if OCR stalls.
+    /// All tracker mutations belong to this queue; inference never waits for this work.
+    private func scheduleSupplementary(_ work: SupplementaryWork) {
+        guard canDeliverCallback, isWorkItemStillCurrent(work.item) else { return }
+        supplementaryLock.lock()
+        if supplementaryInFlight {
+            latestPendingSupplementary = work
+            supplementaryLock.unlock()
+        } else {
+            supplementaryInFlight = true
+            supplementaryLock.unlock()
+            supplementaryQueue.async { [weak self] in self?.processSupplementary(work) }
+        }
+    }
+    private func processSupplementary(_ work: SupplementaryWork) {
+        defer {
+            supplementaryLock.lock()
+            let next = latestPendingSupplementary
+            latestPendingSupplementary = nil
+            if next == nil { supplementaryInFlight = false }
+            supplementaryLock.unlock()
+            if let next { supplementaryQueue.async { [weak self] in self?.processSupplementary(next) } }
+        }
+        let item = work.item
+        guard canDeliverCallback, isWorkItemStillCurrent(item) else { return }
+        let generation = TrafficSignGenerationToken(session: item.snapshot.sessionGeneration, context: item.snapshot.contextGeneration)
+        let scope = work.processed.applicabilityDiagnostic.batch.scope
+        if supplementaryGeneration != generation || supplementaryScope != scope {
+            supplementaryTextTracker.reset(); supplementaryGeneration = generation; supplementaryScope = scope
+        }
+        switch prepareSupplementaryOCR(item: item, processed: work.processed) {
+        case .notRequired: break
+        case .cached(let annotation):
+            // Cached text is presentation only; it is never another source-frame proof.
+            deliverOCRCompletion(item: item, processed: work.processed,
+                displayObservation: work.displayObservation, annotation: annotation, attemptAnnotation: nil, supplementaryOnly: true)
+        case .perform(let attempt):
+            let actual = performSupplementaryOCR(item: item, attempt: attempt,
+                primaryBoxes: work.processed.collectionDetections.map(\.boundingBox))
+            deliverOCRCompletion(item: item, processed: work.processed, displayObservation: work.displayObservation,
+                annotation: supplementaryTextTracker.presentationAnnotation(at: item.timestampUTC),
+                attemptAnnotation: actual, supplementaryOnly: true)
+        }
+    }
+
+    private static func ciImage(_ image: Image) -> CIImage {
+        switch image {
+        case .pixelBuffer(let pixel): return CIImage(cvPixelBuffer: pixel)
+        case .cgImage(let image): return CIImage(cgImage: image)
+        }
+    }
+
+    private func nativeAuxiliarySource(_ item: WorkItem) -> CIImage {
+        TrafficSignDetectorInput.upright(source: Self.ciImage(item.image), orientation: item.orientation)
+    }
+    /// Read only a native primary-plus-lower rectangle after primary delivery.
+    /// Immutable source evidence may refine its parent's conditions separately;
+    /// it never replays fusion, a passage, or capture side effects.
     private func prepareSupplementaryOCR(
         item: WorkItem,
         processed: SuccessfulProcessingResult
@@ -1868,12 +2108,15 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
             detection.rawClassId == candidate?.rawClassId && detection.boundingBox == candidate?.boundingBox
                 && detection.semantic.value == candidate?.value && detection.semantic.kind.rawValue == candidate?.semanticKind
         } : nil
-        let acceptedDisplay = TrafficSignDisplayObservation.acceptedDetection(from: processed.displayDetections)
+        let acceptedDisplay = TrafficSignDisplayObservation.acceptedDetection(from: processed.displayDetections,
+            preferSecondary: true, country: verifiedPack.manifest.countries.first ?? "DE")
         let pictogram = acceptedDisplay.flatMap { detection -> TrafficSignDetection? in
             guard let catalog = supplementaryPictogramCatalog,
                   catalog.classifierCheckpointSHA256 == verifiedPack.manifest.classifier?.sourceCheckpoint.sha256,
                   let sign = catalog.sign(for: detection.rawClassId), sign.displayEligible,
-                  sign.imagePath != nil else { return nil }
+                  sign.imagePath != nil,
+                  SecondarySignDisplayPolicy.presentation(sign.classID, signCode: sign.signCode, country: catalog.country) != .hidden
+            else { return nil }
             return detection
         }
         let primary = (numericDetection ?? pictogram).map {
@@ -1899,20 +2142,21 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
             nativeROISize: crop.map { CGSize(width: $0.width, height: $0.height / 2) }, canRead: canRead)
     }
 
-    private func performSupplementaryOCR(item: WorkItem, attempt: TrafficSignSupplementaryTextTracker.Attempt)
+    private func performSupplementaryOCR(item: WorkItem, attempt: TrafficSignSupplementaryTextTracker.Attempt,
+                                         primaryBoxes: [TrafficSignNormalizedRect])
         -> TrafficSignSupplementaryOCRAnnotation? {
         guard canDeliverCallback, isWorkItemStillCurrent(item) else { return nil }
         let started = ProcessInfo.processInfo.systemUptime
         let thermal = ProcessInfo.processInfo.thermalState
         guard thermal != .critical,
-              let crop = supplementaryOCRCrop(image: item.image, orientation: item.orientation, primaryBox: attempt.primary.box) else {
+              let crop = supplementaryOCRCrop(source:nativeAuxiliarySource(item),primaryBox:attempt.primary.box) else {
             supplementaryTextTracker.deferAttempt(attempt)
             supplementaryOCRDiagnostic = "ocr_deferred reason=thermal_or_crop_changed attempt=\(attempt.number)"
             return nil
         }
         var read = TrafficSignSupplementaryOCRRead(rawText: nil,
             modelVersion: TrafficSignSupplementaryOCR.shared.modelVersion, readStatus: .failed)
-        do { read = try TrafficSignSupplementaryOCR.shared.read(in: crop) }
+        do { read = try supplementaryOCRReader?(crop) ?? TrafficSignSupplementaryOCR.shared.read(in: crop) }
         catch {
             read = TrafficSignSupplementaryOCRRead(rawText: nil,
                 modelVersion: TrafficSignSupplementaryOCR.shared.modelVersion, readStatus: .failed)
@@ -1930,34 +2174,32 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
         supplementaryOCRDiagnostic = TrafficSignSupplementaryOCRDiagnostics.attempt(read: read,
             classID: attempt.primary.classID, frameID: item.frameId, width: crop.width, height: crop.height / 2,
             number: attempt.number, durationMilliseconds: (ProcessInfo.processInfo.systemUptime - started) * 1000)
-        return supplementaryTextTracker.finish(attempt, read: read, ocrBoundingBox: roi)
+        let evidence = TrafficSignSupplementaryOCRGeometry.cropRect(primaryBox: attempt.primary.box,
+            imageWidth: dimensions.width, imageHeight: dimensions.height).flatMap { context -> TrafficSignConditionalAssemblyEvidence? in
+                guard let scan = read.scan else { return nil }
+                return .init(sourceWidth: dimensions.width, sourceHeight: dimensions.height,
+                    sourceFrameID: item.frameId, capturedAt: item.timestampUTC, physicalSignID: attempt.physicalSignID,
+                    primaryBox: attempt.primary.box,
+                    contextRect: .init(x: Int(context.minX), y: Int(context.minY), width: Int(context.width), height: Int(context.height)),
+                    otherPrimaryBoxes: primaryBoxes.filter { $0 != attempt.primary.box }, scan: scan,
+                    qualityDecision: read.decision, passes: read.passes)
+            }
+        return supplementaryTextTracker.finish(attempt, read: read, ocrBoundingBox: roi, assemblyEvidence: evidence)
     }
 
-    private func supplementaryOCRCrop(image: Image, orientation: CGImagePropertyOrientation,
-                                      primaryBox: TrafficSignNormalizedRect) -> CGImage? {
-        let source: CIImage
-        switch image {
-        case .pixelBuffer(let pixel): source = CIImage(cvPixelBuffer: pixel)
-        case .cgImage(let image): source = CIImage(cgImage: image)
-        }
-        let upright = source.oriented(forExifOrientation: Int32(orientation.rawValue))
+    private func supplementaryOCRCrop(source: CIImage, primaryBox: TrafficSignNormalizedRect) -> CGImage? {
+        let upright = source
         let extent = upright.extent
         guard let rect = TrafficSignSupplementaryOCRGeometry.cropRect(primaryBox: primaryBox,
             imageWidth: Int(extent.width), imageHeight: Int(extent.height)) else { return nil }
         let native = CGRect(x: extent.minX + rect.minX, y: extent.maxY - rect.maxY,
                             width: rect.width, height: rect.height)
-        return inferenceCropContext.createCGImage(upright, from: native)
+        return supplementaryCropContext.createCGImage(upright, from: native)
     }
 
-    private func primaryPanelCrop(image: Image, orientation: CGImagePropertyOrientation,
-                                  box: TrafficSignNormalizedRect) -> CGImage? {
+    private func primaryPanelCrop(source:CIImage,box:TrafficSignNormalizedRect) -> CGImage? {
         guard box.isValid else { return nil }
-        let source: CIImage
-        switch image {
-        case .pixelBuffer(let pixel): source = CIImage(cvPixelBuffer: pixel)
-        case .cgImage(let image): source = CIImage(cgImage: image)
-        }
-        let upright = source.oriented(forExifOrientation: Int32(orientation.rawValue))
+        let upright = source
         let extent = upright.extent
         let rect = CGRect(x: extent.minX + floor(box.x * extent.width),
             y: extent.maxY - ceil((box.y + box.height) * extent.height),
@@ -2207,7 +2449,8 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                 annotationEvent: annotationEvent,
                 collectionDetections: collectionDetections,
                 collectionFrame: makeCollectionFrame(item),
-                usesDetectorWindow: true
+                collectionCaptureAt: item.roadPathCapture.flatMap { $0.clockKnown ? Date(timeIntervalSince1970: $0.capturedAtSeconds) : nil },
+                collectionPhoneRoadMatch: item.snapshot.collectionPhoneRoadMatch
             )
             callbackQueue.async { [weak self, eventHandler] in
                 guard self?.canDeliverCallback == true else { return }
@@ -2226,14 +2469,14 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
         let emission = TrafficSignRuntimeEmission(event: processed.event, frameContext: item.snapshot.context,
             frameSpeedKmh: item.snapshot.conditions.speedKmh, sessionGeneration: item.snapshot.sessionGeneration,
             contextGeneration: item.snapshot.contextGeneration, captureSessionId: item.snapshot.captureSessionId,
-            shadowEventV2: processed.shadowEventV2, passageUpdate: processed.passageUpdate,
+            shadowEventV2: nil, passageUpdate: .idle,
             displayObservation: displayObservation, supplementaryText: annotation?.supplementaryText,
             ocrPhase: .completed, ocrAnnotation: annotation, ocrAttemptAnnotation: attemptAnnotation,
             supplementaryOCROnly: supplementaryOnly, ocrDiagnostic: supplementaryOCRDiagnostic,
             applicabilityDiagnostic: processed.applicabilityDiagnostic,
-            roadPathDiagnostic: processed.roadPathDiagnostic, annotationEvent: processed.annotationEvent,
-            collectionDetections: processed.collectionDetections, collectionFrame: makeCollectionFrame(item),
-            usesDetectorWindow: true)
+            roadPathDiagnostic: nil, annotationEvent: nil,
+            collectionDetections: [], collectionFrame: nil,
+            collectionCaptureAt: item.roadPathCapture.flatMap { $0.clockKnown ? Date(timeIntervalSince1970: $0.capturedAtSeconds) : nil })
         callbackQueue.async { [weak self, eventHandler] in
             guard let self, self.canDeliverCallback, self.isWorkItemStillCurrent(item) else { return }
             eventHandler(emission)
@@ -2243,14 +2486,12 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
     private func makeCollectionFrame(_ item: WorkItem) -> SignCollectionFrame? {
         guard item.source == .liveFrame else { return nil }
         return SignCollectionFrame(token: item.frameId, crop: { box in
-            let native = item.collectionSource ?? (item.image, item.orientation)
-            let source: CIImage
-            switch native.0 { case .pixelBuffer(let buffer): source = CIImage(cvPixelBuffer: buffer); case .cgImage(let image): source = CIImage(cgImage: image) }
-            let upright = TrafficSignDetectorInput.nativeWindow(source: source, orientation: native.1)
-            let size = Int(upright.extent.height)
-            let geometry = try SignCollectionCropGeometry(width: size, height: size, box: box)
+            let upright = TrafficSignDetectorInput.upright(source: Self.ciImage(item.image), orientation: item.orientation)
+            let width = Int(upright.extent.width)
+            let height = Int(upright.extent.height)
+            let geometry = try SignCollectionCropGeometry(width: width, height: height, box: box)
             let bounds = geometry.actual
-            let rect = CGRect(x: bounds[0], y: size - bounds[3],
+            let rect = CGRect(x: bounds[0], y: height - bounds[3],
                 width: bounds[2] - bounds[0], height: bounds[3] - bounds[1])
             let color = CGColorSpace(name: CGColorSpace.sRGB)!
             let ci = CIContext(options: [.cacheIntermediates: false])
@@ -2259,7 +2500,7 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                       space: color, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else { throw SignCollectionError.storage }
             rgb.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
             guard let result = rgb.makeImage() else { throw SignCollectionError.storage }
-            return try SignCollectionCrop.encode(cropped: result, geometry: geometry, sourceWidth: size, sourceHeight: size)
+            return try SignCollectionCrop.encode(cropped: result, geometry: geometry, sourceWidth: width, sourceHeight: height)
         })
     }
 
@@ -2467,4 +2708,5 @@ enum TrafficSignRuntimeBootstrap {
             ))
         }
     }
+
 }

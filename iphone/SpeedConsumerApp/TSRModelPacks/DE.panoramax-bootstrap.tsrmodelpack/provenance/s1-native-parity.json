@@ -1,0 +1,13 @@
+{
+  "crops": 486,
+  "top1_agree": 486,
+  "max_abs_prob_delta": 4.4405460357666016e-06,
+  "max_sum_error": 4.271787474863231e-07,
+  "coreml_correct": 463,
+  "torch_correct": 463,
+  "differences": [],
+  "compute": "Core ML compiled model on macOS, CPU_ONLY",
+  "conversion": "MLProgram FP32, iOS 16+",
+  "manifest_sha256": "50a15cd907345f35ba8046d94de1524451bca5ce9e4d43e994d28aa4a6e74d94",
+  "reference_sha256": "5ed25a350282a488fd9c6326f00cdea82d7c2d5f2d464935f042e9893ab191a9"
+}

@@ -14,13 +14,22 @@ let root = URL(fileURLWithPath: args[1])
 let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: args[2]) as CFURL, nil)!
 let image = CGImageSourceCreateImageAtIndex(source, 0, nil)!
 let configuration = MLModelConfiguration(); configuration.computeUnits = .cpuOnly
-let detector = try VNCoreMLModel(for: MLModel(contentsOf: root.appendingPathComponent("yolo11n_panoramax.mlmodelc"), configuration: configuration))
 let manifest = try JSONSerialization.jsonObject(with: Data(contentsOf: root.appendingPathComponent("manifest.json"))) as! [String: Any]
+func artifactURL(for role: String) throws -> URL {
+    let component = manifest[role] as? [String: Any]
+    let artifacts = component?["artifacts"] as? [[String: Any]]
+    guard let path = artifacts?.first(where: { $0["platform"] as? String == "ios" })?["path"] as? String else {
+        throw CocoaError(.fileNoSuchFile)
+    }
+    return root.appendingPathComponent(path)
+}
+let detector = try VNCoreMLModel(for: MLModel(contentsOf: artifactURL(for: "detector"), configuration: configuration))
+let classifierURL = try artifactURL(for: "classifier")
 let imageSHA256 = SHA256.hash(data: try Data(contentsOf: URL(fileURLWithPath: args[2]))).map { String(format: "%02x", $0) }.joined()
-let metadata = try JSONSerialization.jsonObject(with: Data(contentsOf: root.appendingPathComponent("classify_de_road_signs.mlmodelc/metadata.json"))) as! [[String: Any]]
+let metadata = try JSONSerialization.jsonObject(with: Data(contentsOf: classifierURL.appendingPathComponent("metadata.json"))) as! [[String: Any]]
 let labels = metadata[0]["classLabels"] as! [String]
 let supportsCity = ["city:start", "city_limit:start", "city_entry", "DE:310"].contains { labels.contains($0) }
-let classifier = try VNCoreMLModel(for: MLModel(contentsOf: root.appendingPathComponent("classify_de_road_signs.mlmodelc"), configuration: configuration))
+let classifier = try VNCoreMLModel(for: MLModel(contentsOf: classifierURL, configuration: configuration))
 let handler = VNImageRequestHandler(cgImage: image, orientation: .up)
 func box(_ r: CGRect) -> [String: Double] { ["x":r.minX,"y_bottom":r.minY,"width":r.width,"height":r.height] }
 func classify(_ roi: CGRect) throws -> [[String: Any]] {

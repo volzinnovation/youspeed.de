@@ -7,7 +7,6 @@ import argparse
 import json
 import subprocess
 import sys
-import urllib.request
 from pathlib import Path
 from typing import Dict, List
 
@@ -30,9 +29,6 @@ def _download_file(url: str, out_path: Path) -> None:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = out_path.with_suffix(out_path.suffix + ".tmp")
     try:
-        with urllib.request.urlopen(url, timeout=120) as resp, tmp_path.open("wb") as out:
-            out.write(resp.read())
-    except Exception:
         subprocess.run(
             [
                 "curl",
@@ -40,13 +36,19 @@ def _download_file(url: str, out_path: Path) -> None:
                 "--fail",
                 "--silent",
                 "--show-error",
+                "--connect-timeout", "30",
+                "--retry", "5",
+                "--retry-all-errors",
+                "--retry-delay", "10",
                 url,
                 "-o",
                 str(tmp_path),
             ],
             check=True,
         )
-    tmp_path.replace(out_path)
+        tmp_path.replace(out_path)
+    finally:
+        tmp_path.unlink(missing_ok=True)
 
 
 def _normalize_target_id(raw_target_id: str, index_by_id: Dict[str, Dict]) -> str:

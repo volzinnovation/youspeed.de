@@ -56,7 +56,7 @@ final class PanoramaxAccountModel: ObservableObject {
             updateConnectionState()
         }
     }
-    @Published private(set) var status = "Nicht verbunden"
+    @Published private(set) var status = NSLocalizedString("panoramax.account.not_connected", comment: "")
     @Published private(set) var isConnected = false
     @Published private(set) var tokenID: String?
     @Published private(set) var isBusy = false
@@ -74,7 +74,7 @@ final class PanoramaxAccountModel: ObservableObject {
         guard !isBusy else { return }
         let origin = normalizedOrigin
         isBusy = true
-        status = "Verbindung wird vorbereitet"
+        status = NSLocalizedString("panoramax.account.preparing_connection", comment: "")
         Task { @MainActor [weak self] in
             guard let self else { return }
             defer { isBusy = false }
@@ -83,12 +83,13 @@ final class PanoramaxAccountModel: ObservableObject {
                 try credentials.save(token: response.jwtToken, tokenID: response.id, origin: origin)
                 tokenID = response.id
                 isConnected = false
-                status = "Claim-Link im Browser bestaetigen"
+                status = NSLocalizedString("panoramax.account.confirm_in_browser", comment: "")
                 if let claimURL = response.claimURL {
                     await UIApplication.shared.open(claimURL)
                 }
             } catch {
-                status = "Verbindung fehlgeschlagen: \(error.localizedDescription)"
+                status = String(format: NSLocalizedString("panoramax.account.connection_failed", comment: ""),
+                                error.localizedDescription)
             }
         }
     }
@@ -109,15 +110,15 @@ final class PanoramaxAccountModel: ObservableObject {
             updateConnectionState()
             return false
         }
-        status = "Verbindung wird geprueft"
+        status = NSLocalizedString("panoramax.account.checking_connection", comment: "")
         do {
             try await Self.validate(token: token, origin: origin)
             isConnected = true
-            status = "Verbunden"
+            status = NSLocalizedString("panoramax.account.connected", comment: "")
             return true
         } catch {
             isConnected = false
-            status = "Noch nicht bestaetigt oder abgelaufen"
+            status = NSLocalizedString("panoramax.account.unconfirmed_or_expired", comment: "")
             return false
         }
     }
@@ -129,7 +130,7 @@ final class PanoramaxAccountModel: ObservableObject {
         credentials.delete(origin: origin)
         tokenID = nil
         isConnected = false
-        status = "Getrennt"
+        status = NSLocalizedString("panoramax.account.disconnected", comment: "")
         if let token, let existingTokenID {
             Task {
                 try? await Self.revoke(token: token, tokenID: existingTokenID, origin: origin)
@@ -166,12 +167,12 @@ final class PanoramaxAccountModel: ObservableObject {
         guard credentials.token(for: origin) != nil else {
             tokenID = nil
             isConnected = false
-            status = "Nicht verbunden"
+            status = NSLocalizedString("panoramax.account.not_connected", comment: "")
             return
         }
         isConnected = false
         tokenID = credentials.tokenID(for: origin)
-        status = "Token vorhanden – Verbindung pruefen"
+        status = NSLocalizedString("panoramax.account.saved_authorization", comment: "")
     }
 
     private static let originDefaultsKey = "youspeed.panoramax.instance_origin"

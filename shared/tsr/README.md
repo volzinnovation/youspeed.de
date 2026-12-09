@@ -5,6 +5,21 @@ and [the Belgium pilot collection guide](../../docs/TSR_APPLICABILITY_BELGIUM_PI
 
 # YouSpeed traffic-sign recognition contracts
 
+## Sign mappings and offline assets
+
+Edit the [country CSVs in OpenSign Core](https://github.com/volzinnovation/opensign-core/tree/codex/opensignmap-mvp/sign-mappings)
+for national codes, annotation and model links, Mapillary and Synset labels,
+and artwork. Both apps use `sign-mappings/<COUNTRY>.json` and package the
+shared pictograms. The [asset lock](sign-assets.lock.json) records the Core
+revision and checksums. From the reviewed Core checkout, refresh the snapshot
+with `python3 -B core/src/main/assets/tsr/sync_sign_crosswalk.py /path/to/youspeed.de --profile youspeed`.
+
+The baseline German model catalogue records 142 labels. The active pack
+manifest records the output order, and the model catalogues retain approved
+spoken phrases and checkpoint metadata. The
+[134-output baseline](baselines/de134-expanded-reference-2026-11-09/README.md)
+reproduces earlier evaluations.
+
 The [2026-09-10 Prolix alignment review](../../docs/TSR_PROLIX_ALIGNMENT_2026-09-10.md)
 documents the shared 134-class German label catalog, Commons pictograms,
 end-sign mappings and the real-image Zeichen 310 capability experiment.

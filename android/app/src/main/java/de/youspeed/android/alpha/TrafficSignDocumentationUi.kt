@@ -14,8 +14,8 @@ internal object TrafficSignDocumentationHTML {
     fun make(context: Context, activeCountry: String?, locale: String): String {
         val catalogs = JSONArray()
         val images = JSONObject()
-        context.assets.list("tsr").orEmpty().filter { Regex("prolix-[a-z]{2}-class-catalog-v1.json").matches(it) }.sorted().forEach { file ->
-            val catalog = JSONObject(context.assets.open("tsr/$file").bufferedReader().use { it.readText() })
+        AndroidTrafficSignModelPackSelection.bundledCountryCodes.sorted().forEach { country ->
+            val catalog = JSONObject(TrafficSignDisplayCatalog.bundledDocumentation(context.assets, country))
             catalogs.put(catalog)
             val signs = catalog.getJSONArray("signs")
             for (index in 0 until signs.length()) {
@@ -30,7 +30,8 @@ internal object TrafficSignDocumentationHTML {
         val common = context.assets.open("penalty-documentation/translations.json").bufferedReader().use { it.readText() }
         val input = JSONObject().put("catalogs", catalogs).put("images", images).put("locale", locale)
             .put("activeCountry", PenaltyCountryCodes.alpha2(referenceScreenshotCountry(context) ?: activeCountry) ?: "DE")
-            .put("translations", JSONObject(asset("translations.json"))).put("commonTranslations", JSONObject(common))
+            .put("translations", JSONObject(asset("translations.json"))).put("labels", JSONObject(asset("labels.json")))
+            .put("commonTranslations", JSONObject(common))
         return asset("index.html").replace("__YOUSPEED_RENDERER__", asset("renderer.js"))
             .replace("__YOUSPEED_INPUT__", input.toString().replace("<", "\\u003c"))
     }

@@ -1,0 +1,5 @@
+• See upcoming lower speed limits for more efficient driving.
+• YouSpeed takes supplementary signs into account. If a speed limit isn’t currently in effect, its border appears gray.
+• Keep a trip log on your device.
+• Improved recognition of German traffic signs.
+• Many other improvements.

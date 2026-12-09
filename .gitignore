@@ -7,15 +7,20 @@
 # Python
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.ruff_cache/
 
 # JavaScript/static-site tooling
-node_modules/
+# Match local dependency-directory symlinks as well as directories.
+node_modules
 npm-debug.log*
 .parcel-cache/
 coverage/
 
 # Local build/runtime outputs
+/output/
 .codex-tmp/
+.worktrees/
 .tmp/
 tmp/
 *.tmp
@@ -28,6 +33,9 @@ main.fls
 inspector/*.ndjson
 inspector/logs/
 
+# Private survey reference tracks and derived route metadata
+/shared/survey/reference-routes/
+
 # Opt-in TSR diagnostic captures and generated training artifacts
 tsr-data/
 shared/tsr/local-data/
@@ -35,6 +43,7 @@ shared/tsr/generated/
 
 # Map data generated artifacts (very large)
 mapdata/raw/*.osm.pbf
+mapdata/raw/mobidata-bw-signs*.geojson
 mapdata/raw/archive/
 mapdata/build/**
 mapdata/dist/**
@@ -43,6 +52,12 @@ mapdata/dist-v3/**
 mapdata/dist-v4/**
 mapdata/bundles/**/*.sqlite
 mapdata/bundles/**/*.sqlite.gz
+mapdata/bundles/**/*.yspc
+mapdata/bundles/**/*.yspc.gz
+mapdata/bundles/**/*.yspg
+mapdata/bundles/**/*.yspg.gz
+mapdata/bundles/**/*.yspn
+mapdata/bundles/**/*.yspn.gz
 mapdata/bundles/**/*.sql
 mapdata/bundles/**/*.sql.gz
 mapdata/bundles/**/deltas/
@@ -82,14 +97,18 @@ android/.idea/
 android/.gradle/
 android/local.properties
 android/**/build/
+android/**/.cxx/
 
 # Credentials and machine-local signing configuration
-/secret/MAPILLARY-CLIENT-TOKEN.txt
+/secret/
+/secrets/
+/credentials/
 .env
 .env.*
 !.env.example
 *.pem
 *.key
+*.p8
 *.p12
 *.pfx
 *.jks
@@ -99,7 +118,20 @@ android/**/build/
 *.ipa
 *.xcarchive/
 
+# Ad-hoc repository statistics and UI inspection exports
+/authors.json
+/cohorts.json
+/dirs.json
+/domains.json
+/exts.json
+/survival.json
+/stack_plot.png
+/eye-view-landscape.png
+/eye-view-portrait.png
+
 # Local browser captures, scratch databases and private collection evidence
 .playwright-mcp/
 :memory:.ses
 docs/collection-evidence/
+mapdata/bundles/**/*.sqlite-shm
+mapdata/bundles/**/*.sqlite-wal

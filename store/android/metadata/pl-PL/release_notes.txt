@@ -1,1 +1,5 @@
-Nowości w 1.4: OCR tabliczek uzupełniających, czytelniejsze sterowanie kamerą i nagrywaniem, zdjęcia ręczne oraz lepszy wybór i przesyłanie do Panoramax. Ujednolicone funkcje rejestrowania na iPhonie i Androidzie. Rozpoznawanie i mapy mogą zawierać błędy. Zawsze przestrzegaj znaków i przepisów.
+• Zobacz z wyprzedzeniem niższe ograniczenia prędkości i jedź efektywniej.
+• Aplikacja uwzględnia tabliczki uzupełniające. Gdy ograniczenie nie obowiązuje, obwódka znaku jest szara.
+• Prowadź dziennik przejazdów na swoim urządzeniu.
+• Lepsze rozpoznawanie niemieckich znaków drogowych.
+• Wiele innych ulepszeń.

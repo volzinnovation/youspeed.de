@@ -1,6 +1,34 @@
 import XCTest
 @testable import SpeedConsumer
 
+final class LiveDeskPostureDeviceTests: XCTestCase {
+    @MainActor
+    func testLiveFaceUpDeskProvidesFlatPosture() async throws {
+        #if targetEnvironment(simulator)
+        throw XCTSkip("Requires an attached phone lying face up on the desk.")
+        #else
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["YOUSPEED_LIVE_DESK_POSTURE"] == "1",
+                          "Explicitly opt in with the phone lying face up on the desk.")
+        let model=DriveSessionViewModel()
+        let motion=DrivingControlPostureMotion()
+        let received=expectation(description:"A usable live gravity reading")
+        var angle: Double?
+        motion.start { value in
+            guard angle == nil, let value else { return }
+            angle=value; model.testSetDrivingControlAngle(value); received.fulfill()
+        }
+        defer { motion.stop() }
+        await fulfillment(of:[received],timeout:5)
+        XCTAssertTrue(DrivingControlPosturePolicy.isFlat(angleDegrees:angle), "Desk angle: \(String(describing:angle))")
+        for speed in [4.0,21,70,180] {
+            model.testObserveDrivingControlSpeed(rawMetersPerSecond:speed/3.6,displayedKmh:speed)
+            XCTAssertTrue(model.drivingControlsAllowed)
+            XCTAssertFalse(model.replacesSettingsWithDrivingPhotoButton)
+        }
+        #endif
+    }
+}
+
 final class DrivingControlAvailabilityTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 10_000)
 
@@ -66,11 +94,15 @@ final class DrivingControlAvailabilityTests: XCTestCase {
         XCTAssertNil(result.stationaryObservedAt)
     }
 
-    func testControlsRequireFlatPostureAndSpeedPermission() {
+    func testFlatDeskPostureAllowsControlsRegardlessOfSpeedPermission() {
         for angle in [0.0, 5, 10] {
             XCTAssertTrue(DrivingControlPosturePolicy.isFlat(angleDegrees: angle))
             XCTAssertTrue(DrivingControlPosturePolicy.controlsAllowed(speedControlsAllowed: true, angleDegrees: angle))
-            XCTAssertFalse(DrivingControlPosturePolicy.controlsAllowed(speedControlsAllowed: false, angleDegrees: angle))
+            XCTAssertTrue(DrivingControlPosturePolicy.controlsAllowed(speedControlsAllowed: false, angleDegrees: angle))
+            for speed in [21.0, 70, 180, .nan, .infinity] {
+                XCTAssertTrue(DrivingControlPosturePolicy.controlsAllowed(speedControlsAllowed: false, angleDegrees: angle, speedKmh: speed))
+                XCTAssertFalse(DrivingPhotoPolicy.replacesSettings(speedKmh: speed, hasSignal: true, phoneIsFlat: true))
+            }
         }
         for angle in [nil, -1, 10.001, 30, 79, 90, 101, 135, 180, .nan, .infinity] as [Double?] {
             XCTAssertFalse(DrivingControlPosturePolicy.controlsAllowed(speedControlsAllowed: true, angleDegrees: angle))
@@ -95,10 +127,10 @@ final class DrivingControlAvailabilityTests: XCTestCase {
         }
     }
 
-    func testAccelerationInclinesAndStaleGPSCannotUnlockControls() {
+    func testInclinesCannotUseTheFlatDeskOverride() {
         let moving = evaluate(allowed: true, raw: 10, displayed: 36)
         let stale = evaluate(allowed: moving.controlsAllowed, age: 4)
-        for angle in [0.0, 5, 10, 45, 79, 101, 180] {
+        for angle in [10.001, 45, 79, 101, 180] {
             for speed in [moving, stale] {
                 XCTAssertFalse(DrivingControlPosturePolicy.controlsAllowed(speedControlsAllowed: speed.controlsAllowed, angleDegrees: angle))
                 XCTAssertNil(speed.stationaryObservedAt)
@@ -107,6 +139,20 @@ final class DrivingControlAvailabilityTests: XCTestCase {
     }
 
     #if canImport(UIKit)
+    @MainActor
+    func testFlatPostureSurvivesSystemSheetInterruptionAtMovingSpeed() {
+        let model=DriveSessionViewModel()
+        model.testSetDrivingControlAngle(2)
+        model.testObserveDrivingControlSpeed(rawMetersPerSecond:50,displayedKmh:180)
+        model.setTrafficSignApplicationActive(false)
+        XCTAssertTrue(model.phoneIsFlat)
+        XCTAssertTrue(model.drivingControlsAllowed)
+        XCTAssertFalse(model.replacesSettingsWithDrivingPhotoButton)
+        // The next actual posture still applies immediately after the interruption.
+        model.testSetDrivingControlAngle(90)
+        XCTAssertFalse(model.drivingControlsAllowed)
+    }
+
     @MainActor
     func testPostureImmediatelyReappliesBothGates() {
         let model = DriveSessionViewModel()
@@ -120,9 +166,14 @@ final class DrivingControlAvailabilityTests: XCTestCase {
         model.testSetDrivingControlAngle(0)
         XCTAssertTrue(model.drivingControlsAllowed)
         model.testObserveDrivingControlSpeed(rawMetersPerSecond: 21 / 3.6, displayedKmh: 21)
-        XCTAssertFalse(model.drivingControlsAllowed)
+        XCTAssertTrue(model.drivingControlsAllowed)
+        XCTAssertTrue(model.phoneIsFlat)
+        XCTAssertFalse(model.replacesSettingsWithDrivingPhotoButton)
         model.testSetDrivingControlAngle(5)
-        XCTAssertFalse(model.drivingControlsAllowed)
+        XCTAssertTrue(model.drivingControlsAllowed)
+        model.testObserveDrivingControlSpeed(rawMetersPerSecond: 50, displayedKmh: 180)
+        XCTAssertTrue(model.drivingControlsAllowed)
+        XCTAssertFalse(model.replacesSettingsWithDrivingPhotoButton)
         model.testSetDrivingControlAngle(nil)
         XCTAssertFalse(model.drivingControlsAllowed)
     }

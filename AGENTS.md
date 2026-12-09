@@ -1,5 +1,7 @@
 # Repository guidance
 
+For repository ownership, shared services and models, see the [StreetShots portfolio guide](https://github.com/volzinnovation/opensign-core/blob/HEAD/docs/STREETSHOTS_PORTFOLIO.md). In sibling checkouts, open `../opensign-core/docs/STREETSHOTS_PORTFOLIO.md`.
+
 ## Cross-platform feature parity
 
 - iPhone is the behavioral reference for the Android app. When a feature exists on iPhone, Android must provide the same user-visible behavior, controls, settings, defaults, capture outputs, and important runtime states unless a platform limitation is documented.
@@ -24,6 +26,9 @@ Developer documentation and Mermaid/Graphviz diagrams are in
 `docs/speed-limit-reference/`; do not add an in-app state-machine editor/viewer.
 
 ## Git workflow
+
+- The active development branch is `codex/youspeed-v1.5-mobidata-bw`. Consolidate ongoing app work there.
+- Keep both native apps at marketing version `1.5` until the product owner explicitly requests a version change; build numbers may continue increasing.
 
 - Do not assume the default branch is `master` or `main`; inspect repository configuration first.
 - Never merge, deploy, publish, or delete a branch without explicit user approval.

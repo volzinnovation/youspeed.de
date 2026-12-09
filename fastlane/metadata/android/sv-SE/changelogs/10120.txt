@@ -1,0 +1,5 @@
+• Lägre hastighetsgränser längs vägen visas i förväg för effektivare körning.
+• Appen tar hänsyn till tilläggstavlor. När en hastighetsgräns inte gäller visas märket med grå kant.
+• För körjournal på din enhet.
+• Bättre igenkänning av tyska vägmärken.
+• Många andra förbättringar.

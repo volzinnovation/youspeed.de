@@ -7,10 +7,8 @@ import android.os.SystemClock
 import android.view.View
 import android.view.WindowInsets
 import android.view.inspector.WindowInspector
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
@@ -92,7 +90,8 @@ class SheetBoundsInstrumentedTest {
     @Test fun portraitLegalCreditsRecordingsAndGalleryStayInsideSafeWindow() = withDashboard {
         clickDashboard("legal-button")
         assertSheetBounds("legal-sheet")
-        compose.onNodeWithTag("attribution-button").performClick()
+        assertTagsInsideSafeWindow(listOf("penalty-documentation-button", "traffic-sign-documentation-button"))
+        device.openFullSourceCredits()
         assertSheetBounds("attribution-sheet")
         compose.onNodeWithTag("attribution-sheet-close").performClick()
         compose.onNodeWithTag("legal-sheet-close").performClick()
@@ -107,12 +106,9 @@ class SheetBoundsInstrumentedTest {
         compose.onNodeWithTag("settings-sheet-close").performClick()
         clickDashboard("panoramax-gallery-button")
         assertSheetBounds("panoramax-gallery-sheet")
-        val actions = compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button) and
-            hasAnyAncestor(hasTestTag("panoramax-gallery-sheet-content"))).fetchSemanticsNodes()
-        assertTrue("Photo gallery exposes all four actions", actions.size >= 4)
-        assertNodesInsideSafeWindow(actions.mapIndexed { index, node -> "gallery-action-$index" to node })
         val barActions = compose.onAllNodesWithTag("gallery-action").fetchSemanticsNodes()
         assertEquals("Photo gallery action bar keeps all four actions", 4, barActions.size)
+        assertNodesInsideSafeWindow(barActions.mapIndexed { index, node -> "gallery-action-$index" to node })
         val minimum = 48 * context.resources.displayMetrics.density - 1
         barActions.forEach { assertTrue("Gallery action has at least 48dp height", it.size.height >= minimum) }
         capture("gallery-portrait")

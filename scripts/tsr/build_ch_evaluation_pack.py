@@ -137,8 +137,15 @@ def build(args: argparse.Namespace) -> None:
     labels = [export["class_names"][str(index)] for index in sorted(map(int, export["class_names"]))]
     tflite = args.tflite
     coreml = args.coreml_compiled
-    detector_android = ROOT / "android/app/src/main/assets/tsr/DE.panoramax-bootstrap.tsrmodelpack/yolo11n_panoramax_float16.tflite"
-    detector_ios = ROOT / "iphone/SpeedConsumerApp/TSRModelPacks/DE.panoramax-bootstrap.tsrmodelpack/yolo11n_panoramax.mlmodelc"
+    android_models = ROOT / "android/app/src/main/assets/tsr"
+    ios_models = ROOT / "iphone/SpeedConsumerApp/TSRModelPacks"
+    # Reuse the SGBlur detector shipped with the Belgian pack.
+    detector_android_pack = android_models / "BE.panoramax-bootstrap.tsrmodelpack"
+    detector_ios_pack = ios_models / "BE.panoramax-bootstrap.tsrmodelpack"
+    detector_android = load(detector_android_pack / "manifest.json")["detector"]
+    detector_ios = load(detector_ios_pack / "manifest.json")["detector"]
+    android_detector_artifact = detector_android["artifacts"][0]
+    ios_detector_artifact = detector_ios["artifacts"][0]
     source_sha = export["source_checkpoint_sha256"]
     dataset_sha = sha256(args.dataset_summary)
     evaluation_sha = sha256(args.real_evaluation)
@@ -191,7 +198,6 @@ def build(args: argparse.Namespace) -> None:
             "runtime_output": "raw_score",
         },
         "class_mapping": class_mapping(labels),
-        "detector": {},
         "lineage": {
             "source_manifest_sha256": ch_manifest_sha,
             "dataset_inventory_sha256s": [dataset_sha],
@@ -209,16 +215,11 @@ def build(args: argparse.Namespace) -> None:
         "minimum_app_version": "1.1.0",
         "signature": None,
     }
-    detector_source = load(ROOT / "android/app/src/main/assets/tsr/DE.panoramax-bootstrap.tsrmodelpack/manifest.json")["detector"]
-    common["detector"] = json.loads(json.dumps(detector_source))
     common["lineage"]["dataset_inventory_sha256s"] = list(dict.fromkeys([
-        dataset_sha, *[a["calibration_dataset_sha256"] for a in detector_source["artifacts"]],
+        dataset_sha, android_detector_artifact["calibration_dataset_sha256"], ios_detector_artifact["calibration_dataset_sha256"],
     ]))
-    common["detector"]["artifacts"] = [common["detector"]["artifacts"][0]]
-    common["detector"]["artifacts"][0]["path"] = "yolo11n_panoramax_float16.tflite"
-    common["detector"]["artifacts"][0]["platform"] = "android"
     ios = json.loads(json.dumps(common))
-    ios["detector"]["artifacts"][0] = load(ROOT / "iphone/SpeedConsumerApp/TSRModelPacks/DE.panoramax-bootstrap.tsrmodelpack/manifest.json")["detector"]["artifacts"][0]
+    ios["detector"] = detector_ios
     ios["classifier"] = {
         "component_id": "panoramax-classify-ch-road-signs-ch-classifier-bootstrap-v9",
         "source_checkpoint": source_checkpoint,
@@ -231,9 +232,7 @@ def build(args: argparse.Namespace) -> None:
         }],
     }
     android = json.loads(json.dumps(common))
-    android["detector"]["artifacts"][0] = load(ROOT / "android/app/src/main/assets/tsr/DE.panoramax-bootstrap.tsrmodelpack/manifest.json")["detector"]["artifacts"][0]
-    android["detector"]["artifacts"][0]["path"] = "yolo11n_panoramax_float16.tflite"
-    android["detector"]["artifacts"][0]["platform"] = "android"
+    android["detector"] = detector_android
     android["classifier"] = {
         "component_id": ios["classifier"]["component_id"], "source_checkpoint": source_checkpoint,
         "artifacts": [{
@@ -244,12 +243,18 @@ def build(args: argparse.Namespace) -> None:
             "calibration_dataset_sha256": dataset_sha, "parity": {"tolerance": 0.02, "measured_max_abs_difference": parity["litert"]["max_abs_difference"], "passed": parity["litert"]["passed"]},
         }],
     }
-    ios_pack = ROOT / "iphone/SpeedConsumerApp/TSRModelPacks/CH.panoramax-bootstrap.tsrmodelpack"
-    android_pack = ROOT / "android/app/src/main/assets/tsr/CH.panoramax-bootstrap.tsrmodelpack"
+    ios_pack = ios_models / "CH.panoramax-bootstrap.tsrmodelpack"
+    android_pack = android_models / "CH.panoramax-bootstrap.tsrmodelpack"
+    ios_detector_path = ios_detector_artifact["path"]
+    android_detector_path = android_detector_artifact["path"]
     for pack in (ios_pack, android_pack):
         (pack / "provenance").mkdir(parents=True, exist_ok=True)
-        shutil.copytree(detector_ios, pack / "yolo11n_panoramax.mlmodelc", dirs_exist_ok=True) if pack == ios_pack else shutil.copy2(detector_android, pack / "yolo11n_panoramax_float16.tflite")
-        shutil.copytree(coreml, pack / "classify_ch_road_signs.mlmodelc", dirs_exist_ok=True) if pack == ios_pack else shutil.copy2(tflite, pack / "classify_ch_road_signs_float16.tflite")
+        if pack == ios_pack:
+            shutil.copytree(detector_ios_pack / ios_detector_path, pack / ios_detector_path, dirs_exist_ok=True)
+            shutil.copytree(coreml, pack / "classify_ch_road_signs.mlmodelc", dirs_exist_ok=True)
+        else:
+            shutil.copy2(detector_android_pack / android_detector_path, pack / android_detector_path)
+            shutil.copy2(tflite, pack / "classify_ch_road_signs_float16.tflite")
         write(pack / "manifest.json", ios if pack == ios_pack else android)
         for name, path in (("ch-training-summary.json", args.training_summary), ("ch-real-evaluation.json", args.real_evaluation), ("ch-coreml-export-report.json", args.coreml_export), ("ch-tflite-export-report.json", args.litert_export), ("ch-coreml-parity.json", args.coreml_parity), ("ch-litert-parity.json", args.litert_parity), ("ch-mobile-parity.json", parity_path)):
             shutil.copy2(path, pack / "provenance" / name)

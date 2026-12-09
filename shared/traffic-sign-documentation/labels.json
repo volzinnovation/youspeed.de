@@ -1,0 +1,56 @@
+{
+  "DE:101-15": {
+    "es": "Desprendimientos de rocas a la derecha", "it": "Caduta massi da destra",
+    "pl": "Spadające odłamki skalne z prawej strony", "pt": "Queda de pedras à direita", "sv": "Stenras från höger"
+  },
+  "DE:108": {
+    "es": "Descenso pronunciado", "it": "Discesa ripida", "pl": "Stromy zjazd", "pt": "Descida acentuada", "sv": "Brant nedförsbacke"
+  },
+  "DE:110": {
+    "es": "Subida pronunciada", "it": "Salita ripida", "pl": "Stromy podjazd", "pt": "Subida acentuada", "sv": "Brant uppförsbacke"
+  },
+  "DE:156-10": {
+    "es": "Paso a nivel con baliza de tres franjas", "it": "Passaggio a livello con pannello a tre barre",
+    "pl": "Przejazd kolejowy ze słupkiem z trzema kreskami", "pt": "Passagem de nível com baliza de três faixas", "sv": "Järnvägskorsning med avståndsmärke med tre streck"
+  },
+  "CH:2.58": {
+    "en": "End of restrictions", "de": "Ende der Beschränkungen", "fr": "Fin des restrictions", "nl": "Einde van de beperkingen",
+    "es": "Fin de las restricciones", "it": "Fine delle restrizioni", "pl": "Koniec ograniczeń", "pt": "Fim das restrições", "sv": "Slut på begränsningar"
+  },
+  "CH:2.59.1": {
+    "en": "Start of a 30 km/h zone", "de": "Beginn einer Tempo-30-Zone", "fr": "Début d’une zone 30", "nl": "Begin van een 30 km/u-zone",
+    "es": "Inicio de una zona 30", "it": "Inizio di una zona 30", "pl": "Początek strefy 30 km/h", "pt": "Início de zona de 30 km/h", "sv": "Början på zon med 30 km/h"
+  },
+  "CH:2.59.3b": {
+    "en": "Start of a pedestrian zone", "de": "Beginn einer Fussgängerzone", "fr": "Début d’une zone piétonne", "nl": "Begin van een voetgangerszone",
+    "es": "Inicio de una zona peatonal", "it": "Inizio di una zona pedonale", "pl": "Początek strefy pieszej", "pt": "Início de zona de pedestres", "sv": "Början på gågata"
+  },
+  "CH:2.59.4b": {
+    "en": "End of a pedestrian zone", "de": "Ende einer Fussgängerzone", "fr": "Fin d’une zone piétonne", "nl": "Einde van een voetgangerszone",
+    "es": "Fin de una zona peatonal", "it": "Fine di una zona pedonale", "pl": "Koniec strefy pieszej", "pt": "Fim de zona de pedestres", "sv": "Slut på gågata"
+  },
+  "CH:2.59.5a": {
+    "en": "Start of a shared traffic zone", "de": "Beginn einer Begegnungszone", "fr": "Début d’une zone de rencontre", "nl": "Begin van een erf",
+    "es": "Inicio de una zona de coexistencia", "it": "Inizio di una zona d’incontro", "pl": "Początek strefy zamieszkania", "pt": "Início de zona de convivência", "sv": "Början på gångfartsområde"
+  },
+  "CH:2.59.6a": {
+    "en": "End of a shared traffic zone", "de": "Ende einer Begegnungszone", "fr": "Fin d’une zone de rencontre", "nl": "Einde van een erf",
+    "es": "Fin de una zona de coexistencia", "it": "Fine di una zona d’incontro", "pl": "Koniec strefy zamieszkania", "pt": "Fim de zona de convivência", "sv": "Slut på gångfartsområde"
+  },
+  "CH:4.01": {
+    "en": "Start of a motorway", "de": "Beginn einer Autobahn", "fr": "Début d’une autoroute", "nl": "Begin van een autosnelweg",
+    "es": "Inicio de una autopista", "it": "Inizio di un’autostrada", "pl": "Początek autostrady", "pt": "Início de autoestrada", "sv": "Början på motorväg"
+  },
+  "CH:4.02": {
+    "en": "End of a motorway", "de": "Ende einer Autobahn", "fr": "Fin d’une autoroute", "nl": "Einde van een autosnelweg",
+    "es": "Fin de una autopista", "it": "Fine di un’autostrada", "pl": "Koniec autostrady", "pt": "Fim de autoestrada", "sv": "Slut på motorväg"
+  },
+  "CH:4.03": {
+    "en": "Start of a motor road", "de": "Beginn einer Autostrasse", "fr": "Début d’une semi-autoroute", "nl": "Begin van een autoweg",
+    "es": "Inicio de una vía reservada para automóviles", "it": "Inizio di una semiautostrada", "pl": "Początek drogi dla pojazdów samochodowych", "pt": "Início de via reservada a automóveis", "sv": "Början på motortrafikled"
+  },
+  "CH:4.04": {
+    "en": "End of a motor road", "de": "Ende einer Autostrasse", "fr": "Fin d’une semi-autoroute", "nl": "Einde van een autoweg",
+    "es": "Fin de una vía reservada para automóviles", "it": "Fine di una semiautostrada", "pl": "Koniec drogi dla pojazdów samochodowych", "pt": "Fim de via reservada a automóveis", "sv": "Slut på motortrafikled"
+  }
+}

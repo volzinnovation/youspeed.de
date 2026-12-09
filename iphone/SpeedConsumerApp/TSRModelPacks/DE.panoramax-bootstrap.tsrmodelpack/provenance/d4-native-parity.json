@@ -1,0 +1,79 @@
+{
+  "scope": "Top sign proposal from each 1024 x 1024 fixture with RGB bilinear resize and centered gray-114 padding. Core ML Vision and TensorFlow Lite 2.16.2 with CPU inference on macOS.",
+  "tolerance": 0.005,
+  "measured_max_abs_difference": 0.000991225242614746,
+  "paired_proposals": 5,
+  "matching_no_proposal_frames": 5,
+  "results": [
+    {
+      "fixture": "tests/fixtures/tsr-town-face/bad-herrenalb-exit.png",
+      "sha256": "049590df624e877dc3983c18cc97660792c3ac1882be6b7500f7a69277ad50cd",
+      "litert_top_score": 0.003065972588956356,
+      "coreml_top_score": null
+    },
+    {
+      "fixture": "tests/fixtures/tsr-town-face/dobel-entry.png",
+      "sha256": "99b4005266547954cdb68d86f9221798a3140486c608f46d6fd2078dcbc010b3",
+      "litert_top_score": 0.03169310837984085,
+      "coreml_top_score": null
+    },
+    {
+      "fixture": "tests/fixtures/tsr-town-face/dobel-exit-distant.png",
+      "sha256": "e100dd2c3af3a73416e6ea70fa8a31fcba872ce0ab1ca1553cb09fd51c1c5179",
+      "litert_top_score": 0.0008243788033723831,
+      "coreml_top_score": null
+    },
+    {
+      "fixture": "tests/fixtures/tsr-town-face/dobel-exit.png",
+      "sha256": "734eca1b5ccbd09771affa1bcb0645593eed759c499d0b8cd97227ee0da2c23f",
+      "litert_top_score": 0.0007638344541192055,
+      "coreml_top_score": null
+    },
+    {
+      "fixture": "tests/fixtures/tsr-town-face/eyachbruecke-direction.png",
+      "sha256": "2a902f7f8c4b25ad4ac289380a34668d975a1bc50d54732f04cf4588df9529a5",
+      "litert_top_score": 0.7569265365600586,
+      "coreml_top_score": 0.7568359375,
+      "max_box_coordinate_difference": 0.00027167797088623047,
+      "absolute_score_difference": 9.059906005859375e-05
+    },
+    {
+      "fixture": "tests/fixtures/tsr-town-face/historic-direction.jpg",
+      "sha256": "196876e3f0def921f51db51862b6c940d63ca8d4e55c0beace3834bf8eecde80",
+      "litert_top_score": 0.7755581736564636,
+      "coreml_top_score": 0.7763671875,
+      "max_box_coordinate_difference": 0.0004380345344543457,
+      "absolute_score_difference": 0.000809013843536377
+    },
+    {
+      "fixture": "tests/fixtures/tsr-town-face/kiel-direction.jpg",
+      "sha256": "b2c40e29c26f8aa85cfaa560417f4e38e53477c4e0796f7b954fa27fd5116d18",
+      "litert_top_score": 0.909527599811554,
+      "coreml_top_score": 0.9091796875,
+      "max_box_coordinate_difference": 0.0009341239929199219,
+      "absolute_score_difference": 0.0003479123115539551
+    },
+    {
+      "fixture": "tests/fixtures/tsr-town-face/neusatz-direction.png",
+      "sha256": "7ce5bcb34719cb1cb1c0a55861ebe2d48f3f294f9d8150b8226e3ef0e4161713",
+      "litert_top_score": 0.8276220560073853,
+      "coreml_top_score": 0.82861328125,
+      "max_box_coordinate_difference": 0.0002694129943847656,
+      "absolute_score_difference": 0.000991225242614746
+    },
+    {
+      "fixture": "tests/fixtures/tsr-town-face/wildbader-detour.png",
+      "sha256": "0adc699c8543f133ad8a5708f168b3d01477b667464dc158d2833096707bfb08",
+      "litert_top_score": 0.007582223974168301,
+      "coreml_top_score": null
+    },
+    {
+      "fixture": "android/app/src/main/assets/tsr/runtime-reference/panoramax-0906fc23.jpg",
+      "sha256": "3ad4c4349a121ab9695a8febaeb0bff4feadef4739672f434c63e98c8f0d3d0b",
+      "litert_top_score": 0.9215934872627258,
+      "coreml_top_score": 0.9208984375,
+      "max_box_coordinate_difference": 0.0001989603042602539,
+      "absolute_score_difference": 0.0006950497627258301
+    }
+  ]
+}

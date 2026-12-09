@@ -28,6 +28,7 @@ data class TrafficSignDetectionContextSnapshotValue(
     val runtimeActivationEligible: Boolean = false,
     val driveSessionId: String? = null,
     val applicabilityMapFix: TSRMapFix? = null,
+    val collectionPhoneRoadMatch: SignCollectionPhoneRoadMatch? = null,
 ) {
     init {
         require(generation >= 0L) { "Traffic-sign context generation must not be negative" }
@@ -97,6 +98,7 @@ sealed interface TrafficSignBackendResult {
         val displayDetections: List<TrafficSignDetection> = listOfNotNull(detection),
         val diagnostics: TrafficSignInferenceDiagnostics? = null,
         val collectionFrame: SignCollectionFrame? = null,
+        val collectionCaptureAtUtc: Instant? = null,
         val supplementaryTextRecognition: TrafficSignSupplementaryTextRecognition? = null,
         val supplementaryImageWidth: Int? = null,
         val supplementaryImageHeight: Int? = null,
@@ -149,7 +151,9 @@ data class TrafficSignOrchestrationOutput(
     val annotationEvent: TrafficSignRecognitionEvent? = null,
     val collectionDetections: List<TrafficSignDetection> = emptyList(),
     val collectionFrame: SignCollectionFrame? = null,
+    val collectionCaptureAtUtc: Instant? = null,
     val roadPathDiagnostic: String? = null,
+    val collectionPhoneRoadMatch: SignCollectionPhoneRoadMatch? = null,
     val ocrPhase: TrafficSignSupplementaryOCRPhase = TrafficSignSupplementaryOCRPhase.NOT_REQUIRED,
     val ocrAnnotation: TrafficSignSupplementaryTextAnnotation? = null,
     val ocrAttemptAnnotation: TrafficSignSupplementaryTextAnnotation? = ocrAnnotation,
@@ -194,7 +198,6 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
     private val lock = Any()
     private val fusionEngine: TrafficSignFusionEngine
     private val annotationFusion: TrafficSignFusionEngine
-    private val startupTimingVerified = confirmationWindowMsOverride != null
     private val passageFinalizer = TrafficSignPassageFinalizer()
     private val applicabilitySession = TSRApplicabilitySession()
     private var applicabilityScope: TSRApplicabilityScope? = null
@@ -303,6 +306,7 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
                             runtimeActivationEligible = snapshot.runtimeActivationEligible,
                             driveSessionId = snapshot.driveSessionId,
                             applicabilityMapFix = snapshot.applicabilityMapFix,
+                            collectionPhoneRoadMatch = snapshot.collectionPhoneRoadMatch,
                         ),
                         capturedAtNanos = frame.capturedAtMonotonicNanos,
                     )
@@ -580,7 +584,9 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
                         result.supplementaryImageWidth ?: active.accepted.frame.widthPixels,
                         result.supplementaryImageHeight ?: active.accepted.frame.heightPixels,
                         thermallyDeferred = supplementaryOCRInFlight || result.supplementaryTextRecognition == null ||
-                            conditionsSnapshot().thermalPressure == TrafficSignThermalPressure.CRITICAL)
+                            conditionsSnapshot().thermalPressure == TrafficSignThermalPressure.CRITICAL,
+                        otherPrimaryBoxes=created.collectionDetections.filter {modelPack.classFor(it.candidate.rawClassId)?.signRole==TrafficSignRole.PRIMARY_SIGN &&
+                            it.candidate.boundingBox.intersectionOverUnion(primary?.boundingBox ?: it.candidate.boundingBox)<.95}.map {it.candidate.boundingBox})
                     if (admission.request != null) supplementaryOCRInFlight = true
                 }
             }
@@ -592,50 +598,33 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
                 admission.latestAttempt)
             return
         }
-        // Only the first numeric read gates its initial authority delivery. Pictograms and
-        // later quality improvements publish normal primary evidence immediately.
-        val gatePrimary = pending.attemptNumber == 1 && pending.candidate.numericSupplementarySpeed() != null
-        if (gatePrimary) observer.onSupplementaryTextPending(requireNotNull(prepared).event, pending.scope.generation)
+        // A qualified primary is delivered before any plate work. Completing the
+        // frame frees CameraX admission even if the independent OCR worker stalls.
+        val normalOutput = completeAfterSupplementary(inferenceId, backendResult, prepared, admission.presentation,
+            TrafficSignSupplementaryOCRPhase.PENDING, admission.latestAttempt)
         val once = java.util.concurrent.atomic.AtomicBoolean(false)
-        val completionLock = Any()
-        var normalOutput: TrafficSignOrchestrationOutput? = null
-        var normalDelivered = gatePrimary
-        var earlyCompletion: TrafficSignSupplementaryTextAnnotation? = null
-        fun finish(annotation: TrafficSignSupplementaryTextAnnotation) {
-            var sourceCurrent = false
-            val update = synchronized(lock) {
-                supplementaryOCRInFlight = false
-                sourceCurrent = !closed && source?.let(::sourceIsCurrent) == true
-                if (!sourceCurrent) null
-                else supplementaryTracker.finish(pending, annotation)
-            }
-            if (gatePrimary) {
-                completeAfterSupplementary(inferenceId, backendResult, prepared, update?.presentation,
-                    TrafficSignSupplementaryOCRPhase.COMPLETED, annotation.takeIf { sourceCurrent })
-            } else if (sourceCurrent) {
-                normalOutput?.copy(collectionFrame = null, passageEvent = null, annotationEvent = null,
-                    ocrPhase = TrafficSignSupplementaryOCRPhase.COMPLETED, ocrAnnotation = update?.presentation,
-                    ocrAttemptAnnotation = annotation, supplementaryOCROnly = true, ocrPrimaryPresent = update != null,
-                    ocrPresentationUpdate = update != null)
-                    ?.let(observer::onRecognition)
-            }
-        }
         val completion: (TrafficSignSupplementaryTextAnnotation) -> Unit = { annotation ->
             if (once.compareAndSet(false, true)) {
-                synchronized(completionLock) {
-                    if (normalDelivered) finish(annotation) else earlyCompletion = annotation
+                val update = synchronized(lock) {
+                    supplementaryOCRInFlight = false
+                    if (closed || source?.let(::sourceIsCurrent) != true) null
+                    else supplementaryTracker.finish(pending, annotation)
+                }
+                // A retry belongs to its original parent. It never replays primary
+                // recognition, passage persistence or a secondary-sign display.
+                if (synchronized(lock) { !closed && source?.let(::sourceIsCurrent) == true }) {
+                    normalOutput?.copy(collectionFrame = null, passageEvent = null, annotationEvent = null,
+                        ocrPhase = TrafficSignSupplementaryOCRPhase.COMPLETED, ocrAnnotation = update?.presentation,
+                        ocrAttemptAnnotation = annotation, supplementaryOCROnly = true, ocrPrimaryPresent = update != null,
+                        ocrPresentationUpdate = update != null)
+                        ?.let(observer::onRecognition)
                 }
             }
         }
+        // The backend retains its native window through this call; recognize
+        // copies only the bounded admitted crop, then scans/reads it on its worker.
         try { requireNotNull((backendResult as TrafficSignBackendResult.Recognition).supplementaryTextRecognition).recognize(pending, completion) }
         catch (_: Throwable) { completion(pending.annotation(null, failed = true)) }
-        if (!gatePrimary) synchronized(completionLock) {
-            normalOutput = completeAfterSupplementary(inferenceId, backendResult, prepared, admission.presentation,
-                if (admission.presentation != null) TrafficSignSupplementaryOCRPhase.COMPLETED else TrafficSignSupplementaryOCRPhase.NOT_REQUIRED,
-                admission.latestAttempt)
-            normalDelivered = true
-            earlyCompletion?.let(::finish)
-        }
     }
 
     private fun completeAfterSupplementary(inferenceId: Long, backendResult: TrafficSignBackendResult,
@@ -752,10 +741,17 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
                     displayObservation = if (created.qualifiedAnalyzedFrame &&
                         !active.accepted.driveSessionId.isNullOrBlank() && backendResult is TrafficSignBackendResult.Recognition
                     ) {
-                        TrafficSignDisplayPolicy.accepted(created.displayDetections)?.let {
+                        TrafficSignDisplayPolicy.accepted(created.displayDetections, preferSecondary = true,
+                            country = modelPack.countries.firstOrNull() ?: "DE")?.let { candidate ->
+                            val index = created.collectionDetections.indexOfFirst {
+                                it.candidate.rawClassId == candidate.rawClassId && it.candidate.boundingBox == candidate.boundingBox
+                            }
+                            val track = created.applicabilityDiagnostic?.tracks?.firstOrNull {
+                                it.samples.lastOrNull()?.candidate?.candidateId == "${active.accepted.metadata.frameId}:$index"
+                            }
                             TrafficSignDisplayObservation(
-                                it, active.accepted.contextGeneration, requireNotNull(active.accepted.driveSessionId),
-                                applicabilityDecision = created.event.applicabilityDecision,
+                                candidate, active.accepted.contextGeneration, requireNotNull(active.accepted.driveSessionId),
+                                applicabilityDecision = created.applicabilityDiagnostic?.decisions?.firstOrNull { it.trackId == track?.trackId },
                                 capturedAtUtc = active.accepted.metadata.capturedAtUtc,
                                 source = active.accepted.metadata.source,
                                 hasPrimaryFeedback = passage != null,
@@ -772,7 +768,9 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
                     annotationEvent = created.annotationEvent,
                     collectionDetections = created.collectionDetections,
                     collectionFrame = (backendResult as? TrafficSignBackendResult.Recognition)?.collectionFrame,
+                    collectionCaptureAtUtc = (backendResult as? TrafficSignBackendResult.Recognition)?.collectionCaptureAtUtc,
                     roadPathDiagnostic = created.roadPathDiagnostic,
+                    collectionPhoneRoadMatch = active.accepted.collectionPhoneRoadMatch,
                     usesDetectorWindow = (backendResult as? TrafficSignBackendResult.Recognition)?.usesDetectorWindow == true,
                     ocrPhase = phase,
                     ocrAnnotation = annotation.takeIf { created.contextIsCurrent },
@@ -804,23 +802,18 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
     ): CreatedEvent {
         val latencyNanos = (monotonicClockNanos() - active.dispatchedAtNanos).coerceAtLeast(0L)
         val sourceIsCurrent = sourceIsCurrent(active)
-        if (sourceIsCurrent && startupTimingVerified &&
+        if (sourceIsCurrent &&
             active.accepted.metadata.source == TrafficSignInputSource.LIVE_FRAME &&
             backendResult is TrafficSignBackendResult.Recognition
         ) {
-            val diagnostics = backendResult.diagnostics
-            if (diagnostics?.executionBackend in setOf("cpu", "mixed") &&
-                !diagnostics?.accelerationFallbackReason.isNullOrBlank()
-            ) {
+            backendResult.diagnostics?.let { diagnostics ->
                 val measured = TrafficSignInferenceTimingPolicy.profile(
                     manifestConfirmationWindowMs = modelPack.thresholds.confirmationWindowMs,
-                    referenceVerified = true,
-                    warmInferenceTimesMs = listOf(requireNotNull(diagnostics).inferenceMs),
+                    inferenceTimesMs = listOf(diagnostics.inferenceMs),
                 )
                 if (measured != null && measured.confirmationWindowMs > fusionEngine.confirmationWindowMs) {
-                    // A runtime GPU failure can make the startup GPU timing
-                    // obsolete. Keep the same scores and evidence, allowing
-                    // only the bounded time needed by successful CPU frames.
+                    // Keep the same scores and evidence, allowing bounded time
+                    // for the actual camera workload, including after GPU fallback.
                     fusionEngine.extendConfirmationWindowTo(measured.confirmationWindowMs)
                     annotationFusion.extendConfirmationWindowTo(measured.confirmationWindowMs)
                 }
@@ -871,17 +864,19 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
             passageFinalizer.reset(active.accepted.contextGeneration) // Expiry is cancellation, never passage.
         }
         val selectedTrack = applicability?.tracks?.filter { track -> applicability.decisions.any { it.trackId == track.trackId && it.immediateEligible } }
-            ?.sortedWith(compareByDescending<TSRPhysicalTrackSnapshot> { it.trackId == passageFinalizer.activePhysicalTrackId() }
+            ?.sortedWith(compareByDescending<TSRPhysicalTrackSnapshot> { track ->
+                track.samples.lastOrNull()?.candidate?.candidateId?.substringAfterLast(':')?.toIntOrNull()
+                    ?.let { rawDetections.getOrNull(it)?.candidate?.numericSupplementarySpeed() != null } == true
+            }.thenByDescending { it.trackId == passageFinalizer.activePhysicalTrackId() }
                 .thenByDescending { it.samples.lastOrNull()?.candidate?.rawScore ?: 0.0 }.thenBy { it.trackId })?.firstOrNull()
         val selectedIndex = selectedTrack?.samples?.lastOrNull()?.candidate?.candidateId?.substringAfterLast(':')?.toIntOrNull()
+        val qualifiedDetections = exitEligibleDetections.filter { detection ->
+            val candidate = detection.candidate
+            candidate.isQualifiedObservation(modelPack.calibration.runtimeOutput, modelPack.thresholds.unknown,
+                modelPack.classFor(candidate.rawClassId)?.threshold ?: 0.0)
+        }
         val selectedDetection = if (enforcing) selectedIndex?.let { rawDetections[it] } else
-            (backendResult as? TrafficSignBackendResult.Recognition)?.detection?.takeIf {
-                (exitWithheld.isEmpty() && accessWithheld.isEmpty() && liveWithheld.isEmpty()) || exitEligibleDetections.any { eligible ->
-                    eligible.candidate.rawClassId == it.candidate.rawClassId && eligible.candidate.boundingBox == it.candidate.boundingBox
-                }
-            } ?: exitEligibleDetections.filter { it.candidate.normalizedPrimarySemantic().kind !in
-                setOf(TrafficSignSemanticKind.UNKNOWN, TrafficSignSemanticKind.NON_SPEED_RESTRICTION_END) }
-                .maxByOrNull { it.candidate.rawScore }
+            primaryDetection(qualifiedDetections)
         val physicalSamples = selectedTrack?.samples?.filter { it.candidate.recognitionEligible && batch.capturedAtMs - it.capturedAtMs <= fusionEngine.confirmationWindowMs }.orEmpty()
         val fusion = when (backendResult) {
             is TrafficSignBackendResult.Recognition -> if (sourceIsCurrent) {
@@ -951,7 +946,11 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
                             TrafficSignModelComponentLineage(
                                 role = "semantic_classifier",
                                 artifactSha256 = artifact.sha256,
-                                preprocessingVersion = modelPack.preprocessing.version,
+                                preprocessingVersion = if (classifier.componentId == TrafficSignClassifierGeometry.S1_COMPONENT_ID) {
+                                    TrafficSignClassifierGeometry.S1_PREPROCESSING_VERSION
+                                } else {
+                                    TrafficSignClassifierGeometry.PREPROCESSING_VERSION
+                                },
                                 calibrationId = modelPack.calibration.revision,
                             ),
                         )
@@ -980,7 +979,7 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
             collectionDetections = rawDetections.toList(),
             selectedTrackId = selectedTrack?.trackId,
             supplementaryCandidate = selectedDetection?.candidate,
-            displayDetections = if (enforcing) listOfNotNull(selectedDetection) else exitEligibleDetections,
+            displayDetections = exitEligibleDetections,
             contextIsCurrent = sourceIsCurrent,
             qualifiedAnalyzedFrame = backendResult is TrafficSignBackendResult.Recognition &&
                 exitWithheld.isEmpty() &&
@@ -1034,6 +1033,7 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
         val runtimeActivationEligible: Boolean,
         val driveSessionId: String?,
         val applicabilityMapFix: TSRMapFix?,
+        val collectionPhoneRoadMatch: SignCollectionPhoneRoadMatch?,
     )
 
     private data class FrameMetadata(

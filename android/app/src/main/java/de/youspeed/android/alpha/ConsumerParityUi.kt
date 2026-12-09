@@ -39,6 +39,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -83,6 +84,15 @@ private fun parityText(en: String, de: String, fr: String, nl: String) = Consume
 private fun dateText(value: Instant): String = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)
     .withLocale(Locale.getDefault()).withZone(ZoneId.systemDefault()).format(value)
 private fun onOff(value: Boolean) = if (value) parityText("On", "Ein", "Activé", "Aan") else parityText("Off", "Aus", "Désactivé", "Uit")
+internal fun recognitionRuntimeLabel(status: TrafficSignRuntimeStatus): String = when (status) {
+    TrafficSignRuntimeStatus.DISABLED -> onOff(false)
+    TrafficSignRuntimeStatus.WAITING_LOCATION -> parityText("Waiting for location", "Wartet auf Position", "Position attendue", "Wacht op locatie")
+    TrafficSignRuntimeStatus.PAUSED_NIGHT -> parityText("Paused at night", "Nachts pausiert", "En pause la nuit", "'s Nachts gepauzeerd")
+    TrafficSignRuntimeStatus.PAUSED_SESSION -> parityText("Selected · paused", "Ausgewählt · pausiert", "Sélectionnée · en pause", "Geselecteerd · gepauzeerd")
+    TrafficSignRuntimeStatus.WAITING_CAMERA -> parityText("Waiting for camera", "Wartet auf Kamera", "Caméra attendue", "Wacht op camera")
+    TrafficSignRuntimeStatus.UNAVAILABLE -> parityText("Unavailable", "Nicht verfügbar", "Indisponible", "Niet beschikbaar")
+    TrafficSignRuntimeStatus.ACTIVE -> parityText("Active", "Aktiv", "Active", "Actief")
+}
 private fun doneLabel() = parityText("Done", "Fertig", "Terminé", "Gereed")
 private fun deleteLabel() = parityText("Delete", "Löschen", "Supprimer", "Verwijderen")
 private fun cancelLabel() = parityText("Cancel", "Abbrechen", "Annuler", "Annuleren")
@@ -539,9 +549,15 @@ internal fun RecorderParitySettings(controller: ConsumerSessionController) {
     var panoramaxServerMenuExpanded by remember { mutableStateOf(false) }
     val active = ui.driveRecorderState in setOf(DriveRecorderState.PREPARING, DriveRecorderState.RECORDING, DriveRecorderState.STOPPING)
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        ParitySection(parityText("Drive recorder", "Fahrtaufnahme", "Enregistrement du trajet", "Ritopname")) {
+        ParitySection(stringResource(R.string.camera_recognition_settings_title)) {
             ParityToggle(parityText("Traffic-sign recognition", "Verkehrszeichenerkennung", "Reconnaissance des panneaux", "Verkeersbordherkenning"),
                 ui.trafficSignRecognitionEnabled, !active, "traffic-sign-recognition-toggle", controller::setTrafficSignRecognitionEnabled)
+            Text(recognitionRuntimeLabel(ui.trafficSignRuntimeStatus), style = MaterialTheme.typography.bodySmall)
+            if (ui.trafficSignRuntimeStatus == TrafficSignRuntimeStatus.PAUSED_NIGHT) Text(parityText(
+                "Your selection is saved. Camera recognition resumes in daylight. Map signs and photo capture work independently.",
+                "Die Auswahl bleibt gespeichert. Kameraerkennung läuft bei Tageslicht weiter. Kartenzeichen und Fotoaufnahmen arbeiten unabhängig davon.",
+                "La sélection est conservée. La reconnaissance reprend de jour. Panneaux cartographiés et photos sont indépendants.",
+                "De keuze blijft bewaard. Herkenning hervat bij daglicht. Kaartborden en foto's werken onafhankelijk."), style = MaterialTheme.typography.bodySmall)
             ParityToggle(parityText("Show other traffic signs", "Andere Verkehrszeichen anzeigen", "Afficher les autres panneaux", "Andere verkeersborden tonen"),
                 ui.otherTrafficSignDisplayEnabled, tag = "other-traffic-sign-display-toggle", onChange = controller::setOtherTrafficSignDisplayEnabled)
             Text(parityText("The included model does not recognize town-entry signs reliably.",
@@ -570,30 +586,20 @@ internal fun RecorderParitySettings(controller: ConsumerSessionController) {
                     Text(label)
                 }
             }
-            Text(parityText("Also announces displayed other traffic signs while driving. Enable ‘Show other traffic signs’ to hear them.",
-                "Sagt während der Fahrt auch angezeigte andere Verkehrszeichen an. Dafür ‘Andere Verkehrszeichen anzeigen’ einschalten.",
-                "Annonce aussi les autres panneaux affichés pendant la conduite. Activez ‘Afficher les autres panneaux’ pour les entendre.",
-                "Spreekt tijdens het rijden ook andere getoonde verkeersborden uit. Schakel ‘Andere verkeersborden tonen’ in om ze te horen."),
-                style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = { details = true }, modifier = Modifier.testTag("traffic-sign-details-button")) {
                 Text(parityText("Recognition details", "Erkennungsdetails", "Détails de reconnaissance", "Herkenningsdetails"))
             }
             ParityToggle(parityText("Capture Panoramax photos", "Panoramax-Fotos aufnehmen", "Prendre des photos Panoramax", "Panoramax-foto’s maken"),
                 ui.panoramaxCaptureEnabled, !active, "panoramax-settings-toggle", controller::setPanoramaxCaptureEnabled)
-            Text(parityText("When enabled, photos are captured automatically while you move with the app open, using the selected distance or time interval. Dashcam video is independent. Photos stay on this device for review before upload.", "Wenn aktiviert, werden bei geöffneter App während der Bewegung automatisch Fotos im gewählten Abstand oder Zeitintervall aufgenommen. Dashcam-Videos sind unabhängig davon. Fotos bleiben bis zur Prüfung und zum Upload auf diesem Gerät.", "Lorsque cette option est activée, des photos sont prises automatiquement pendant vos déplacements avec l’application ouverte, selon la distance ou l’intervalle choisi. La vidéo dashcam est indépendante. Les photos restent sur cet appareil pour vérification avant envoi.", "Als dit is ingeschakeld, worden tijdens het bewegen met de app geopend automatisch foto’s gemaakt volgens de gekozen afstand of tijd. Dashcamvideo staat hier los van. Foto’s blijven op dit apparaat om vóór het uploaden te bekijken."), style = MaterialTheme.typography.bodySmall)
-            Text(parityText("Camera modules share one camera. Photos remain local until you review and upload them after recording.",
-                "Die Module nutzen eine Kamera. Fotos bleiben lokal, bis du sie nach der Aufnahme prüfst und hochlädst.",
-                "Les modules partagent une caméra. Les photos restent locales jusqu’à leur vérification et envoi après l’enregistrement.",
-                "De modules delen één camera. Foto’s blijven lokaal totdat je ze na de opname controleert en uploadt."), style = MaterialTheme.typography.bodySmall)
-            if (active) Text(parityText("Change active modules using the recorder controls.", "Aktive Module über die Aufnahmesteuerung ändern.",
-                "Modifiez les modules actifs avec les commandes d’enregistrement.", "Wijzig actieve modules via de opnameknoppen."), style = MaterialTheme.typography.bodySmall)
         }
         ParitySection(parityText("Panoramax storage and capture", "Panoramax-Speicher und Aufnahme", "Stockage et capture Panoramax", "Panoramax-opslag en opname")) {
             if (ui.panoramaxCaptureEnabled) {
                 ParityToggle(SignCollectionText.text("Capture recognized traffic signs only", "Nur erkannte Verkehrszeichen aufnehmen"), ui.panoramaxRecognizedSignsOnly, onChange = controller::setPanoramaxRecognizedSignsOnly)
+                ParityToggle(SignCollectionText.text("Capture bundle traffic signs only", "Nur Verkehrszeichen aus dem Kartenpaket aufnehmen"), ui.panoramaxInventorySignsOnly, onChange = controller::setPanoramaxInventorySignsOnly)
+                if (ui.panoramaxInventorySignsOnly) Text(SignCollectionText.text("Captures within 10 m of bundle signs, or 30 m of town boundaries. The camera must already be active. Proximity is not visual confirmation. Photos stay local for review.", "Aufnahmen innerhalb von 10 m um Zeichen im Kartenpaket, bei Ortstafeln 30 m. Die Kamera muss bereits aktiv sein. Nähe ist keine visuelle Bestätigung. Fotos bleiben zur Prüfung lokal."), style = MaterialTheme.typography.bodySmall)
                 if (ui.panoramaxRecognizedSignsOnly) Text(SignCollectionText.text("Waiting for camera recognition of a stable sign. Distance/time capture is paused; photos still require Panoramax review and approval.", "Wartet auf die Kameraerkennung eines stabilen Zeichens. Abstand-/Zeitaufnahmen pausieren; Bilder benötigen weiterhin die Panoramax-Prüfung und Freigabe."), style = MaterialTheme.typography.bodySmall)
                 Text("${ui.panoramaxCaptureCount} " + parityText("saved photos", "gespeicherte Fotos", "photos enregistrées", "opgeslagen foto’s"))
-                if (!ui.panoramaxRecognizedSignsOnly) {
+                if (!ui.panoramaxRecognizedSignsOnly && !ui.panoramaxInventorySignsOnly) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PanoramaxCaptureTriggerMode.entries.forEach { mode ->
                             FilterChip(ui.panoramaxTriggerMode == mode, { controller.setPanoramaxTriggerMode(mode) }, label = { Text(
@@ -623,14 +629,10 @@ internal fun RecorderParitySettings(controller: ConsumerSessionController) {
             }
             ParityToggle(parityText("Delete uploaded photos", "Hochgeladene Fotos löschen", "Supprimer les photos envoyées", "Geüploade foto’s verwijderen"),
                 ui.panoramaxDeleteUploadedImages, onChange = controller::setPanoramaxDeleteUploadedImages)
-            Text(parityText("Remove local uploaded pictures only after Panoramax confirms processing of the complete upload.",
-                "Lokale hochgeladene Bilder erst entfernen, nachdem Panoramax die Verarbeitung des vollständigen Uploads bestätigt.",
-                "Supprimer les photos locales envoyées uniquement après confirmation du traitement de l’envoi complet par Panoramax.",
-                "Lokale geüploade foto’s pas verwijderen nadat Panoramax de verwerking van de volledige upload bevestigt."), style = MaterialTheme.typography.bodySmall)
             ui.panoramaxMaintenanceIssue?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
-        ParitySection(parityText("Panoramax account", "Panoramax-Konto", "Compte Panoramax", "Panoramax-account")) {
-            Text(parityText("Server", "Server", "Serveur", "Server"), fontWeight = FontWeight.SemiBold)
+        ParitySection(stringResource(R.string.street_imagery_settings_title)) {
+            Text(stringResource(R.string.street_imagery_server), fontWeight = FontWeight.SemiBold)
             Box {
                 OutlinedButton(
                     onClick = { panoramaxServerMenuExpanded = true },
@@ -651,17 +653,15 @@ internal fun RecorderParitySettings(controller: ConsumerSessionController) {
                     }
                 }
             }
-            Text(parityText("Authorization is stored separately for each server.",
-                "Die Autorisierung wird für jeden Server getrennt gespeichert.",
-                "L’autorisation est stockée séparément pour chaque serveur.",
-                "De autorisatie wordt per server apart opgeslagen."), style = MaterialTheme.typography.bodySmall)
-            Text(ui.panoramaxAccountStatus.ifBlank { if (ui.panoramaxAccountConnected)
-                parityText("Connected", "Verbunden", "Connecté", "Verbonden") else parityText("Not connected", "Nicht verbunden", "Non connecté", "Niet verbonden") })
+            Text(stringResource(R.string.panoramax_account_per_server), style = MaterialTheme.typography.bodySmall)
+            val defaultStatus = stringResource(if (ui.panoramaxAccountConnected)
+                R.string.panoramax_account_connected else R.string.panoramax_account_not_connected)
+            Text(ui.panoramaxAccountStatus.ifBlank { defaultStatus })
             if (ui.panoramaxAccountBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (ui.panoramaxAccountHasToken) {
-                OutlinedButton(onClick = controller::validatePanoramaxAccount, enabled = !ui.panoramaxAccountBusy) { Text(parityText("Check connection", "Verbindung prüfen", "Vérifier la connexion", "Verbinding controleren")) }
-                TextButton(onClick = controller::disconnectPanoramaxAccount, enabled = !ui.panoramaxAccountBusy) { Text(parityText("Disconnect account", "Konto trennen", "Déconnecter le compte", "Account loskoppelen")) }
-            } else Button(onClick = controller::connectPanoramaxAccount, enabled = !ui.panoramaxAccountBusy) { Text(parityText("Connect account", "Konto verbinden", "Connecter le compte", "Account verbinden")) }
+                OutlinedButton(onClick = controller::validatePanoramaxAccount, enabled = !ui.panoramaxAccountBusy) { Text(stringResource(R.string.panoramax_account_check)) }
+                TextButton(onClick = controller::disconnectPanoramaxAccount, enabled = !ui.panoramaxAccountBusy) { Text(stringResource(R.string.panoramax_account_disconnect)) }
+            } else Button(onClick = controller::connectPanoramaxAccount, enabled = !ui.panoramaxAccountBusy) { Text(stringResource(R.string.panoramax_account_connect)) }
         }
     }
     if (details) SheetScaffold(parityText("Recognition details", "Erkennungsdetails", "Détails de reconnaissance", "Herkenningsdetails"),
@@ -729,8 +729,8 @@ private fun GalleryAction(
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-internal fun DashcamLibraryContent(controller: ConsumerSessionController) {
-    val recordings = controller.uiState.dashcamRecordings
+internal fun DashcamLibraryContent(controller: ConsumerSessionController, tripPaths: Set<String>? = null) {
+    val recordings = controller.uiState.dashcamRecordings.filter {tripPaths==null || it.path in tripPaths}
     val context = LocalContext.current
     var selected by remember { mutableStateOf(emptySet<String>()) }
     var deleteConfirmation by remember { mutableStateOf(false) }
@@ -812,18 +812,20 @@ private fun ParityDeleteConfirmation(count: Int, onDismiss: () -> Unit, onDelete
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-internal fun PanoramaxGalleryContent(controller: ConsumerSessionController, compact: Boolean = false) {
+internal fun PanoramaxGalleryContent(controller: ConsumerSessionController, compact: Boolean = false, tripPaths: Set<String>? = null) {
     val ui = controller.uiState
     var signsOnly by remember { mutableStateOf(false) }
-    fun matches(item: PanoramaxItemRecord) = !signsOnly || item.metadata.captureReason == "recognized_sign" || !item.metadata.trafficSignAnnotations.isNullOrEmpty()
+    fun matches(item: PanoramaxItemRecord) = (tripPaths==null || controller.panoramaxOriginalFile(item).absolutePath in tripPaths) && (!signsOnly || item.metadata.captureReason in setOf("recognized_sign", "inventory_sign") || !item.metadata.trafficSignAnnotations.isNullOrEmpty())
     var selected by remember { mutableStateOf(emptyMap<String, Set<String>>()) }
     var deleteConfirmation by remember { mutableStateOf(false) }
     var uploadConfirmation by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf<Pair<String, String>?>(null) }
     val count = selected.values.sumOf { it.size }
+    val uploadPlan = PanoramaxGalleryUploadPlan.create(ui.panoramaxBatches, selected, ui.panoramaxActiveUploadBatchIds)
+    val resumeOnly = uploadPlan.selectedItemCount == 0 && uploadPlan.resumableBatchIds.isNotEmpty()
     LaunchedEffect(ui.panoramaxBatches) {
         selected = selected.mapNotNull { (batchId, ids) ->
-            val available = ui.panoramaxBatches.firstOrNull { it.batchId == batchId }?.items?.map { it.itemId }?.toSet().orEmpty()
+            val available = ui.panoramaxBatches.firstOrNull { it.batchId == batchId }?.items?.filter(::matches)?.map { it.itemId }?.toSet().orEmpty()
             ids.intersect(available).takeIf { it.isNotEmpty() }?.let { batchId to it }
         }.toMap()
     }
@@ -836,21 +838,16 @@ internal fun PanoramaxGalleryContent(controller: ConsumerSessionController, comp
         LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("panoramax-photo-list"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item(key = "gallery-introduction") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ParityToggle(SignCollectionText.text("Show traffic-sign captures only", "Nur Verkehrszeichen-Aufnahmen anzeigen"), signsOnly, onChange = { signsOnly = it })
-                    if (signsOnly) Text(SignCollectionText.text("Filter active · selected hidden photos stay selected", "Filter aktiv · ausgeblendete Bilder bleiben ausgewählt"), style = MaterialTheme.typography.bodySmall)
-                    Text(parityText("Review photos before upload. Open a photo to inspect it; protect favorites from automatic cleanup.",
-                        "Fotos vor dem Hochladen prüfen. Ein Foto zum Prüfen öffnen; Favoriten vor automatischer Bereinigung schützen.",
-                        "Vérifiez les photos avant l’envoi. Ouvrez-les pour les inspecter ; les favoris sont protégés du nettoyage automatique.",
-                        "Controleer foto’s vóór het uploaden. Open een foto om die te bekijken; favorieten zijn beschermd tegen automatisch opruimen."))
-                    if (!controller.canProcessPanoramaxUploads()) Text(parityText("Uploads are available after recording has finished.",
-                        "Uploads sind nach Abschluss der Aufnahme verfügbar.", "Les envois sont disponibles après la fin de l’enregistrement.",
-                        "Uploaden kan nadat de opname is voltooid."), style = MaterialTheme.typography.bodySmall)
+                    ParityToggle(stringResource(R.string.photo_gallery_sign_photos_only), signsOnly, onChange = { signsOnly = it })
+                    if (signsOnly) Text(stringResource(R.string.photo_gallery_hidden_selection), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.photo_gallery_review))
+                    if (!controller.canProcessPanoramaxUploads()) Text(stringResource(R.string.photo_gallery_after_recording), style = MaterialTheme.typography.bodySmall)
                     if (ui.panoramaxActiveUploadBatchIds.isNotEmpty()) OutlinedButton(onClick = controller::stopPanoramaxUploads) {
-                        Text(parityText("Stop uploads", "Uploads stoppen", "Arrêter les envois", "Uploads stoppen"))
+                        Text(stringResource(R.string.photo_gallery_stop_uploads))
                     }
                     if (ui.panoramaxMaintenanceInProgress) LinearProgressIndicator(Modifier.fillMaxWidth())
                     ui.panoramaxMaintenanceIssue?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                    if (ui.panoramaxBatches.all { batch -> batch.items.none(::matches) }) Text(parityText("No photos yet.", "Noch keine Fotos.", "Aucune photo.", "Nog geen foto’s."))
+                    if (ui.panoramaxBatches.all { batch -> batch.items.none(::matches) }) Text(stringResource(R.string.photo_gallery_empty))
                 }
             }
             ui.panoramaxBatches.forEach { batch ->
@@ -864,7 +861,7 @@ internal fun PanoramaxGalleryContent(controller: ConsumerSessionController, comp
                         }
                         if (batch.remoteUploadSetId != null && batch.state != PanoramaxBatchState.COMPLETE && batch.batchId !in ui.panoramaxActiveUploadBatchIds) {
                             TextButton(onClick = { controller.resumePanoramaxUpload(batch.batchId) }, enabled = controller.canProcessPanoramaxUploads()) {
-                                Text(parityText("Resume upload", "Upload fortsetzen", "Reprendre l’envoi", "Upload hervatten"))
+                                Text(stringResource(R.string.photo_gallery_resume))
                             }
                         }
                     }
@@ -881,6 +878,7 @@ internal fun PanoramaxGalleryContent(controller: ConsumerSessionController, comp
                                     Text(dateText(item.metadata.capturedAt), style = MaterialTheme.typography.bodySmall)
                                     Text(itemStateLabel(item.state), style = MaterialTheme.typography.bodySmall)
                                     if (item.metadata.captureReason == "recognized_sign") Text(SignCollectionText.text("Traffic-sign capture", "Verkehrszeichen-Aufnahme") + " · " + (item.metadata.signEvidence?.size ?: 0), style = MaterialTheme.typography.bodySmall)
+                                    if (item.metadata.captureReason == "inventory_sign") Text(SignCollectionText.text("Map-sign capture", "Kartenzeichen-Aufnahme") + " · " + (item.metadata.inventoryEncounterIds?.size ?: 0), style = MaterialTheme.typography.bodySmall)
                                     item.metadata.trafficSignAnnotations.orEmpty().firstOrNull()?.speedLimitKmh?.let { Text("$it km/h", fontWeight = FontWeight.Bold) }
                                 }
                             }
@@ -888,8 +886,8 @@ internal fun PanoramaxGalleryContent(controller: ConsumerSessionController, comp
                                 IconButton(onClick = { controller.setPanoramaxItemFavorite(batch.batchId, item.itemId, !item.isFavorite) }) {
                                     Icon(
                                         if (item.isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
-                                        contentDescription = if (item.isFavorite) parityText("Remove favorite", "Favorit entfernen", "Retirer des favoris", "Favoriet verwijderen")
-                                        else parityText("Add favorite", "Als Favorit markieren", "Ajouter aux favoris", "Favoriet maken"),
+                                        contentDescription = if (item.isFavorite) stringResource(R.string.photo_gallery_remove_favorite)
+                                        else stringResource(R.string.photo_gallery_add_favorite),
                                         tint = if (item.isFavorite) Color(0xFFFFC107) else MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
@@ -897,14 +895,14 @@ internal fun PanoramaxGalleryContent(controller: ConsumerSessionController, comp
                                     IconButton(onClick = { controller.setPanoramaxItemIncluded(batch.batchId, item.itemId, item.state == PanoramaxItemState.EXCLUDED) }, enabled = editable) {
                                         Icon(
                                             Icons.Default.CheckCircle,
-                                            contentDescription = if (item.state == PanoramaxItemState.EXCLUDED) parityText("Include", "Einbeziehen", "Inclure", "Opnemen")
-                                            else parityText("Exclude", "Ausschließen", "Exclure", "Uitsluiten"),
+                                            contentDescription = if (item.state == PanoramaxItemState.EXCLUDED) stringResource(R.string.photo_gallery_include)
+                                            else stringResource(R.string.photo_gallery_exclude),
                                             tint = if (item.state == PanoramaxItemState.EXCLUDED) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFF43A047),
                                         )
                                     }
                                 }
                                 IconButton(onClick = { focused = batch.batchId to item.itemId }) {
-                                    Icon(Icons.Default.PhotoLibrary, contentDescription = parityText("Open", "Öffnen", "Ouvrir", "Openen"))
+                                    Icon(Icons.Default.PhotoLibrary, contentDescription = stringResource(R.string.photo_gallery_open))
                                 }
                             }
                         }
@@ -917,18 +915,18 @@ internal fun PanoramaxGalleryContent(controller: ConsumerSessionController, comp
                 modifier = actionModifier,
                 icon = Icons.Default.CheckCircle,
                 compact = compact,
-                label = parityText("Select all", "Alle auswählen", "Tout sélectionner", "Alles selecteren"),
+                label = stringResource(R.string.photo_gallery_select_all),
                 enabled = ui.panoramaxBatches.any { it.batchId !in ui.panoramaxActiveUploadBatchIds && it.state != PanoramaxBatchState.CAPTURING },
                 onClick = {
                     selected = ui.panoramaxBatches.filter { it.batchId !in ui.panoramaxActiveUploadBatchIds && it.state != PanoramaxBatchState.CAPTURING }
-                        .associate { batch -> batch.batchId to batch.items.map { it.itemId }.toSet() }
+                        .associate { batch -> batch.batchId to batch.items.filter(::matches).map { it.itemId }.toSet() }
                 },
             )
             GalleryAction(
                 modifier = actionModifier,
                 icon = Icons.Default.RadioButtonUnchecked,
                 compact = compact,
-                label = parityText("Select none", "Auswahl aufheben", "Tout désélectionner", "Niets selecteren"),
+                label = stringResource(R.string.photo_gallery_select_none),
                 enabled = count > 0,
                 onClick = { selected = emptyMap() },
             )
@@ -936,7 +934,7 @@ internal fun PanoramaxGalleryContent(controller: ConsumerSessionController, comp
                 modifier = actionModifier,
                 icon = Icons.Default.Delete,
                 compact = compact,
-                label = "${deleteLabel()} ($count)",
+                label = "${stringResource(R.string.ui_delete)} ($count)",
                 enabled = count > 0 && controller.canProcessPanoramaxUploads() &&
                     selected.keys.none { it in ui.panoramaxActiveUploadBatchIds },
                 onClick = { deleteConfirmation = true },
@@ -946,9 +944,10 @@ internal fun PanoramaxGalleryContent(controller: ConsumerSessionController, comp
                     modifier = actionModifier,
                     icon = Icons.Default.Upload,
                     compact = compact,
-                    label = "${parityText("Upload", "Hochladen", "Envoyer", "Uploaden")} ($count)",
+                    label = if (resumeOnly) stringResource(R.string.photo_gallery_resume)
+                        else "${stringResource(R.string.photo_gallery_upload)} (${uploadPlan.selectedItemCount})",
                     // The upload worker validates saved credentials on demand, as on iPhone.
-                    enabled = count > 0 && controller.canProcessPanoramaxUploads(),
+                    enabled = uploadPlan.hasWork && controller.canProcessPanoramaxUploads(),
                     onClick = { uploadConfirmation = true },
                 )
             } else {
@@ -967,13 +966,12 @@ internal fun PanoramaxGalleryContent(controller: ConsumerSessionController, comp
         controller.deletePanoramaxItems(selected); selected = emptyMap(); deleteConfirmation = false
     }
     if (uploadConfirmation) AlertDialog(onDismissRequest = { uploadConfirmation = false },
-        title = { Text(parityText("Upload selected photos?", "Ausgewählte Fotos hochladen?", "Envoyer les photos sélectionnées ?", "Geselecteerde foto’s uploaden?")) },
-        text = { Text(parityText("The selected photos and their GPS locations will be sent to Panoramax for publication.",
-            "Die ausgewählten Fotos und ihre GPS-Positionen werden zur Veröffentlichung an Panoramax gesendet.",
-            "Les photos sélectionnées et leurs positions GPS seront envoyées à Panoramax pour publication.",
-            "De geselecteerde foto’s en hun GPS-locaties worden naar Panoramax verzonden voor publicatie.")) },
+        title = { Text(if (resumeOnly) stringResource(R.string.photo_gallery_resume_title)
+            else stringResource(R.string.photo_gallery_upload_title)) },
+        text = { Text(if (resumeOnly) stringResource(R.string.photo_gallery_resume_body)
+            else stringResource(R.string.photo_gallery_upload_body)) },
         confirmButton = { TextButton(onClick = { controller.uploadPanoramaxSelections(selected); uploadConfirmation = false }) {
-            Text(parityText("Upload", "Hochladen", "Envoyer", "Uploaden")) } }, dismissButton = { TextButton(onClick = { uploadConfirmation = false }) { Text(cancelLabel()) } })
+            Text(stringResource(R.string.photo_gallery_upload)) } }, dismissButton = { TextButton(onClick = { uploadConfirmation = false }) { Text(stringResource(R.string.ui_cancel)) } })
     focused?.let { (batchId, itemId) ->
         ui.panoramaxBatches.firstOrNull { it.batchId == batchId }?.items?.firstOrNull { it.itemId == itemId }?.let { item ->
             SheetScaffold(dateText(item.metadata.capturedAt), { focused = null }, "panoramax-original-sheet") {
@@ -994,19 +992,20 @@ internal fun PanoramaxGalleryContent(controller: ConsumerSessionController, comp
     }
 }
 
+@Composable
 private fun itemStateLabel(state: PanoramaxItemState): String = when (state) {
-    PanoramaxItemState.CAPTURED -> parityText("Awaiting review", "Zur Prüfung", "À vérifier", "Te controleren")
-    PanoramaxItemState.INCLUDED -> parityText("Included", "Einbezogen", "Incluse", "Opgenomen")
-    PanoramaxItemState.EXCLUDED -> parityText("Excluded", "Ausgeschlossen", "Exclue", "Uitgesloten")
-    PanoramaxItemState.QUEUED -> parityText("Queued", "Wartend", "En attente", "In wachtrij")
-    PanoramaxItemState.UPLOADING -> parityText("Uploading", "Wird hochgeladen", "Envoi en cours", "Uploaden")
-    PanoramaxItemState.UPLOADED -> parityText("Processing", "Wird verarbeitet", "Traitement", "Verwerken")
-    PanoramaxItemState.ACCEPTED -> parityText("Accepted", "Angenommen", "Acceptée", "Geaccepteerd")
-    PanoramaxItemState.DUPLICATE -> parityText("Duplicate", "Duplikat", "Doublon", "Duplicaat")
-    PanoramaxItemState.REJECTED -> parityText("Rejected", "Abgelehnt", "Rejetée", "Afgewezen")
-    PanoramaxItemState.RETRYABLE_ERROR -> parityText("Retry available", "Erneut versuchen", "Nouvel essai possible", "Opnieuw proberen")
-    PanoramaxItemState.PERMANENT_ERROR -> parityText("Upload failed", "Upload fehlgeschlagen", "Échec de l’envoi", "Upload mislukt")
-    PanoramaxItemState.ABANDONED -> parityText("Stopped", "Gestoppt", "Arrêtée", "Gestopt")
+    PanoramaxItemState.CAPTURED -> stringResource(R.string.photo_gallery_awaiting_review)
+    PanoramaxItemState.INCLUDED -> stringResource(R.string.photo_gallery_included)
+    PanoramaxItemState.EXCLUDED -> stringResource(R.string.photo_gallery_excluded)
+    PanoramaxItemState.QUEUED -> stringResource(R.string.photo_gallery_queued)
+    PanoramaxItemState.UPLOADING -> stringResource(R.string.photo_gallery_uploading)
+    PanoramaxItemState.UPLOADED -> stringResource(R.string.photo_gallery_processing)
+    PanoramaxItemState.ACCEPTED -> stringResource(R.string.photo_gallery_accepted)
+    PanoramaxItemState.DUPLICATE -> stringResource(R.string.photo_gallery_duplicate)
+    PanoramaxItemState.REJECTED -> stringResource(R.string.photo_gallery_rejected)
+    PanoramaxItemState.RETRYABLE_ERROR -> stringResource(R.string.photo_gallery_retry_available)
+    PanoramaxItemState.PERMANENT_ERROR -> stringResource(R.string.photo_gallery_upload_failed)
+    PanoramaxItemState.ABANDONED -> stringResource(R.string.photo_gallery_stopped)
 }
 
 @Composable
@@ -1017,7 +1016,7 @@ private fun LocalPhoto(file: File, modifier: Modifier, maximumDimension: Int, co
                 ?: fallbackFile?.let { runCatching { loadPhoto(it, maximumDimension) }.getOrNull() }
         }
     }
-    if (bitmap != null) Image(requireNotNull(bitmap).asImageBitmap(), parityText("Captured photo", "Aufgenommenes Foto", "Photo capturée", "Gemaakte foto"), modifier, contentScale = contentScale)
+    if (bitmap != null) Image(requireNotNull(bitmap).asImageBitmap(), stringResource(R.string.photo_gallery_captured_photo), modifier, contentScale = contentScale)
     else Box(modifier.background(Color.DarkGray), contentAlignment = Alignment.Center) {
         Text(parityText("Photo unavailable", "Foto nicht verfügbar", "Photo indisponible", "Foto niet beschikbaar"),
             modifier = Modifier.padding(6.dp), color = Color.White,
@@ -1054,6 +1053,7 @@ internal fun TrafficSignDetailsContent(controller: ConsumerSessionController) {
     val event = ui.trafficSignLastEvent
     val candidate = event?.candidate
     val status = when {
+        ui.trafficSignRuntimeStatus != TrafficSignRuntimeStatus.ACTIVE -> recognitionRuntimeLabel(ui.trafficSignRuntimeStatus)
         !ui.trafficSignRecognitionEnabled -> parityText("Disabled", "Ausgeschaltet", "Désactivée", "Uitgeschakeld")
         ui.trafficSignRecognitionUnavailable -> parityText("Unavailable", "Nicht verfügbar", "Indisponible", "Niet beschikbaar")
         event?.state == TrafficSignRecognitionState.PROVISIONAL -> parityText("Provisional", "Vorläufig", "Provisoire", "Voorlopig")
@@ -1064,6 +1064,9 @@ internal fun TrafficSignDetailsContent(controller: ConsumerSessionController) {
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { ParitySection(parityText("Camera recognition", "Kameraerkennung", "Reconnaissance par caméra", "Cameraherkenning")) {
             Text(status, fontWeight = FontWeight.SemiBold)
+            Text(parityText("Photo camera: ", "Fotokamera: ", "Caméra photo : ", "Fotocamera: ") +
+                onOff(ui.trafficSignCameraRuntimeState == TrafficSignCameraRuntimeState.ACTIVE))
+            Text(parityText("Automatic photos: ", "Automatische Fotos: ", "Photos automatiques : ", "Automatische foto's: ") + onOff(ui.panoramaxCaptureEnabled))
             if (ui.trafficSignRecognitionEnabled && !ui.trafficSignRecognitionUnavailable &&
                 event?.state in setOf(TrafficSignRecognitionState.PROVISIONAL, TrafficSignRecognitionState.CONFIRMED)) {
                 candidate?.semantic?.value?.let { Text("$it km/h", style = MaterialTheme.typography.headlineMedium) }

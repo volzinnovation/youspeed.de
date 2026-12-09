@@ -5,6 +5,33 @@ import SQLite3
 
 private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
+enum BundlePathSafety {
+    static func validateFileName(_ value: String) throws {
+        guard !value.isEmpty, value == value.trimmingCharacters(in: .whitespacesAndNewlines),
+              value != ".", value != "..", !value.contains("/"), !value.contains("\\"),
+              !value.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else {
+            throw ConsumerAppError.invalidManifest("Bundle paths require a local file name")
+        }
+    }
+
+    /// Region IDs may be country/shard; each component is an identifier. Keep
+    /// the existing on-disk layout for already installed hierarchical regions.
+    static func validateRegion(_ value: String) throws {
+        for component in value.split(separator: "/", omittingEmptySubsequences: false) {
+            try validateFileName(String(component))
+        }
+    }
+
+    static func descendant(_ child: URL, of directory: URL) throws -> URL {
+        let root = directory.resolvingSymlinksInPath().standardizedFileURL.path
+        let path = child.resolvingSymlinksInPath().standardizedFileURL.path
+        guard path.hasPrefix(root + "/") else {
+            throw ConsumerAppError.invalidManifest("Bundle path escapes its storage directory")
+        }
+        return child
+    }
+}
+
 struct BundleArtifact: Codable, Sendable {
     let file: String
     let bytes: Int64
@@ -41,6 +68,18 @@ struct BundleArtifact: Codable, Sendable {
         self.uncompressedBytes = uncompressedBytes
         self.uncompressedSHA256 = uncompressedSHA256
     }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(file: try values.decode(String.self, forKey: .file),
+            bytes: try values.decode(Int64.self, forKey: .bytes),
+            sha256: try values.decode(String.self, forKey: .sha256),
+            url: try values.decodeIfPresent(String.self, forKey: .url),
+            compression: try values.decodeIfPresent(String.self, forKey: .compression),
+            uncompressedBytes: try values.decodeIfPresent(Int64.self, forKey: .uncompressedBytes),
+            uncompressedSHA256: try values.decodeIfPresent(String.self, forKey: .uncompressedSHA256))
+        try BundlePathSafety.validateFileName(file)
+    }
 }
 
 struct BundleCoverageBBox: Codable, Sendable {
@@ -62,6 +101,75 @@ struct BundleCoverage: Codable, Sendable {
     let poly: BundleArtifact?
 }
 
+/// Immutable companions of the compressed, queryable SQLite context image.
+/// Writable observations/amendments are deliberately outside this generation.
+struct BundlePackedBase: Codable, Sendable {
+    let version: Int
+    let roads: BundleArtifact
+    let nodes: BundleArtifact?
+
+    var artifacts: [BundleArtifact] { [roads] + (nodes.map { [$0] } ?? []) }
+
+    func validate(databaseFile: String) throws {
+        guard version == 1 else { throw ConsumerAppError.invalidManifest("Unsupported packed base version") }
+        guard !databaseFile.isEmpty, databaseFile == URL(fileURLWithPath: databaseFile).lastPathComponent,
+              databaseFile != ".", databaseFile != "..", !databaseFile.contains("\\") else {
+            throw ConsumerAppError.invalidManifest("Invalid packed context filename")
+        }
+        var names: Set<String> = [databaseFile]
+        for artifact in artifacts {
+            guard !artifact.file.isEmpty,
+                  artifact.file == URL(fileURLWithPath: artifact.file).lastPathComponent,
+                  artifact.file != ".", artifact.file != "..",
+                  !artifact.file.contains("\\"),
+                  names.insert(artifact.file).inserted,
+                  artifact.bytes > 0,
+                  artifact.sha256.range(of: "^[0-9a-fA-F]{64}$", options: .regularExpression) != nil else {
+                throw ConsumerAppError.invalidManifest("Invalid packed base artifact metadata")
+            }
+        }
+    }
+}
+
+struct PackedBundleCatalog: Decodable, Sendable {
+    struct Entry: Decodable, Sendable {
+        let region: String
+        let countryCode: String
+        let releaseTag: String
+        let bundleVersion: String
+        let manifest: BundleArtifact
+        enum CodingKeys: String, CodingKey {
+            case region, manifest
+            case countryCode = "country_code"
+            case releaseTag = "release_tag"
+            case bundleVersion = "bundle_version"
+        }
+    }
+    let format: String
+    let schemaVersion: Int
+    let variant: String
+    let bundles: [Entry]
+    enum CodingKeys: String, CodingKey {
+        case format, variant, bundles
+        case schemaVersion = "schema_version"
+    }
+    static let releaseURL = URL(string: "https://github.com/volzinnovation/youspeed.de/releases/download/packed-runtime-v1-latest/catalog.json")!
+
+    static func decode(_ data: Data) throws -> PackedBundleCatalog {
+        guard data.count <= 1024 * 1024 else { throw ConsumerAppError.invalidManifest("Packed catalog exceeds size limit") }
+        let catalog = try JSONDecoder().decode(Self.self, from: data)
+        guard catalog.format == "youspeed.v4.bundle.catalog", catalog.schemaVersion == 1, catalog.variant == "v4",
+              Set(catalog.bundles.map(\.region)).count == catalog.bundles.count,
+              catalog.bundles.allSatisfy({ entry in
+                  !entry.region.isEmpty && !entry.countryCode.isEmpty && !entry.releaseTag.isEmpty && !entry.bundleVersion.isEmpty
+                    && entry.manifest.bytes > 0 && entry.manifest.bytes <= 1024 * 1024
+                    && entry.manifest.sha256.range(of: "^[0-9a-fA-F]{64}$", options: .regularExpression) != nil
+                    && entry.manifest.url.flatMap(URL.init(string:))?.scheme == "https"
+              }) else { throw ConsumerAppError.invalidManifest("Invalid packed bundle catalog") }
+        return catalog
+    }
+}
+
 struct V3BundleManifest: Codable {
     let format: String
     let schemaVersion: Int
@@ -76,6 +184,7 @@ struct V3BundleManifest: Codable {
     let deltaIndex: BundleArtifact?
     let penaltyRules: BundleArtifact?
     let coverage: BundleCoverage?
+    let packedBase: BundlePackedBase?
 
     enum CodingKeys: String, CodingKey {
         case format
@@ -91,6 +200,7 @@ struct V3BundleManifest: Codable {
         case deltaIndex = "delta_index"
         case penaltyRules = "penalty_rules"
         case coverage
+        case packedBase = "packed_base"
     }
 
     init(
@@ -106,7 +216,8 @@ struct V3BundleManifest: Codable {
         dbParts: [BundleArtifact]?,
         deltaIndex: BundleArtifact?,
         penaltyRules: BundleArtifact? = nil,
-        coverage: BundleCoverage? = nil
+        coverage: BundleCoverage? = nil,
+        packedBase: BundlePackedBase? = nil
     ) {
         self.format = format
         self.schemaVersion = schemaVersion
@@ -121,17 +232,65 @@ struct V3BundleManifest: Codable {
         self.deltaIndex = deltaIndex
         self.penaltyRules = penaltyRules
         self.coverage = coverage
+        self.packedBase = packedBase
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(format: try values.decode(String.self, forKey: .format),
+            schemaVersion: try values.decode(Int.self, forKey: .schemaVersion),
+            variant: try values.decode(String.self, forKey: .variant),
+            region: try values.decode(String.self, forKey: .region),
+            countryCode: try values.decodeIfPresent(String.self, forKey: .countryCode),
+            bundleVersion: try values.decode(String.self, forKey: .bundleVersion),
+            createdAtUTC: try values.decode(String.self, forKey: .createdAtUTC),
+            minAppVersion: try values.decode(String.self, forKey: .minAppVersion),
+            db: try values.decode(BundleArtifact.self, forKey: .db),
+            dbParts: try values.decodeIfPresent([BundleArtifact].self, forKey: .dbParts),
+            deltaIndex: try values.decodeIfPresent(BundleArtifact.self, forKey: .deltaIndex),
+            penaltyRules: try values.decodeIfPresent(BundleArtifact.self, forKey: .penaltyRules),
+            coverage: try values.decodeIfPresent(BundleCoverage.self, forKey: .coverage),
+            packedBase: try values.decodeIfPresent(BundlePackedBase.self, forKey: .packedBase))
+        try BundleCompatibility.validateLocalPaths(self)
     }
 }
 
 enum BundleCompatibility {
+    /// The generation-one native v4 reader ships in the 1.5 dev app. Keep its
+    /// capability separate from marketing versions and immutable published
+    /// manifest gates; a newer marketing version cannot claim future support.
+    static let packedReaderCompatibilityVersion = "1.6"
+
+    static func validateLocalPaths(_ manifest: V3BundleManifest) throws {
+        try BundlePathSafety.validateRegion(manifest.region)
+        try BundlePathSafety.validateFileName(manifest.bundleVersion)
+        let artifacts = [manifest.db] + (manifest.dbParts ?? [])
+            + [manifest.deltaIndex, manifest.penaltyRules, manifest.coverage?.poly].compactMap { $0 }
+            + (manifest.packedBase?.artifacts ?? [])
+        for artifact in artifacts { try BundlePathSafety.validateFileName(artifact.file) }
+    }
+
     static func validate(_ manifest: V3BundleManifest, appVersion: String?) throws {
-        guard manifest.format == "youspeed.v3.bundle.manifest", manifest.variant == "v3",
-              manifest.schemaVersion == 1 else {
+        try validateLocalPaths(manifest)
+        let legacy = manifest.format == "youspeed.v3.bundle.manifest" && manifest.variant == "v3" && manifest.packedBase == nil
+        let packed = manifest.format == "youspeed.v4.bundle.manifest" && manifest.variant == "v4" && manifest.packedBase != nil
+        guard (legacy || packed), manifest.schemaVersion == 1 else {
             throw ConsumerAppError.invalidManifest("Unsupported bundle manifest format, variant, or schema version")
         }
-        guard let appVersion, version(appVersion, satisfiesMinimum: manifest.minAppVersion) else {
-            throw ConsumerAppError.invalidManifest("Bundle requires app version \(manifest.minAppVersion)")
+        if let base = manifest.packedBase {
+            try base.validate(databaseFile: manifest.db.file)
+            guard manifest.deltaIndex == nil,
+                  version(manifest.minAppVersion, satisfiesMinimum: "1.6") else {
+                throw ConsumerAppError.invalidManifest("Packed bundles require reader compatibility 1.6 or later and complete generation updates")
+            }
+        }
+        guard let appVersion, version(appVersion, satisfiesMinimum: appVersion) else {
+            throw ConsumerAppError.invalidManifest("Invalid app version")
+        }
+        let compatibilityVersion = packed ? packedReaderCompatibilityVersion : appVersion
+        guard version(compatibilityVersion, satisfiesMinimum: manifest.minAppVersion) else {
+            let kind = packed ? "packed reader compatibility" : "app version"
+            throw ConsumerAppError.invalidManifest("Bundle requires \(kind) \(manifest.minAppVersion)")
         }
     }
 
@@ -559,6 +718,14 @@ enum BundleRouteSelection {
     /// when both databases can match the same road.
     static let switchScoreMargin = 120.0
 
+    /// An explicit regional selection may have fewer exact speeds because it
+    /// preserves unresolved restrictions. Older copies cannot compete with it.
+    static func selectedRegionalVersions(_ routes: [LocalBundleRoute], currentDBPath: String?) -> [LocalBundleRoute] {
+        guard let current = routes.first(where: { $0.dbPath == currentDBPath }) else { return routes }
+        let region = current.region.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return routes.filter { $0.dbPath == current.dbPath || $0.region.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() != region }
+    }
+
     static func choose(
         probes: [BundleRouteProbe],
         currentDBPath: String?,
@@ -566,7 +733,7 @@ enum BundleRouteSelection {
     ) -> LocalBundleRoute? {
         // Geographic eligibility comes before road evidence or hysteresis.
         // In particular, an active database is never a coverage-gap fallback.
-        let coveringPaths = Set(coveringRoutes.map(\.dbPath))
+        let coveringPaths = Set(selectedRegionalVersions(coveringRoutes, currentDBPath: currentDBPath).map(\.dbPath))
         let eligible = probes.filter { coveringPaths.contains($0.route.dbPath) }
         guard !eligible.isEmpty else { return nil }
         let ordered = eligible.sorted {
@@ -1050,236 +1217,244 @@ actor LocalObservationStore {
         return observation
     }
 
-    /// Consumes one finalized passage under the controller's generation gate.
-    /// The receipt and optional observation are committed in the same SQLite
-    /// transaction, making retries exactly-once even when the value already
-    /// exists as the newest correction for the typed target.
+    /// Saves the receipt and optional observation atomically, with a short
+    /// generation check at final commit admission. Disk I/O must never hold the
+    /// gate used by MainActor settings and road-context changes. Admission is
+    /// the logical ordering boundary; physical COMMIT may finish after a later
+    /// invalidation. A generation rejected before admission rolls back all rows.
     func recordComputerVisionPassageIfNeeded(
         event: TrafficSignPassageEvent,
         decision: TrafficSignPassagePersistenceDecision,
         writePermit: TrafficSignWritePermit
     ) throws -> LocalObservationComputerVisionRecordResult {
         guard event.permitsApplicability() else { throw ConsumerAppError.io("Ineligible sign applicability") }
+        let staleResult = LocalObservationComputerVisionRecordResult(decision: .staleGeneration, observation: nil)
+        guard writePermit.consume({ true }) == true else { return staleResult }
         var staleExportBatchIDs: [String] = []
-        let consumed = try writePermit.consume {
-            try withDatabase { db in
-                guard sqlite3_exec(db, "BEGIN IMMEDIATE", nil, nil, nil) == SQLITE_OK else {
-                    throw sqliteError(db: db, context: "begin computer-vision observation")
+        let consumed = try withDatabase { db in
+            guard sqlite3_exec(db, "BEGIN IMMEDIATE", nil, nil, nil) == SQLITE_OK else {
+                throw sqliteError(db: db, context: "begin computer-vision observation")
+            }
+            // Validate under the generation lock, then release it before
+            // SQLite can block on a filesystem write or physical COMMIT.
+            func commitIfCurrent(context: String) throws -> Bool {
+                guard writePermit.consume({ true }) == true else {
+                    guard sqlite3_exec(db, "ROLLBACK", nil, nil, nil) == SQLITE_OK else {
+                        throw sqliteError(db: db, context: "roll back stale computer-vision passage")
+                    }
+                    return false
                 }
-                do {
-                    if let existing = try computerVisionReceipt(
-                        db: db,
-                        finalizedEventID: event.finalizedEventID
-                    ) {
-                        guard sqlite3_exec(db, "COMMIT", nil, nil, nil) == SQLITE_OK else {
-                            throw sqliteError(db: db, context: "commit existing computer-vision receipt")
-                        }
-                        return existing
-                    }
+                guard sqlite3_exec(db, "COMMIT", nil, nil, nil) == SQLITE_OK else {
+                    throw sqliteError(db: db, context: context)
+                }
+                return true
+            }
+            do {
+                if let existing = try computerVisionReceipt(
+                    db: db,
+                    finalizedEventID: event.finalizedEventID
+                ) {
+                    guard try commitIfCurrent(context: "commit existing computer-vision receipt") else { return staleResult }
+                    return existing
+                }
 
-                    if let applicability = event.applicabilityDecision {
-                        let json = String(decoding: try JSONEncoder().encode(applicability), as: UTF8.self)
-                        guard sqlite3_exec(db, "CREATE TABLE IF NOT EXISTS computer_vision_applicability_v1 (finalized_event_id TEXT PRIMARY KEY, decision_json TEXT NOT NULL)", nil, nil, nil) == SQLITE_OK else {
-                            throw sqliteError(db: db, context: "create applicability sidecar")
-                        }
-                        var stmt: OpaquePointer?
-                        defer { sqlite3_finalize(stmt) }
-                        guard sqlite3_prepare_v2(db, "INSERT INTO computer_vision_applicability_v1 VALUES (?, ?)", -1, &stmt, nil) == SQLITE_OK else {
-                            throw sqliteError(db: db, context: "prepare applicability sidecar")
-                        }
-                        sqlite3_bind_text(stmt, 1, event.finalizedEventID, -1, SQLITE_TRANSIENT)
-                        sqlite3_bind_text(stmt, 2, json, -1, SQLITE_TRANSIENT)
-                        guard sqlite3_step(stmt) == SQLITE_DONE else { throw sqliteError(db: db, context: "save applicability sidecar") }
+                if let applicability = event.applicabilityDecision {
+                    let json = String(decoding: try JSONEncoder().encode(applicability), as: UTF8.self)
+                    guard sqlite3_exec(db, "CREATE TABLE IF NOT EXISTS computer_vision_applicability_v1 (finalized_event_id TEXT PRIMARY KEY, decision_json TEXT NOT NULL)", nil, nil, nil) == SQLITE_OK else {
+                        throw sqliteError(db: db, context: "create applicability sidecar")
                     }
+                    var stmt: OpaquePointer?
+                    defer { sqlite3_finalize(stmt) }
+                    guard sqlite3_prepare_v2(db, "INSERT INTO computer_vision_applicability_v1 VALUES (?, ?)", -1, &stmt, nil) == SQLITE_OK else {
+                        throw sqliteError(db: db, context: "prepare applicability sidecar")
+                    }
+                    sqlite3_bind_text(stmt, 1, event.finalizedEventID, -1, SQLITE_TRANSIENT)
+                    sqlite3_bind_text(stmt, 2, json, -1, SQLITE_TRANSIENT)
+                    guard sqlite3_step(stmt) == SQLITE_DONE else { throw sqliteError(db: db, context: "save applicability sidecar") }
+                }
 
-                    let activation = event.activationContext
-                    // A boundary match may be absent or explicitly unstable.
-                    // The finalizer's stabilized activation/rematch is the only
-                    // authoritative target; the boundary remains evidence.
-                    let primaryWayID = activation.wayId
-                    guard Self.isPositiveWayID(primaryWayID) else {
-                        throw ConsumerAppError.io("Computer-vision passage has no valid OSM way id")
-                    }
-                    let canonicalValue = Self.canonicalMaxspeedValue(decision.value)
-                    let evidenceData = try TrafficSignPassageWireEncoder.encode(
-                        event: event,
-                        decision: decision
-                    )
-                    guard let evidenceJSON = String(data: evidenceData, encoding: .utf8) else {
-                        throw ConsumerAppError.io("Could not encode computer-vision passage evidence")
-                    }
-                    let canCompareTypedTarget = decision.operation == .setMaxspeed
-                        && decision.runtimeApplicable
-                        && decision.directionScope != .unknown
-                        && canonicalValue != nil
-                    let equivalentCorrection: (value: String, observationID: String)?
-                    if canCompareTypedTarget {
-                        equivalentCorrection = try newestRuntimeCorrection(
-                            db: db,
-                            wayID: primaryWayID,
-                            direction: decision.directionScope
-                        )
-                    } else {
-                        equivalentCorrection = nil
-                    }
-                    let equivalent = equivalentCorrection?.value == canonicalValue
-
-                    let consumedAtUTC = Self.isoFormatter.string(from: nowProvider())
-                    if equivalent {
-                        try insertComputerVisionPassageEvidence(
-                            db: db,
-                            finalizedEventID: event.finalizedEventID,
-                            evidenceJSON: evidenceJSON,
-                            equivalentObservationID: equivalentCorrection?.observationID,
-                            consumedAtUTC: consumedAtUTC
-                        )
-                        try insertComputerVisionReceipt(
-                            db: db,
-                            finalizedEventID: event.finalizedEventID,
-                            decision: .equivalent,
-                            observationID: equivalentCorrection?.observationID,
-                            consumedAtUTC: consumedAtUTC
-                        )
-                        guard sqlite3_exec(db, "COMMIT", nil, nil, nil) == SQLITE_OK else {
-                            throw sqliteError(db: db, context: "commit equivalent computer-vision receipt")
-                        }
-                        return LocalObservationComputerVisionRecordResult(
-                            decision: .equivalent,
-                            observation: nil
-                        )
-                    }
-
-                    let observationID = UUID().uuidString.lowercased()
-                    let effectiveAtUTC = Self.isoFormatter.string(from: event.passageBoundaryTimestampUTC)
-                    let coordinate = event.passageBoundaryCoordinate ?? TrafficSignCoordinate(
-                        latitude: activation.latitude,
-                        longitude: activation.longitude
-                    )
-                    let roadIDsData = try JSONEncoder().encode([primaryWayID])
-                    let roadIDsJSON = String(data: roadIDsData, encoding: .utf8) ?? "[]"
-                    let intent: LocalObservationIntentType
-                    if decision.applicability == .temporary {
-                        intent = .temporary_restriction
-                    } else if decision.operation == .setMaxspeed {
-                        intent = .set_maxspeed
-                    } else {
-                        intent = .map_inconsistency
-                    }
-                    let exportDisposition: LocalObservationExportDisposition? = decision.operation == .setMaxspeed
-                        && decision.applicability == .permanent
-                        && decision.directionScope != .unknown
-                        ? .eligible
-                        : nil
-                    let bundleSHA = activation.sourceSignature.bundleSHA256 ?? "unverified"
-                    let sourceVersion = "tsr:\(event.packID)|artifact:\(event.artifactSHA256)|bundle_sha256:\(bundleSHA)"
-                    let insertSQL = """
-                    INSERT INTO observations (
-                      observation_id, modality, intent_type, value, lat, lon, heading_deg, road_candidate_ids,
-                      city_context, street_context, captured_at_utc, confidence_calibrated, source_version, state,
-                      device_pseudo_id, updated_at_utc, export_id, old_speed_kmh, new_speed_kmh,
-                      evidence_json, primary_way_id, effective_at_utc, operation, direction_scope, applicability,
-                      runtime_applicable, finalized_event_id, approval_revision, export_disposition, export_tag_key
-                    ) VALUES (
-                      ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, NULL, NULL, ?9, ?10, ?11, ?12, ?13, ?14,
-                      NULL, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, NULL, ?25, ?26
-                    )
-                    """
-                    var insertStmt: OpaquePointer?
-                    guard sqlite3_prepare_v2(db, insertSQL, -1, &insertStmt, nil) == SQLITE_OK,
-                          let insertStmt else {
-                        throw sqliteError(db: db, context: "prepare computer-vision observation insert")
-                    }
-                    sqlite3_bind_text(insertStmt, 1, observationID, -1, SQLITE_TRANSIENT)
-                    sqlite3_bind_text(insertStmt, 2, LocalObservationModality.computer_vision.rawValue, -1, SQLITE_TRANSIENT)
-                    sqlite3_bind_text(insertStmt, 3, intent.rawValue, -1, SQLITE_TRANSIENT)
-                    bindOptionalText(canonicalValue, stmt: insertStmt, index: 4)
-                    sqlite3_bind_double(insertStmt, 5, coordinate.latitude)
-                    sqlite3_bind_double(insertStmt, 6, coordinate.longitude)
-                    sqlite3_bind_double(insertStmt, 7, activation.headingDegrees)
-                    sqlite3_bind_text(insertStmt, 8, roadIDsJSON, -1, SQLITE_TRANSIENT)
-                    sqlite3_bind_text(insertStmt, 9, effectiveAtUTC, -1, SQLITE_TRANSIENT)
-                    bindOptionalDouble(event.finalCalibratedConfidence, stmt: insertStmt, index: 10)
-                    sqlite3_bind_text(insertStmt, 11, sourceVersion, -1, SQLITE_TRANSIENT)
-                    sqlite3_bind_text(insertStmt, 12, decision.initialState.rawValue, -1, SQLITE_TRANSIENT)
-                    sqlite3_bind_text(insertStmt, 13, ensureDevicePseudoID(), -1, SQLITE_TRANSIENT)
-                    sqlite3_bind_text(insertStmt, 14, consumedAtUTC, -1, SQLITE_TRANSIENT)
-                    bindOptionalInt(decision.oldSpeedKmh, stmt: insertStmt, index: 15)
-                    bindOptionalInt(canonicalValue.flatMap(Int.init), stmt: insertStmt, index: 16)
-                    sqlite3_bind_text(insertStmt, 17, evidenceJSON, -1, SQLITE_TRANSIENT)
-                    sqlite3_bind_text(insertStmt, 18, primaryWayID, -1, SQLITE_TRANSIENT)
-                    sqlite3_bind_text(insertStmt, 19, effectiveAtUTC, -1, SQLITE_TRANSIENT)
-                    bindOptionalText(decision.operation?.rawValue, stmt: insertStmt, index: 20)
-                    sqlite3_bind_text(insertStmt, 21, decision.directionScope.rawValue, -1, SQLITE_TRANSIENT)
-                    sqlite3_bind_text(insertStmt, 22, decision.applicability.rawValue, -1, SQLITE_TRANSIENT)
-                    sqlite3_bind_int(insertStmt, 23, decision.runtimeApplicable ? 1 : 0)
-                    sqlite3_bind_text(insertStmt, 24, event.finalizedEventID, -1, SQLITE_TRANSIENT)
-                    bindOptionalText(exportDisposition?.rawValue, stmt: insertStmt, index: 25)
-                    bindOptionalText(decision.exportTagKey, stmt: insertStmt, index: 26)
-                    guard sqlite3_step(insertStmt) == SQLITE_DONE else {
-                        sqlite3_finalize(insertStmt)
-                        throw sqliteError(db: db, context: "execute computer-vision observation insert")
-                    }
-                    sqlite3_finalize(insertStmt)
-
-                    staleExportBatchIDs += try staleOverlappingPendingExportBatches(
+                let activation = event.activationContext
+                // A boundary match may be absent or explicitly unstable.
+                // The finalizer's stabilized activation/rematch is the only
+                // authoritative target; the boundary remains evidence.
+                let primaryWayID = activation.wayId
+                guard Self.isPositiveWayID(primaryWayID) else {
+                    throw ConsumerAppError.io("Computer-vision passage has no valid OSM way id")
+                }
+                let canonicalValue = Self.canonicalMaxspeedValue(decision.value)
+                let evidenceData = try TrafficSignPassageWireEncoder.encode(
+                    event: event,
+                    decision: decision
+                )
+                guard let evidenceJSON = String(data: evidenceData, encoding: .utf8) else {
+                    throw ConsumerAppError.io("Could not encode computer-vision passage evidence")
+                }
+                let canCompareTypedTarget = decision.operation == .setMaxspeed
+                    && decision.runtimeApplicable
+                    && decision.directionScope != .unknown
+                    && canonicalValue != nil
+                let equivalentCorrection: (value: String, observationID: String)?
+                if canCompareTypedTarget {
+                    equivalentCorrection = try newestRuntimeCorrection(
                         db: db,
                         wayID: primaryWayID,
-                        direction: decision.directionScope,
-                        incomingObservationID: observationID
+                        direction: decision.directionScope
                     )
+                } else {
+                    equivalentCorrection = nil
+                }
+                let equivalent = equivalentCorrection?.value == canonicalValue
 
-                    if decision.runtimeApplicable,
-                       decision.operation == .setMaxspeed,
-                       decision.applicability == .permanent,
-                       canonicalValue != nil {
-                        staleExportBatchIDs += try supersedeOlderTypedCorrections(
-                            db: db,
-                            wayID: primaryWayID,
-                            direction: decision.directionScope,
-                            effectiveAtUTC: effectiveAtUTC,
-                            keepingObservationID: observationID
-                        )
-                    }
-
+                let consumedAtUTC = Self.isoFormatter.string(from: nowProvider())
+                if equivalent {
                     try insertComputerVisionPassageEvidence(
                         db: db,
                         finalizedEventID: event.finalizedEventID,
                         evidenceJSON: evidenceJSON,
-                        equivalentObservationID: nil,
+                        equivalentObservationID: equivalentCorrection?.observationID,
                         consumedAtUTC: consumedAtUTC
                     )
-
                     try insertComputerVisionReceipt(
                         db: db,
                         finalizedEventID: event.finalizedEventID,
-                        decision: .inserted,
-                        observationID: observationID,
+                        decision: .equivalent,
+                        observationID: equivalentCorrection?.observationID,
                         consumedAtUTC: consumedAtUTC
                     )
-                    guard let observation = try fetchObservation(
-                        db: db,
-                        observationID: observationID
-                    ) else {
-                        throw ConsumerAppError.sqlite("Inserted computer-vision observation could not be decoded")
-                    }
-                    guard sqlite3_exec(db, "COMMIT", nil, nil, nil) == SQLITE_OK else {
-                        throw sqliteError(db: db, context: "commit computer-vision observation")
-                    }
+                    guard try commitIfCurrent(context: "commit equivalent computer-vision receipt") else { return staleResult }
                     return LocalObservationComputerVisionRecordResult(
-                        decision: .inserted,
-                        observation: observation
+                        decision: .equivalent,
+                        observation: nil
                     )
-                } catch {
-                    sqlite3_exec(db, "ROLLBACK", nil, nil, nil)
-                    throw error
                 }
+
+                let observationID = UUID().uuidString.lowercased()
+                let effectiveAtUTC = Self.isoFormatter.string(from: event.passageBoundaryTimestampUTC)
+                let coordinate = event.passageBoundaryCoordinate ?? TrafficSignCoordinate(
+                    latitude: activation.latitude,
+                    longitude: activation.longitude
+                )
+                let roadIDsData = try JSONEncoder().encode([primaryWayID])
+                let roadIDsJSON = String(data: roadIDsData, encoding: .utf8) ?? "[]"
+                let intent: LocalObservationIntentType
+                if decision.applicability == .temporary {
+                    intent = .temporary_restriction
+                } else if decision.operation == .setMaxspeed {
+                    intent = .set_maxspeed
+                } else {
+                    intent = .map_inconsistency
+                }
+                let exportDisposition: LocalObservationExportDisposition? = decision.operation == .setMaxspeed
+                    && decision.applicability == .permanent
+                    && decision.directionScope != .unknown
+                    ? .eligible
+                    : nil
+                let bundleSHA = activation.sourceSignature.bundleSHA256 ?? "unverified"
+                let sourceVersion = "tsr:\(event.packID)|artifact:\(event.artifactSHA256)|bundle_sha256:\(bundleSHA)"
+                let insertSQL = """
+                INSERT INTO observations (
+                  observation_id, modality, intent_type, value, lat, lon, heading_deg, road_candidate_ids,
+                  city_context, street_context, captured_at_utc, confidence_calibrated, source_version, state,
+                  device_pseudo_id, updated_at_utc, export_id, old_speed_kmh, new_speed_kmh,
+                  evidence_json, primary_way_id, effective_at_utc, operation, direction_scope, applicability,
+                  runtime_applicable, finalized_event_id, approval_revision, export_disposition, export_tag_key
+                ) VALUES (
+                  ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, NULL, NULL, ?9, ?10, ?11, ?12, ?13, ?14,
+                  NULL, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, NULL, ?25, ?26
+                )
+                """
+                var insertStmt: OpaquePointer?
+                guard sqlite3_prepare_v2(db, insertSQL, -1, &insertStmt, nil) == SQLITE_OK,
+                      let insertStmt else {
+                    throw sqliteError(db: db, context: "prepare computer-vision observation insert")
+                }
+                sqlite3_bind_text(insertStmt, 1, observationID, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(insertStmt, 2, LocalObservationModality.computer_vision.rawValue, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(insertStmt, 3, intent.rawValue, -1, SQLITE_TRANSIENT)
+                bindOptionalText(canonicalValue, stmt: insertStmt, index: 4)
+                sqlite3_bind_double(insertStmt, 5, coordinate.latitude)
+                sqlite3_bind_double(insertStmt, 6, coordinate.longitude)
+                sqlite3_bind_double(insertStmt, 7, activation.headingDegrees)
+                sqlite3_bind_text(insertStmt, 8, roadIDsJSON, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(insertStmt, 9, effectiveAtUTC, -1, SQLITE_TRANSIENT)
+                bindOptionalDouble(event.finalCalibratedConfidence, stmt: insertStmt, index: 10)
+                sqlite3_bind_text(insertStmt, 11, sourceVersion, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(insertStmt, 12, decision.initialState.rawValue, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(insertStmt, 13, ensureDevicePseudoID(), -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(insertStmt, 14, consumedAtUTC, -1, SQLITE_TRANSIENT)
+                bindOptionalInt(decision.oldSpeedKmh, stmt: insertStmt, index: 15)
+                bindOptionalInt(canonicalValue.flatMap(Int.init), stmt: insertStmt, index: 16)
+                sqlite3_bind_text(insertStmt, 17, evidenceJSON, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(insertStmt, 18, primaryWayID, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(insertStmt, 19, effectiveAtUTC, -1, SQLITE_TRANSIENT)
+                bindOptionalText(decision.operation?.rawValue, stmt: insertStmt, index: 20)
+                sqlite3_bind_text(insertStmt, 21, decision.directionScope.rawValue, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_text(insertStmt, 22, decision.applicability.rawValue, -1, SQLITE_TRANSIENT)
+                sqlite3_bind_int(insertStmt, 23, decision.runtimeApplicable ? 1 : 0)
+                sqlite3_bind_text(insertStmt, 24, event.finalizedEventID, -1, SQLITE_TRANSIENT)
+                bindOptionalText(exportDisposition?.rawValue, stmt: insertStmt, index: 25)
+                bindOptionalText(decision.exportTagKey, stmt: insertStmt, index: 26)
+                guard sqlite3_step(insertStmt) == SQLITE_DONE else {
+                    sqlite3_finalize(insertStmt)
+                    throw sqliteError(db: db, context: "execute computer-vision observation insert")
+                }
+                sqlite3_finalize(insertStmt)
+
+                staleExportBatchIDs += try staleOverlappingPendingExportBatches(
+                    db: db,
+                    wayID: primaryWayID,
+                    direction: decision.directionScope,
+                    incomingObservationID: observationID
+                )
+
+                if decision.runtimeApplicable,
+                   decision.operation == .setMaxspeed,
+                   decision.applicability == .permanent,
+                   canonicalValue != nil {
+                    staleExportBatchIDs += try supersedeOlderTypedCorrections(
+                        db: db,
+                        wayID: primaryWayID,
+                        direction: decision.directionScope,
+                        effectiveAtUTC: effectiveAtUTC,
+                        keepingObservationID: observationID
+                    )
+                }
+
+                try insertComputerVisionPassageEvidence(
+                    db: db,
+                    finalizedEventID: event.finalizedEventID,
+                    evidenceJSON: evidenceJSON,
+                    equivalentObservationID: nil,
+                    consumedAtUTC: consumedAtUTC
+                )
+
+                try insertComputerVisionReceipt(
+                    db: db,
+                    finalizedEventID: event.finalizedEventID,
+                    decision: .inserted,
+                    observationID: observationID,
+                    consumedAtUTC: consumedAtUTC
+                )
+                guard let observation = try fetchObservation(
+                    db: db,
+                    observationID: observationID
+                ) else {
+                    throw ConsumerAppError.sqlite("Inserted computer-vision observation could not be decoded")
+                }
+                guard try commitIfCurrent(context: "commit computer-vision observation") else { return staleResult }
+                return LocalObservationComputerVisionRecordResult(
+                    decision: .inserted,
+                    observation: observation
+                )
+            } catch {
+                sqlite3_exec(db, "ROLLBACK", nil, nil, nil)
+                throw error
             }
         }
-        quarantineStaleExportBatches(staleExportBatchIDs)
-        return consumed ?? LocalObservationComputerVisionRecordResult(
-            decision: .staleGeneration,
-            observation: nil
-        )
+        if consumed.decision != .staleGeneration {
+            quarantineStaleExportBatches(staleExportBatchIDs)
+        }
+        return consumed
     }
 
     func fetchLatestRuntimeApplicableCorrection(
@@ -3565,8 +3740,13 @@ struct BundleDisplayMetadata: Equatable, Sendable {
             if part.bytes <= 0 || addition.overflow { validParts = false; break }
             total = addition.partialValue
         }
-        self.init(version: manifest.bundleVersion, createdAtUTC: manifest.createdAtUTC,
-                  bytes: parts.isEmpty ? manifest.db.bytes : (validParts ? total : nil))
+        var downloadBytes = parts.isEmpty ? manifest.db.bytes : (validParts ? total : nil)
+        for artifact in manifest.packedBase?.artifacts ?? [] {
+            guard let current = downloadBytes else { break }
+            let addition = current.addingReportingOverflow(artifact.bytes)
+            downloadBytes = artifact.bytes > 0 && !addition.overflow ? addition.partialValue : nil
+        }
+        self.init(version: manifest.bundleVersion, createdAtUTC: manifest.createdAtUTC, bytes: downloadBytes)
     }
 
     var packageDate: Date? {

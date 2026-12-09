@@ -19,7 +19,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -60,6 +59,7 @@ internal fun OnboardingScreen(
     onRecognitionEnabled: (Boolean) -> Unit,
     onIndependentRecognitionEnabled: (Boolean) -> Unit,
     onPanoramaxEnabled: (Boolean) -> Unit,
+    journalOption: @Composable () -> Unit = {},
 ) {
     val step = OnboardingPolicy.resumedStep(ui.onboardingStep, hasUsableMap)
     val decreaseThreshold = stringResource(R.string.onboarding_threshold_decrease_label)
@@ -122,6 +122,7 @@ internal fun OnboardingScreen(
                                 }
                             }
                         }
+                        journalOption()
                         SetupToggle(R.string.onboarding_audio, ui.audioAlertsEnabled, onAudioEnabled, "onboarding-audio-toggle")
                         SetupBody(R.string.onboarding_audio_body)
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -138,7 +139,7 @@ internal fun OnboardingScreen(
                     }
                     2 -> {
                         SetupBody(R.string.onboarding_dashcam_body)
-                        SetupScreenshot(R.drawable.onboarding_video_library, R.string.onboarding_video_screenshot)
+                        SetupScreenshot(R.drawable.onboarding_limit_map, R.string.onboarding_video_screenshot, focusOnControls = true)
                         SetupInfo(R.string.onboarding_dashcam_control_title, R.string.onboarding_dashcam_control_body)
                         SetupInfo(R.string.onboarding_dashcam_library_title, R.string.onboarding_dashcam_library_body)
                         SetupInfo(R.string.onboarding_dashcam_permission_title, R.string.onboarding_dashcam_permission_body)
@@ -154,7 +155,6 @@ internal fun OnboardingScreen(
                             SetupScreenshot(R.drawable.onboarding_limit_camera, R.string.onboarding_camera_limit_caption, Modifier.weight(1f))
                         }
                         SetupInfo(R.string.onboarding_source_map_title, R.string.onboarding_source_map_body)
-                        SetupInfo(R.string.onboarding_source_correction_title, R.string.onboarding_source_correction_body)
                         SetupInfo(R.string.onboarding_source_camera_title, R.string.onboarding_source_camera_body)
                         SetupBody(R.string.onboarding_independent_body)
                     }
@@ -164,7 +164,6 @@ internal fun OnboardingScreen(
                         SetupToggle(R.string.onboarding_panoramax_capture, ui.panoramaxCaptureEnabled,
                             onPanoramaxEnabled, "onboarding-panoramax-toggle")
                         SetupInfo(R.string.onboarding_panoramax_review_title, R.string.onboarding_panoramax_review_body)
-                        SetupScreenshot(R.drawable.onboarding_photo_upload, R.string.onboarding_upload_screenshot)
                         SetupInfo(R.string.onboarding_panoramax_upload_title, R.string.onboarding_panoramax_upload_body)
                         SetupBody(R.string.onboarding_finish_body)
                     }
@@ -235,7 +234,7 @@ private fun OnboardingMap(ui: ConsumerUiState, hasUsableMap: Boolean, isSyncing:
                     } else {
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth().testTag("onboarding-download-progress"), color = SetupRed)
                     }
-                    Text(ui.syncProgressDetail, color = SetupMuted)
+                    Text(bundleSyncProgressText(ui), color = SetupMuted)
                 } else {
                     Button(onClick = onDownloadMap, colors = ButtonDefaults.buttonColors(containerColor = SetupRed),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("onboarding-map-download-button")) {
@@ -287,22 +286,16 @@ private fun SetupToggle(label: Int, checked: Boolean, onChange: (Boolean) -> Uni
 }
 
 @Composable
-private fun SetupScreenshot(resource: Int, caption: Int, modifier: Modifier = Modifier) {
+private fun SetupScreenshot(resource: Int, caption: Int, modifier: Modifier = Modifier, focusOnControls: Boolean = false) {
     val painter = painterResource(resource)
     val enlargeLabel = stringResource(R.string.onboarding_expand_screenshot)
     var expanded by remember { mutableStateOf(false) }
-    val showsFullComparison = resource == R.drawable.onboarding_limit_map || resource == R.drawable.onboarding_limit_camera
-    val previewSize = if (showsFullComparison) {
-        Modifier.aspectRatio(painter.intrinsicSize.width / painter.intrinsicSize.height)
-    } else {
-        Modifier.height(280.dp)
-    }
-    // Focus library previews on their controls; the original full screenshot remains available on tap.
-    val previewAlignment = if (resource == R.drawable.onboarding_video_library) BiasAlignment(0f, -0.4f) else Alignment.Center
+    val previewSize = if (resource == R.drawable.onboarding_photo_review || focusOnControls) Modifier.height(320.dp)
+        else Modifier.aspectRatio(painter.intrinsicSize.width / painter.intrinsicSize.height)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Image(painter, contentDescription = stringResource(caption),
-            contentScale = if (showsFullComparison) ContentScale.Fit else ContentScale.Crop,
-            alignment = previewAlignment,
+            contentScale = if (focusOnControls) ContentScale.Crop else ContentScale.Fit,
+            alignment = if (focusOnControls) Alignment.BottomCenter else Alignment.Center,
             modifier = Modifier.fillMaxWidth().then(previewSize)
                 .clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = enlargeLabel) { expanded = true })
         Text(stringResource(caption), color = SetupMuted, fontSize = 13.sp, lineHeight = 18.sp)

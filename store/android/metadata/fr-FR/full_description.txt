@@ -1,5 +1,7 @@
 Roulez prudemment. Un compagnon pour votre voiture.
 
+Dans la version 1.5, vous pouvez tenir un carnet de trajets privé sur votre téléphone. Les cartes hors ligne prennent moins de place. La reconnaissance des panneaux allemands a été mise à jour. La prochaine limitation s’affiche selon les données disponibles. Retrouvez les sources et licences dans Info.
+
 YouSpeed transforme votre smartphone en assistant de conduite pour toute voiture, quel que soit son âge. Gardez les limitations en vue, écoutez les alertes et enregistrez vos trajets. Aucun système intégré au véhicule n'est nécessaire.
 
 VOYEZ LES PANNEAUX. RESTEZ ATTENTIF À LA ROUTE.
@@ -15,7 +17,7 @@ DES CARTES MÊME SANS CONNEXION CONTINUE.
 Téléchargez les cartes avant de partir. Les cartes et règles indicatives couvrent l'Allemagne, la France, la Suisse, la Belgique et les Pays-Bas.
 
 VOTRE VOITURE. VOTRE VIE PRIVÉE.
-Les fonctions de conduite ne nécessitent pas de compte. Aucun SDK publicitaire ou de suivi. Corrigez les limitations par la voix sur les appareils et dans les langues pris en charge. Vérifiez vos photos de rue avant un éventuel envoi à Panoramax.
+Les fonctions de conduite ne nécessitent pas de compte. Aucun SDK publicitaire ou de suivi. Vérifiez vos photos de rue avant un éventuel envoi à Panoramax.
 
 Configurez YouSpeed à l’arrêt. La reconnaissance peut manquer ou mal interpréter des panneaux ; sa disponibilité dépend du modèle national installé et de l’appareil. La couverture cartographique et les informations sur les sanctions varient selon le pays. Les panneaux, règles de circulation et décisions officielles font foi. YouSpeed ne garantit ni la limitation applicable ni les conséquences juridiques.
 

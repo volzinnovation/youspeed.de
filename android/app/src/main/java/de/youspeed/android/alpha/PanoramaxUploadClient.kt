@@ -5,6 +5,7 @@ import java.io.IOException
 import java.io.InterruptedIOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.SocketTimeoutException
 import java.net.URLEncoder
 import java.util.UUID
 import java.util.concurrent.Semaphore
@@ -148,7 +149,12 @@ class PanoramaxUploadClient(
     }
 
     fun createUploadSet(title: String, estimatedFileCount: Int): PanoramaxUploadSetStatus {
-        val payload = buildJsonObject { put("title", title); put("estimated_nb_files", estimatedFileCount.coerceAtLeast(1)) }
+        val payload = buildJsonObject {
+            put("title", title)
+            put("estimated_nb_files", estimatedFileCount.coerceAtLeast(1))
+            put("no_split", true)
+            put("sort_method", "time-asc")
+        }
         return PanoramaxUploadSetStatus.decode(execute(PanoramaxHttpRequest(
             "POST", "/api/upload_sets", token, "application/json", payload.toString().toByteArray(Charsets.UTF_8),
             origin = origin,
@@ -195,6 +201,7 @@ class PanoramaxUploadClient(
         fun userMessage(error: Throwable): String = when (error) {
             is PanoramaxHttpException -> "HTTP ${error.statusCode}"
             is PanoramaxProcessingTimeout -> "Panoramax is still processing this upload"
+            is SocketTimeoutException -> "Connection timed out; the last image may have reached Panoramax. Resume to continue the remaining upload."
             is InterruptedIOException, is InterruptedException -> "Upload stopped"
             is IOException -> "Connection interrupted; the last image may have reached Panoramax"
             else -> "The operation could not be completed"

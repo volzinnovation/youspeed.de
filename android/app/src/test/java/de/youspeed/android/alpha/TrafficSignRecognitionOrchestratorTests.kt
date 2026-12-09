@@ -11,6 +11,38 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TrafficSignRecognitionOrchestratorTests {
+    @Test fun collectionPhoneMatchIsFrozenAtAdmissionAndNullNeverBlocksRecognition() {
+        val harness = Harness()
+        val at = Instant.parse("2026-09-01T10:00:00Z")
+        val original = SignCollectionPhoneRoadMatch.capture("123", "bundle-a", "a".repeat(64), at.minusMillis(500), "forward", true)
+        harness.phoneRoadMatch = original
+        harness.orchestrator.submit(harness.frame("a", capturedAtNanos = 0))
+        harness.phoneRoadMatch = SignCollectionPhoneRoadMatch.capture("456", "bundle-b", "b".repeat(64), at, "reverse", false)
+        harness.backend.completeNext(TrafficSignBackendResult.Recognition(detection(), collectionCaptureAtUtc = at))
+        assertSame(original, harness.observer.outputs.single().collectionPhoneRoadMatch)
+        assertEquals("123", harness.observer.outputs.single().collectionPhoneRoadMatch?.osmWayId)
+        var forwarded: SignCollectionPhoneRoadMatch? = null
+        var forwardedAt: Instant? = null
+        var annotatedCalls = 0
+        var legacyCalls = 0
+        TrafficSignFinalizedPassageForwarder(
+            submitCollectionFrame = { _, _, _, _ -> legacyCalls++ },
+            submitAnnotatedCollectionFrame = { _, _, _, _, _, captureAt, match ->
+                annotatedCalls++; forwardedAt = captureAt; forwarded = match
+            },
+            submitFinalizedPassage = { true },
+        ).onRecognition(harness.observer.outputs.single())
+        assertSame(original, forwarded); assertEquals(at, forwardedAt)
+        assertEquals(1, annotatedCalls); assertEquals(0, legacyCalls)
+        harness.clockNanos = 1_000_000_000
+        harness.phoneRoadMatch = null
+        harness.orchestrator.submit(harness.frame("unmatched-metadata", capturedAtNanos = harness.clockNanos))
+        harness.backend.completeNext(TrafficSignBackendResult.Recognition(detection()))
+        assertEquals(2, harness.observer.outputs.size)
+        assertNull(harness.observer.outputs.last().collectionPhoneRoadMatch)
+        assertTrue(harness.observer.outputs.last().collectionDetections.isNotEmpty())
+    }
+
     @Test fun falseZoneCannotHideAValidSpeedOrReachDisplayAndPassage() {
         for (withValidSpeed in listOf(false, true)) {
             val harness = Harness(pack = twoFramePack())
@@ -33,7 +65,7 @@ class TrafficSignRecognitionOrchestratorTests {
             else assertNull(harness.orchestrator.speedOverride())
         }
     }
-    @Test fun numericOcrRunsOnceOnlyAfterSecondConfirmedSightingAndAuthorityWaitsForCompletion() {
+    @Test fun numericPrimaryPublishesBeforeDelayedOcrAndReleasesItsFrame() {
         val harness = Harness(pack = twoFramePack())
         var calls = 0
         var request: TrafficSignSupplementaryOCRRequest? = null
@@ -53,16 +85,18 @@ class TrafficSignRecognitionOrchestratorTests {
         val currentBox = NormalizedTrafficSignBoundingBox(.68, .16, .09, .13)
         val second = frame(201_000_000, "confirmed-second", detection().let { it.copy(candidate = it.candidate.copy(boundingBox = currentBox), cropQuality = .1) })
         assertEquals(1, calls)
-        assertEquals(1, harness.observer.pendingOcr.size)
-        assertEquals(1, harness.observer.outputs.size)
-        assertNull(harness.orchestrator.speedOverride())
-        assertEquals(0, second.releaseCount)
+        assertTrue(harness.observer.pendingOcr.isEmpty())
+        assertEquals(2, harness.observer.outputs.size)
+        assertEquals(30, harness.orchestrator.speedOverride()?.speedKmh)
+        assertEquals(TrafficSignSupplementaryOCRPhase.PENDING, harness.observer.outputs.last().ocrPhase)
+        assertEquals(1, second.releaseCount)
         assertEquals(currentBox, requireNotNull(request).candidate.boundingBox)
         val annotation = requireNotNull(request).annotation("bei Nässe")
         requireNotNull(finish)(annotation)
         assertEquals(1, second.releaseCount)
         assertEquals(30, harness.orchestrator.speedOverride()?.speedKmh)
         val completed = harness.observer.outputs.last()
+        assertTrue(completed.supplementaryOCROnly)
         assertEquals(TrafficSignSupplementaryOCRPhase.COMPLETED, completed.ocrPhase)
         assertEquals("bei Nässe", completed.ocrAnnotation?.rawText)
         assertNull(completed.ocrAnnotation?.window)
@@ -72,7 +106,60 @@ class TrafficSignRecognitionOrchestratorTests {
         assertEquals("confirmed-second", harness.observer.outputs.last().ocrAnnotation?.frameId)
         assertEquals(annotation.sourceObservedAt, harness.observer.outputs.last().ocrAnnotation?.sourceObservedAt)
         requireNotNull(finish)(annotation) // Duplicate SDK completion cannot publish twice.
-        assertEquals(3, harness.observer.outputs.size)
+        assertEquals(4, harness.observer.outputs.size)
+    }
+
+    @Test fun stalledPlateReadCannotBlockNewNumericAndSecondaryFrames() {
+        val harness = Harness(pack = twoFramePack())
+        var readCount = 0
+        val stalled = TrafficSignSupplementaryTextRecognition { _, _ -> readCount++ }
+        val speed60 = detection().let { it.copy(candidate = it.candidate.copy(rawClassId = "maxspeed:60",
+            semantic = TrafficSignSemantic(TrafficSignSemanticKind.MAXIMUM_SPEED, 60, "km/h"))) }
+        val secondary = detection().let { it.copy(candidate = it.candidate.copy(rawClassId = "hazard:school",
+            semantic = TrafficSignSemantic(TrafficSignSemanticKind.UNKNOWN), rawScore = .99,
+            calibratedConfidence = .99, classifierRawScore = .99,
+            boundingBox = NormalizedTrafficSignBoundingBox(.45, .15, .08, .12))) }
+        repeat(6) { index ->
+            harness.clockNanos = index * 500_000_000L
+            val frame = harness.frame("parallel-$index", capturedAtNanos = harness.clockNanos)
+            assertTrue(harness.orchestrator.submit(frame, retainWhileBusy = false))
+            val speed = if (index < 2) detection() else speed60
+            harness.backend.completeNext(TrafficSignBackendResult.Recognition(secondary,
+                displayDetections = listOf(secondary, speed), supplementaryTextRecognition = stalled))
+            assertEquals("OCR retained a completed camera frame", 1, frame.releaseCount)
+            assertTrue(harness.backend.activeFrameIds().isEmpty())
+        }
+        assertEquals("Only one bounded OCR operation may remain pending", 1, readCount)
+        assertEquals(6, harness.observer.outputs.size)
+        assertEquals(60, harness.orchestrator.speedOverride()?.speedKmh)
+        assertEquals("maxspeed:60", harness.observer.outputs.last().event.candidate?.rawClassId)
+        assertEquals("hazard:school", harness.observer.outputs.last().displayObservation?.candidate?.rawClassId)
+    }
+
+    @Test fun strongerNumericPrimaryCannotStarveSecondaryPresentationOrChangeItsSpatialOwner() {
+        val harness = Harness(pack = twoFramePack())
+        val numeric = detection().let { it.copy(candidate = it.candidate.copy(rawClassId = "maxspeed:60",
+            semantic = TrafficSignSemantic(TrafficSignSemanticKind.MAXIMUM_SPEED, 60, "km/h"),
+            rawScore = .99, calibratedConfidence = .99, classifierRawScore = .99)) }
+        val school = detection().let { it.copy(candidate = it.candidate.copy(rawClassId = "hazard:school",
+            semantic = TrafficSignSemantic(TrafficSignSemanticKind.UNKNOWN), rawScore = .94,
+            calibratedConfidence = .94, classifierRawScore = .94,
+            boundingBox = NormalizedTrafficSignBoundingBox(.45, .15, .08, .12))) }
+        val requests = mutableListOf<TrafficSignSupplementaryOCRRequest>()
+        repeat(2) { index ->
+            harness.clockNanos = index * 500_000_000L
+            assertTrue(harness.orchestrator.submit(harness.frame("strong-numeric-$index", capturedAtNanos = harness.clockNanos)))
+            harness.backend.completeNext(TrafficSignBackendResult.Recognition(numeric, displayDetections = listOf(numeric, school),
+                supplementaryTextRecognition = TrafficSignSupplementaryTextRecognition { request, _ -> requests += request }))
+        }
+        val output = harness.observer.outputs.last()
+        assertEquals(60, output.speedOverride?.speedKmh)
+        assertEquals("maxspeed:60", output.event.candidate?.rawClassId)
+        assertEquals("hazard:school", output.displayObservation?.candidate?.rawClassId)
+        val secondaryTrack = output.applicabilityDiagnostic!!.tracks.first { it.samples.last().candidate.candidateId == "strong-numeric-1:1" }
+        assertEquals(secondaryTrack.trackId, output.displayObservation?.applicabilityDecision?.trackId)
+        assertFalse(output.event.applicabilityDecision?.trackId == output.displayObservation?.applicabilityDecision?.trackId)
+        assertEquals("OCR must retain numeric-primary priority", "maxspeed:60", requests.single().candidate.rawClassId)
     }
 
     @Test fun acceptedPictogramGetsOcrAfterTwoFramesEvenWithoutNumericFusion() {
@@ -105,15 +192,15 @@ class TrafficSignRecognitionOrchestratorTests {
             harness.backend.completeNext(TrafficSignBackendResult.Recognition(detection(),
                 supplementaryTextRecognition = TrafficSignSupplementaryTextRecognition { value, done -> request = value; finish = done }))
         }
-        assertEquals(1, harness.observer.outputs.size)
+        assertEquals(2, harness.observer.outputs.size)
         harness.orchestrator.reconcileContext(harness.context, 1)
+        val before = harness.observer.outputs.toList()
         requireNotNull(finish)(requireNotNull(request).annotation("Mo-Fr"))
         assertNull(harness.orchestrator.speedOverride())
-        assertFalse(harness.observer.outputs.last().contextIsCurrent)
-        assertNull(harness.observer.outputs.last().ocrAnnotation)
+        assertEquals(before, harness.observer.outputs)
     }
 
-    @Test fun failedSingleOcrAttemptStillCompletesBeforeUnconditionalPrimaryDelivery() {
+    @Test fun failedReadsRemainBoundedAndNeverDelayNumericDelivery() {
         val harness = Harness(pack = twoFramePack())
         var calls = 0
         repeat(3) { index ->
@@ -122,12 +209,12 @@ class TrafficSignRecognitionOrchestratorTests {
             harness.backend.completeNext(TrafficSignBackendResult.Recognition(detection(),
                 supplementaryTextRecognition = TrafficSignSupplementaryTextRecognition { _, _ -> calls++; error("OCR unavailable") }))
         }
-        assertEquals(1, calls)
+        assertEquals(2, calls)
         assertEquals(TrafficSignSupplementaryOCRStatus.FAILED, harness.observer.outputs.last().ocrAnnotation?.status)
         assertEquals(30, harness.orchestrator.speedOverride()?.speedKmh)
     }
 
-    @Test fun laterClearerViewRetriesWithoutHoldingOrRepeatingPrimaryAuthority() {
+    @Test fun laterClearerViewUpdatesOnlyItsOwnSupplementaryEvidence() {
         val harness = Harness(pack = twoFramePack())
         val requests = mutableListOf<TrafficSignSupplementaryOCRRequest>()
         val completions = mutableListOf<(TrafficSignSupplementaryTextAnnotation) -> Unit>()
@@ -148,19 +235,19 @@ class TrafficSignRecognitionOrchestratorTests {
         assertEquals(2, requests.size)
         assertEquals(1, third.releaseCount)
         assertEquals(3, harness.observer.outputs.count { !it.supplementaryOCROnly })
-        assertEquals(1, harness.observer.pendingOcr.size)
+        assertTrue(harness.observer.pendingOcr.isEmpty())
         assertEquals("bei Nässe", harness.observer.outputs.last().ocrAnnotation?.rawText)
         completions[1](requests[1].annotation(null))
+        assertEquals(1, third.releaseCount)
         val refinement = harness.observer.outputs.last()
         assertTrue(refinement.supplementaryOCROnly)
-        assertNull(refinement.passageEvent)
         assertEquals("bei Nässe", refinement.ocrAnnotation?.rawText)
         assertEquals(TrafficSignSupplementaryOCRStatus.NO_TEXT, refinement.ocrAttemptAnnotation?.status)
         assertEquals(3, harness.observer.outputs.count { !it.supplementaryOCROnly })
         assertEquals(30, harness.orchestrator.speedOverride()?.speedKmh)
     }
 
-    @Test fun completedRetryForReplacedSignStillCollectsItsSourceWithoutClearingNewPresentation() {
+    @Test fun numericRetryDoesNotHoldFrameAndDuplicateCompletionCannotOverwriteReplacement() {
         val harness = Harness(pack = twoFramePack())
         val requests = mutableListOf<TrafficSignSupplementaryOCRRequest>()
         val completions = mutableListOf<(TrafficSignSupplementaryTextAnnotation) -> Unit>()
@@ -174,24 +261,18 @@ class TrafficSignRecognitionOrchestratorTests {
         completions[0](requests[0].annotation(null))
         frame(601_000_000, detection().let { it.copy(candidate = it.candidate.copy(
             boundingBox = NormalizedTrafficSignBoundingBox(.65, .1, .16, .24))) })
+        assertEquals(4,harness.observer.outputs.size)
+        val annotation=requests[1].annotation("bei Nässe")
+        completions[1](annotation)
+        val completed=harness.observer.outputs.last()
+        assertTrue(completed.supplementaryOCROnly)
+        assertEquals("frame-601000000",completed.ocrAttemptAnnotation?.frameId)
         val replacement = detection().let { it.copy(candidate = it.candidate.copy(rawClassId = "hazard:school",
             semantic = TrafficSignSemantic(TrafficSignSemanticKind.UNKNOWN))) }
         frame(1001_000_000, replacement); frame(1401_000_000, replacement)
-        completions[1](requests[1].annotation("bei Nässe"))
-        val late = harness.observer.outputs.last()
-        assertTrue(late.supplementaryOCROnly)
-        assertFalse(late.ocrPresentationUpdate)
-        assertNull(late.ocrAnnotation)
-        assertEquals("frame-601000000", late.ocrAttemptAnnotation?.frameId)
-        var authoritativeDeliveries = 0; var presentationUpdates = 0
-        val collected = mutableListOf<TrafficSignSupplementaryTextAnnotation>()
-        TrafficSignFinalizedPassageForwarder(submitRecognitionEvent = { _, _ -> authoritativeDeliveries++ },
-            submitSupplementaryText = { presentationUpdates++ }, submitSupplementaryAttempt = collected::add,
-            submitFinalizedPassage = { error("Late OCR cannot deliver a passage") }).onRecognition(late)
-        assertEquals(1, collected.size)
-        assertEquals(requests[1].frameId, collected.single().frameId)
-        assertEquals(0, authoritativeDeliveries)
-        assertEquals(0, presentationUpdates)
+        val before=harness.observer.outputs.toList()
+        completions[1](annotation)
+        assertEquals(before,harness.observer.outputs)
     }
 
     @Test fun numericOcrFollowsFusionThresholdWithoutRequiringPictogramDisplayPointNineScore() {
@@ -1167,7 +1248,10 @@ class TrafficSignRecognitionOrchestratorTests {
         assertEquals("drive-test", output.displayObservation?.driveSessionId)
         assertEquals(Instant.parse("2026-09-01T10:00:00Z"), output.displayObservation?.capturedAtUtc)
         assertEquals(TrafficSignInputSource.LIVE_FRAME, output.displayObservation?.source)
-        assertEquals(output.event.applicabilityDecision, output.displayObservation?.applicabilityDecision)
+        val displayTrack = output.applicabilityDiagnostic?.tracks?.first { it.samples.lastOrNull()?.candidate?.candidateId == "both:1" }
+        assertEquals(displayTrack?.trackId, output.displayObservation?.applicabilityDecision?.trackId)
+        assertFalse("Secondary signs cannot borrow primary spatial authority",
+            output.event.applicabilityDecision?.trackId == output.displayObservation?.applicabilityDecision?.trackId)
         assertEquals(false, output.displayObservation?.hasPrimaryFeedback)
         assertNull(output.passageEvent)
         assertNull(harness.orchestrator.speedOverride())
@@ -1193,6 +1277,88 @@ class TrafficSignRecognitionOrchestratorTests {
         assertNull(still.observer.outputs.single().displayObservation)
     }
 
+    @Test fun shadowExitWithholdingReselectsSurvivingMainlineAndPreservesRawLineage() {
+        val harness = Harness()
+        val blocked = highSideRoadDetection()
+        val mainline = mainlineDetection()
+        harness.mapFix = guardedMapFix("motorway", "motorway_link", 0)
+        harness.orchestrator.submit(harness.frame("two-signs", capturedAtNanos = 0))
+        harness.backend.completeNext(TrafficSignBackendResult.Recognition(blocked, displayDetections = listOf(blocked, mainline)))
+        val output = harness.observer.outputs.single()
+        assertEquals(TrafficSignRecognitionState.PROVISIONAL, output.event.state)
+        assertEquals(80, output.event.candidate?.semantic?.value)
+        assertNull(output.displayObservation)
+        assertEquals(listOf(blocked, mainline), output.collectionDetections)
+        assertEquals(30, output.annotationEvent?.candidate?.semantic?.value)
+        val selectedTrack = requireNotNull(output.applicabilityDiagnostic).tracks.single { it.samples.last().candidate.candidateId == "two-signs:1" }
+        assertEquals(selectedTrack.trackId, output.event.applicabilityDecision?.trackId)
+        assertNull(output.passageEvent)
+    }
+
+    @Test fun allExitCandidatesWithheldNeverBecomeAnalyzedAbsenceOrPassage() {
+        val harness = Harness()
+        repeat(3) { index ->
+            harness.clockNanos = index * 500_000_000L
+            harness.orchestrator.submit(harness.frame("before-exit-$index", capturedAtNanos = harness.clockNanos))
+            harness.backend.completeNext(TrafficSignBackendResult.Recognition(detection()))
+        }
+        assertEquals(TrafficSignRecognitionState.CONFIRMED, harness.observer.outputs.last().event.state)
+        val priorOverride = harness.orchestrator.speedOverride()
+        assertEquals(30, priorOverride?.speedKmh)
+        repeat(5) { index ->
+            harness.clockNanos = (index + 3) * 500_000_000L
+            harness.mapFix = guardedMapFix("motorway", "motorway_link", harness.clockNanos)
+            harness.orchestrator.submit(harness.frame("withheld-$index", capturedAtNanos = harness.clockNanos))
+            harness.backend.completeNext(TrafficSignBackendResult.Recognition(detection(), strongPassGeometry = true))
+        }
+        assertTrue(harness.observer.outputs.drop(3).all { it.event.state == TrafficSignRecognitionState.NO_RECOGNITION && it.event.candidate == null })
+        assertTrue(harness.observer.outputs.drop(3).all { it.displayObservation == null && it.collectionDetections.size == 1 })
+        assertTrue(harness.observer.outputs.none { it.passageEvent != null })
+        // Withholding neither creates passage nor clears an existing valid limit.
+        assertEquals(priorOverride, harness.orchestrator.speedOverride())
+    }
+
+    @Test fun shadowAccessRoadHistoryReselectsMainlineInsteadOfHigherSideRoadSign() {
+        val harness = Harness()
+        val mainline = mainlineDetection()
+        val blocked = highSideRoadDetection()
+        repeat(3) { index ->
+            harness.clockNanos = index * 500_000_000L
+            harness.mapFix = guardedMapFix("primary", "service", harness.clockNanos)
+            harness.orchestrator.submit(harness.frame("mainline-$index", capturedAtNanos = harness.clockNanos))
+            harness.backend.completeNext(TrafficSignBackendResult.Recognition(mainline))
+        }
+        harness.clockNanos = 1_500_000_000L
+        harness.mapFix = guardedMapFix("primary", "service", harness.clockNanos)
+        harness.orchestrator.submit(harness.frame("access-two-signs", capturedAtNanos = harness.clockNanos))
+        harness.backend.completeNext(TrafficSignBackendResult.Recognition(blocked, displayDetections = listOf(blocked, mainline)))
+        val output = harness.observer.outputs.last()
+        assertEquals(80, output.event.candidate?.semantic?.value)
+        assertEquals(TrafficSignRecognitionState.CONFIRMED, output.event.state)
+        assertEquals(30, output.annotationEvent?.candidate?.semantic?.value)
+        assertTrue(harness.observer.outputs.none { it.passageEvent != null })
+    }
+
+    @Test fun noWithholdingReselectsQualifiedFrameCandidatesAndPreservesRawLineage() {
+        val harness = Harness()
+        val selected = detection()
+        val other = mainlineDetection().let { it.copy(candidate = it.candidate.copy(rawScore = 0.99, calibratedConfidence = 0.99)) }
+        harness.orchestrator.submit(harness.frame("unchanged", capturedAtNanos = 0))
+        harness.backend.completeNext(TrafficSignBackendResult.Recognition(selected, displayDetections = listOf(selected, other)))
+        assertEquals(80, harness.observer.outputs.single().event.candidate?.semantic?.value)
+        assertEquals(listOf(selected, other), harness.observer.outputs.single().collectionDetections)
+    }
+
+    private fun highSideRoadDetection() = detection().let { it.copy(candidate = it.candidate.copy(rawScore = 0.99, calibratedConfidence = 0.99)) }
+    private fun mainlineDetection() = detection().let { it.copy(candidate = it.candidate.copy(rawClassId = "speed_limit_80",
+        semantic = TrafficSignSemantic(TrafficSignSemanticKind.MAXIMUM_SPEED, 80, "km/h"), rawScore = 0.85, calibratedConfidence = 0.85,
+        boundingBox = NormalizedTrafficSignBoundingBox(0.2, 0.15, 0.08, 0.12))) }
+    private fun guardedMapFix(roadClass: String, branchClass: String, nanos: Long) = TSRMapFix(
+        TSRMapGeometry("way-1", 82.0, roadClass, emptyList(),
+            listOf(TSRApplicabilityCorridor("branch", 90.0, 20.0, branchClass, true, 8.0)), emptyList(), 120),
+        Instant.parse("2026-09-01T10:00:00Z").toEpochMilli().toDouble() + nanos / 1_000_000.0,
+        5.0, 82.0, 5.0, true)
+
     private class Harness(
         val pack: TrafficSignModelPack = fixture("de-direct-pack-v1.json").readText().let(TrafficSignModelPackJson::decode),
         pathEvaluator: ((FakeFrame, TSRApplicabilityDiagnostic) -> String?)? = null,
@@ -1206,6 +1372,8 @@ class TrafficSignRecognitionOrchestratorTests {
         var contextGeneration = 0L
         var runtimeActivationEligible = true
         var conditions=TrafficSignAnalysisConditions()
+        var mapFix: TSRMapFix? = null
+        var phoneRoadMatch: SignCollectionPhoneRoadMatch? = null
         val orchestrator = TrafficSignRecognitionOrchestrator(
             modelPack = pack,
             runtimeArtifact = requireNotNull(pack.androidArtifact()),
@@ -1216,6 +1384,8 @@ class TrafficSignRecognitionOrchestratorTests {
                     contextGeneration,
                     runtimeActivationEligible,
                     driveSessionId = "drive-test",
+                    applicabilityMapFix = mapFix,
+                    collectionPhoneRoadMatch = phoneRoadMatch,
                 )
             },
             conditionsSnapshot = { conditions },

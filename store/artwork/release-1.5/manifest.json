@@ -1,0 +1,308 @@
+[
+  {
+    "path": "apple/de-DE/iphone-6.9/07-nahendes-tempolimit.png",
+    "width": 1320,
+    "height": 2868,
+    "sha256": "e879fb283efda6533ed6d1de328c67f0240d81d74037fa5a232d5295ade78491"
+  },
+  {
+    "path": "apple/de-DE/iphone-6.9/08-warnzeichen-wildwechsel.png",
+    "width": 1320,
+    "height": 2868,
+    "sha256": "f741c20b001aeaee6ae549c0db302d85d61b117d807bdf11ae5546ce28a7e05d"
+  },
+  {
+    "path": "apple/de-DE/iphone-6.9/09-zeitbeschraenkung-inaktiv.png",
+    "width": 1320,
+    "height": 2868,
+    "sha256": "c0be4a820a01615377d0e984bd8bf1f50c338d713acdd36d906a25aa8f3e11f4"
+  },
+  {
+    "path": "apple/en-US/iphone-6.9/07-nahendes-tempolimit.png",
+    "width": 1320,
+    "height": 2868,
+    "sha256": "e879fb283efda6533ed6d1de328c67f0240d81d74037fa5a232d5295ade78491"
+  },
+  {
+    "path": "apple/en-US/iphone-6.9/08-warnzeichen-wildwechsel.png",
+    "width": 1320,
+    "height": 2868,
+    "sha256": "f741c20b001aeaee6ae549c0db302d85d61b117d807bdf11ae5546ce28a7e05d"
+  },
+  {
+    "path": "apple/en-US/iphone-6.9/09-zeitbeschraenkung-inaktiv.png",
+    "width": 1320,
+    "height": 2868,
+    "sha256": "c0be4a820a01615377d0e984bd8bf1f50c338d713acdd36d906a25aa8f3e11f4"
+  },
+  {
+    "path": "apple/fr-FR/iphone-6.9/07-nahendes-tempolimit.png",
+    "width": 1320,
+    "height": 2868,
+    "sha256": "e879fb283efda6533ed6d1de328c67f0240d81d74037fa5a232d5295ade78491"
+  },
+  {
+    "path": "apple/fr-FR/iphone-6.9/08-warnzeichen-wildwechsel.png",
+    "width": 1320,
+    "height": 2868,
+    "sha256": "f741c20b001aeaee6ae549c0db302d85d61b117d807bdf11ae5546ce28a7e05d"
+  },
+  {
+    "path": "apple/fr-FR/iphone-6.9/09-zeitbeschraenkung-inaktiv.png",
+    "width": 1320,
+    "height": 2868,
+    "sha256": "c0be4a820a01615377d0e984bd8bf1f50c338d713acdd36d906a25aa8f3e11f4"
+  },
+  {
+    "path": "apple/nl-NL/iphone-6.9/07-nahendes-tempolimit.png",
+    "width": 1320,
+    "height": 2868,
+    "sha256": "e879fb283efda6533ed6d1de328c67f0240d81d74037fa5a232d5295ade78491"
+  },
+  {
+    "path": "apple/nl-NL/iphone-6.9/08-warnzeichen-wildwechsel.png",
+    "width": 1320,
+    "height": 2868,
+    "sha256": "f741c20b001aeaee6ae549c0db302d85d61b117d807bdf11ae5546ce28a7e05d"
+  },
+  {
+    "path": "apple/nl-NL/iphone-6.9/09-zeitbeschraenkung-inaktiv.png",
+    "width": 1320,
+    "height": 2868,
+    "sha256": "c0be4a820a01615377d0e984bd8bf1f50c338d713acdd36d906a25aa8f3e11f4"
+  },
+  {
+    "path": "apple/de-DE/iphone-medium/02-nahendes-tempolimit.png",
+    "width": 1206,
+    "height": 2622,
+    "sha256": "8ade359f6ba8039a835a2d9ee305e1f881952f2fe50c36d1307f37e4b79101b6"
+  },
+  {
+    "path": "apple/de-DE/iphone-medium/03-warnzeichen-wildwechsel.png",
+    "width": 1206,
+    "height": 2622,
+    "sha256": "683d637349689f22d3bc5bd0743c223aaefb6bf6773dcf053a3482319b9df356"
+  },
+  {
+    "path": "apple/de-DE/iphone-medium/04-zeitbeschraenkung-inaktiv.png",
+    "width": 1206,
+    "height": 2622,
+    "sha256": "9ffe777b7d85d90cf538619218315494348da105adca67707866418372ac1950"
+  },
+  {
+    "path": "apple/en-US/iphone-medium/02-nahendes-tempolimit.png",
+    "width": 1206,
+    "height": 2622,
+    "sha256": "8ade359f6ba8039a835a2d9ee305e1f881952f2fe50c36d1307f37e4b79101b6"
+  },
+  {
+    "path": "apple/en-US/iphone-medium/03-warnzeichen-wildwechsel.png",
+    "width": 1206,
+    "height": 2622,
+    "sha256": "461db158dc387b5de78a3d808c1ae0795f157a211367884bbfb4150008729f4b"
+  },
+  {
+    "path": "apple/en-US/iphone-medium/04-zeitbeschraenkung-inaktiv.png",
+    "width": 1206,
+    "height": 2622,
+    "sha256": "cd442f7359f7c2485e085bd4b05a039881e399f92a2356e84f10cbacc814b66b"
+  },
+  {
+    "path": "apple/fr-FR/iphone-medium/02-nahendes-tempolimit.png",
+    "width": 1206,
+    "height": 2622,
+    "sha256": "8ade359f6ba8039a835a2d9ee305e1f881952f2fe50c36d1307f37e4b79101b6"
+  },
+  {
+    "path": "apple/fr-FR/iphone-medium/03-warnzeichen-wildwechsel.png",
+    "width": 1206,
+    "height": 2622,
+    "sha256": "461db158dc387b5de78a3d808c1ae0795f157a211367884bbfb4150008729f4b"
+  },
+  {
+    "path": "apple/fr-FR/iphone-medium/04-zeitbeschraenkung-inaktiv.png",
+    "width": 1206,
+    "height": 2622,
+    "sha256": "cd442f7359f7c2485e085bd4b05a039881e399f92a2356e84f10cbacc814b66b"
+  },
+  {
+    "path": "apple/nl-NL/iphone-medium/02-nahendes-tempolimit.png",
+    "width": 1206,
+    "height": 2622,
+    "sha256": "aea65b9577a3f6558477a51c99b423b3ff3b0fc61a8f4c3dbcfb9a3608752fe3"
+  },
+  {
+    "path": "apple/nl-NL/iphone-medium/03-warnzeichen-wildwechsel.png",
+    "width": 1206,
+    "height": 2622,
+    "sha256": "461db158dc387b5de78a3d808c1ae0795f157a211367884bbfb4150008729f4b"
+  },
+  {
+    "path": "apple/nl-NL/iphone-medium/04-zeitbeschraenkung-inaktiv.png",
+    "width": 1206,
+    "height": 2622,
+    "sha256": "cd442f7359f7c2485e085bd4b05a039881e399f92a2356e84f10cbacc814b66b"
+  },
+  {
+    "path": "android/de-DE/phone-screenshots/06-nahendes-tempolimit.png",
+    "width": 1080,
+    "height": 1920,
+    "sha256": "6874cf7f13425347f6e7f89b2f2a7a6a342f4567b75121b02d50e0e9ede9232e"
+  },
+  {
+    "path": "android/de-DE/phone-screenshots/07-warnzeichen-wildwechsel.png",
+    "width": 1080,
+    "height": 1920,
+    "sha256": "5ff7813727bc36146ce0dd16a38b45e319aa865bd224363e9cd7d7f0c0352ff8"
+  },
+  {
+    "path": "android/de-DE/phone-screenshots/08-zeitbeschraenkung-inaktiv.png",
+    "width": 1080,
+    "height": 1920,
+    "sha256": "d56ca19c39cdd3ee20e4752ef55e454111a3723730346971b358c05b8fb2dcf9"
+  },
+  {
+    "path": "android/en-US/phone-screenshots/06-nahendes-tempolimit.png",
+    "width": 1080,
+    "height": 1920,
+    "sha256": "6874cf7f13425347f6e7f89b2f2a7a6a342f4567b75121b02d50e0e9ede9232e"
+  },
+  {
+    "path": "android/en-US/phone-screenshots/07-warnzeichen-wildwechsel.png",
+    "width": 1080,
+    "height": 1920,
+    "sha256": "5ff7813727bc36146ce0dd16a38b45e319aa865bd224363e9cd7d7f0c0352ff8"
+  },
+  {
+    "path": "android/en-US/phone-screenshots/08-zeitbeschraenkung-inaktiv.png",
+    "width": 1080,
+    "height": 1920,
+    "sha256": "d56ca19c39cdd3ee20e4752ef55e454111a3723730346971b358c05b8fb2dcf9"
+  },
+  {
+    "path": "android/fr-FR/phone-screenshots/06-nahendes-tempolimit.png",
+    "width": 1080,
+    "height": 1920,
+    "sha256": "6874cf7f13425347f6e7f89b2f2a7a6a342f4567b75121b02d50e0e9ede9232e"
+  },
+  {
+    "path": "android/fr-FR/phone-screenshots/07-warnzeichen-wildwechsel.png",
+    "width": 1080,
+    "height": 1920,
+    "sha256": "5ff7813727bc36146ce0dd16a38b45e319aa865bd224363e9cd7d7f0c0352ff8"
+  },
+  {
+    "path": "android/fr-FR/phone-screenshots/08-zeitbeschraenkung-inaktiv.png",
+    "width": 1080,
+    "height": 1920,
+    "sha256": "d56ca19c39cdd3ee20e4752ef55e454111a3723730346971b358c05b8fb2dcf9"
+  },
+  {
+    "path": "android/nl-NL/phone-screenshots/06-nahendes-tempolimit.png",
+    "width": 1080,
+    "height": 1920,
+    "sha256": "6874cf7f13425347f6e7f89b2f2a7a6a342f4567b75121b02d50e0e9ede9232e"
+  },
+  {
+    "path": "android/nl-NL/phone-screenshots/07-warnzeichen-wildwechsel.png",
+    "width": 1080,
+    "height": 1920,
+    "sha256": "5ff7813727bc36146ce0dd16a38b45e319aa865bd224363e9cd7d7f0c0352ff8"
+  },
+  {
+    "path": "android/nl-NL/phone-screenshots/08-zeitbeschraenkung-inaktiv.png",
+    "width": 1080,
+    "height": 1920,
+    "sha256": "d56ca19c39cdd3ee20e4752ef55e454111a3723730346971b358c05b8fb2dcf9"
+  },
+  {
+    "path": "android/es-ES/phone-screenshots/06-nahendes-tempolimit.png",
+    "width": 1080,
+    "height": 1920,
+    "sha256": "6874cf7f13425347f6e7f89b2f2a7a6a342f4567b75121b02d50e0e9ede9232e"
+  },
+  {
+    "path": "android/es-ES/phone-screenshots/07-warnzeichen-wildwechsel.png",
+    "width": 1080,
+    "height": 1920,
+    "sha256": "5ff7813727bc36146ce0dd16a38b45e319aa865bd224363e9cd7d7f0c0352ff8"
+  },
+  {
+    "path": "android/es-ES/phone-screenshots/08-zeitbeschraenkung-inaktiv.png",
+    "width": 1080,
+    "height": 1920,
+    "sha256": "d56ca19c39cdd3ee20e4752ef55e454111a3723730346971b358c05b8fb2dcf9"
+  },
+  {
+    "path": "android/it-IT/phone-screenshots/06-nahendes-tempolimit.png",
+    "width": 1080,
+    "height": 1920,
+    "sha256": "6874cf7f13425347f6e7f89b2f2a7a6a342f4567b75121b02d50e0e9ede9232e"
+  },
+  {
+    "path": "android/it-IT/phone-screenshots/07-warnzeichen-wildwechsel.png",
+    "width": 1080,
+    "height": 1920,
+    "sha256": "5ff7813727bc36146ce0dd16a38b45e319aa865bd224363e9cd7d7f0c0352ff8"
+  },
+  {
+    "path": "android/it-IT/phone-screenshots/08-zeitbeschraenkung-inaktiv.png",
+    "width": 1080,
+    "height": 1920,
+    "sha256": "d56ca19c39cdd3ee20e4752ef55e454111a3723730346971b358c05b8fb2dcf9"
+  },
+  {
+    "path": "android/pl-PL/phone-screenshots/06-nahendes-tempolimit.png",
+    "width": 1080,
+    "height": 1920,
+    "sha256": "6874cf7f13425347f6e7f89b2f2a7a6a342f4567b75121b02d50e0e9ede9232e"
+  },
+  {
+    "path": "android/pl-PL/phone-screenshots/07-warnzeichen-wildwechsel.png",
+    "width": 1080,
+    "height": 1920,
+    "sha256": "5ff7813727bc36146ce0dd16a38b45e319aa865bd224363e9cd7d7f0c0352ff8"
+  },
+  {
+    "path": "android/pl-PL/phone-screenshots/08-zeitbeschraenkung-inaktiv.png",
+    "width": 1080,
+    "height": 1920,
+    "sha256": "d56ca19c39cdd3ee20e4752ef55e454111a3723730346971b358c05b8fb2dcf9"
+  },
+  {
+    "path": "android/pt-BR/phone-screenshots/06-nahendes-tempolimit.png",
+    "width": 1080,
+    "height": 1920,
+    "sha256": "6874cf7f13425347f6e7f89b2f2a7a6a342f4567b75121b02d50e0e9ede9232e"
+  },
+  {
+    "path": "android/pt-BR/phone-screenshots/07-warnzeichen-wildwechsel.png",
+    "width": 1080,
+    "height": 1920,
+    "sha256": "5ff7813727bc36146ce0dd16a38b45e319aa865bd224363e9cd7d7f0c0352ff8"
+  },
+  {
+    "path": "android/pt-BR/phone-screenshots/08-zeitbeschraenkung-inaktiv.png",
+    "width": 1080,
+    "height": 1920,
+    "sha256": "d56ca19c39cdd3ee20e4752ef55e454111a3723730346971b358c05b8fb2dcf9"
+  },
+  {
+    "path": "android/sv-SE/phone-screenshots/06-nahendes-tempolimit.png",
+    "width": 1080,
+    "height": 1920,
+    "sha256": "6874cf7f13425347f6e7f89b2f2a7a6a342f4567b75121b02d50e0e9ede9232e"
+  },
+  {
+    "path": "android/sv-SE/phone-screenshots/07-warnzeichen-wildwechsel.png",
+    "width": 1080,
+    "height": 1920,
+    "sha256": "5ff7813727bc36146ce0dd16a38b45e319aa865bd224363e9cd7d7f0c0352ff8"
+  },
+  {
+    "path": "android/sv-SE/phone-screenshots/08-zeitbeschraenkung-inaktiv.png",
+    "width": 1080,
+    "height": 1920,
+    "sha256": "d56ca19c39cdd3ee20e4752ef55e454111a3723730346971b358c05b8fb2dcf9"
+  }
+]

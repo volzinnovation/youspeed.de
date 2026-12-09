@@ -1,3 +1,5 @@
+import hashlib
+import importlib.util
 import json
 import sqlite3
 import subprocess
@@ -140,6 +142,9 @@ class SpatialiteV3V4PipelineTests(unittest.TestCase):
               <node id='702' lat='49.0495' lon='8.0515'>
                 <tag k='traffic_sign' v='DE:311'/>
               </node>
+              <node id='801' lat='49.0700' lon='8.0700'/>
+              <node id='802' lat='49.0700' lon='8.0720'/>
+              <node id='803' lat='49.0700' lon='8.0740'/>
 
               <way id='100'>
                 <nd ref='1'/>
@@ -172,6 +177,18 @@ class SpatialiteV3V4PipelineTests(unittest.TestCase):
                 <tag k='highway' v='secondary'/>
                 <tag k='tunnel' v='yes'/>
                 <tag k='location' v='underground'/>
+              </way>
+              <way id='110'>
+                <nd ref='801'/>
+                <nd ref='802'/>
+                <tag k='highway' v='secondary'/>
+                <tag k='maxspeed' v='70'/>
+              </way>
+              <way id='111'>
+                <nd ref='802'/>
+                <nd ref='803'/>
+                <tag k='highway' v='secondary'/>
+                <tag k='maxspeed' v='50'/>
               </way>
               <way id='200'>
                 <nd ref='7'/>
@@ -206,6 +223,13 @@ class SpatialiteV3V4PipelineTests(unittest.TestCase):
                 <tag k='residential' v='yes'/>
                 <tag k='name' v='Teststadt Residential Zone'/>
               </way>
+              <relation id='900'>
+                <member type='way' ref='110' role=''/>
+                <member type='way' ref='111' role=''/>
+                <tag k='type' v='route'/>
+                <tag k='route' v='road'/>
+                <tag k='ref' v='L 9'/>
+              </relation>
             </osm>
             """
         )
@@ -247,6 +271,91 @@ class SpatialiteV3V4PipelineTests(unittest.TestCase):
             args.extend(["--distance-mode", distance_mode])
         result = run_cmd(args)
         return result, json.loads(result.stdout)
+
+    @unittest.skipUnless(importlib.util.find_spec("shapely"), "complete settlement build requires Shapely >= 2")
+    def test_complete_v3_build_passes_current_testing_readiness(self):
+        complete_db = self.tmpdir / "complete_v3.sqlite"
+        report_path = self.tmpdir / "complete_v3.readiness.json"
+        run_cmd([
+            sys.executable, str(BUILD_V3), "--v1-dist", str(self.dist_v1),
+            "--out-db", str(complete_db), "--input-pbf", str(self.input_osm),
+            "--country-code", "DE", "--build-settlement-context", "--build-way-links",
+            "--way-links-schema", "detailed", "--corridor-mode", "paired",
+        ])
+        run_cmd([
+            sys.executable, str(REPO_ROOT / "scripts/map/validate_v3_testing_bundle.py"),
+            "--db", str(complete_db), "--require-settlement", "--out-json", str(report_path),
+        ])
+        report = json.loads(report_path.read_text())
+        self.assertTrue(report["ready"], report["errors"])
+        self.assertEqual(report["metadata"]["road_geometry_policy"], "source_vertices_v1")
+        self.assertEqual(report["metadata"]["way_links_mode"], "shared_endpoint_detailed")
+        self.assertEqual(report["metadata"]["motorway_exit_approach_version"], "1")
+
+    def test_runtime_requires_inventory_before_replacing_an_existing_database(self):
+        existing = self.tmpdir / "runtime_missing_inventory.sqlite"
+        existing.write_bytes(b"preserve-existing-output")
+        result = run_cmd([
+            sys.executable, str(BUILD_V3), "--v1-dist", str(self.dist_v1),
+            "--out-db", str(existing), "--build-traffic-sign-runtime",
+        ], check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("requires --traffic-sign-geojson", result.stderr)
+        self.assertEqual(existing.read_bytes(), b"preserve-existing-output")
+
+    def test_lookahead_bundle_can_be_built_without_a_sign_feed(self):
+        db_path = self.tmpdir / "lookahead.sqlite"
+        report = self.tmpdir / "lookahead.json"
+        snapshot = hashlib.sha256(self.input_osm.read_bytes()).hexdigest()
+        run_cmd([
+            sys.executable, str(BUILD_V3), "--v1-dist", str(self.dist_v1),
+            "--out-db", str(db_path), "--input-pbf", str(self.input_osm), "--build-upcoming-path",
+            "--disk-backed-build",
+        ])
+        run_cmd([
+            sys.executable, str(REPO_ROOT / "scripts/map/validate_upcoming_path.py"),
+            "--db", str(db_path), "--report", str(report), "--require",
+        ])
+        with sqlite3.connect(db_path) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM traffic_sign_runtime").fetchone(), (0,))
+            self.assertEqual(db.execute("SELECT count(*) FROM traffic_sign_way_rule").fetchone(), (0,))
+            self.assertEqual(db.execute("SELECT value FROM upcoming_path_capability WHERE key='road_snapshot_sha256'").fetchone(), (snapshot,))
+            boundary = db.execute("""
+                SELECT next.way_id, speed.raw_value, speed.source_snapshot
+                FROM upcoming_path_segment current
+                JOIN upcoming_path_successor successor ON successor.from_segment_id=current.segment_id
+                JOIN upcoming_path_segment next ON next.segment_id=successor.to_segment_id
+                JOIN way_continuity_membership a ON a.way_id=current.way_id
+                JOIN way_continuity_membership b ON b.way_id=next.way_id AND b.continuity_group_id=a.continuity_group_id
+                JOIN road_speed_source_tag speed ON speed.way_id=next.way_id AND speed.key='maxspeed'
+                WHERE current.way_id=110 AND current.direction=1 AND successor.status='certified'
+                  AND a.continuity_kind='route_relation_connected'
+            """).fetchall()
+            self.assertEqual(boundary, [(111, "50", snapshot)])
+
+    @unittest.skipUnless(importlib.util.find_spec("openlr"), "optional traffic-sign build requires openlr")
+    def test_optional_inventory_runtime_is_built_after_the_road_tables(self):
+        runtime_db = self.tmpdir / "runtime_overlay.sqlite"
+        inventory = self.tmpdir / "inventory.geojson"
+        inventory.write_text(json.dumps({"type": "FeatureCollection", "numberReturned": 1, "features": [{
+            "type": "Feature", "geometry": {"type": "Point", "coordinates": [8.031, 49.03]},
+            "properties": {"GruppenID": "00000000-0000-0000-0000-000000000001",
+                           "StandortID": "00000000-0000-0000-0000-000000000002",
+                           "Verkehrszeichennummer": "DE:274-30"},
+        }]}))
+        run_cmd([
+            sys.executable, str(BUILD_V3), "--v1-dist", str(self.dist_v1),
+            "--out-db", str(runtime_db), "--traffic-sign-geojson", str(inventory),
+            "--build-traffic-sign-runtime", "--input-pbf", str(self.input_osm), "--build-upcoming-path",
+        ])
+        with sqlite3.connect(runtime_db) as db:
+            self.assertEqual(db.execute("SELECT value FROM traffic_sign_capability WHERE key='version'").fetchone()[0], "1")
+            self.assertEqual(db.execute("SELECT count(*) FROM traffic_sign_runtime").fetchone()[0], 1)
+            # A raw point with no decoded directed OpenLR link is never promoted
+            # to a speed action merely because a source speed number exists.
+            self.assertEqual(db.execute("SELECT count(*) FROM traffic_sign_way_rule").fetchone()[0], 0)
+            self.assertEqual(db.execute("SELECT status FROM traffic_sign_association").fetchone()[0], "missing_openlr")
+            self.assertEqual(db.execute("SELECT value FROM upcoming_path_capability WHERE key='completeness'").fetchone(), ("complete",))
 
     def test_build_outputs_databases(self):
         self.assertTrue(self.db_v3.exists())

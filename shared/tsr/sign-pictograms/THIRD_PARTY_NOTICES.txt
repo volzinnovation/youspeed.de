@@ -3,6 +3,17 @@ GERMAN TRAFFIC-SIGN PICTOGRAMS
 Source: Wikimedia Commons originals selected from the German sign plate:
 https://de.wikipedia.org/wiki/Bildtafel_der_Verkehrszeichen_in_der_Bundesrepublik_Deutschland_seit_2017
 Reviewed and retrieved: 2026-09-10.
+Six additional BW inventory reference variants retrieved: 2026-10-21;
+DE:101-15, DE:156-10, DE:223.1-50, DE:325.1, DE:325.2 and DE:460-20.
+Their individual source revisions and hashes are retained in national/DE/manifest.json.
+42 exact German inventory variants added 2026-11-11 from the same Commons
+source. This includes sidewalk parking (DE:315), actual mass and dimensions
+(DE:262–266), minimum distance (DE:273), one-way arrows (DE:220), separated
+paths (DE:241) and permeable dead ends (DE:357).
+
+Six official examples added 2026-11-26: DE:101-10, DE:101-12, DE:101-13,
+DE:110-12, DE:365-65 and DE:365-67. The source pages, federal catalogue
+pages and SVG/PNG hashes are recorded in national/DE/manifest.json.
 
 Each selected image is declared Public domain by its Commons file description,
 under German copyright law, § 5(1) UrhG, as an official-work traffic-sign image.
@@ -10,17 +21,25 @@ Attribution is not required according to the selected files' Commons metadata.
 Legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
 
 The individual file pages, permanent page revisions, original download URLs,
-artists and source credits are recorded in manifest.json. We retain these
+artists and source credits are recorded in national/DE/manifest.json. We retain these
 credits voluntarily. Principal digitization contributors include Mediatus,
 Andreas 06 and D0ktorz; consult the manifest for each image's exact credit.
 
 Original SVG files are unchanged. PNGs were rasterized from those SVGs, with
 Commons PNG renditions used for the two renderer exceptions recorded in the
 manifest, and fitted within 256 by 256 pixels, preserving proportions and transparency.
-Image metadata was stripped. Original and rendition hashes are in manifest.json.
+Image metadata was stripped. Original and rendition hashes are in national/DE/manifest.json.
 
 The licenses of the models, datasets, software and Wikipedia article text are
 separate from the image status stated here. No endorsement is implied.
+
+The Inspector reference schematic de-262.png represents an unknown weight
+limit. Its editable artwork is national/DE/sources/de-262.svg. It is outside the
+official mobile sign-artwork catalog.
+
+Survey’s synthetic 25 km/h illustration uses Mediatus’s official Zeichen 274-20
+face and digit 2 along with the digit 5 from Zeichen 274-5. The SVG and PNG live
+in national/DE and are identified and hashed in survey-class-artwork-v1.json.
 
 ================================================================================
 
@@ -200,3 +219,34 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+2026-11-09 additions for the expanded DE candidate vocabulary:
+- DE:224: https://commons.wikimedia.org/wiki/File:Zeichen_224.svg
+  SanAndreas; authentic RAL colours by Mediatus.
+- DE:274-90: https://commons.wikimedia.org/wiki/File:Zeichen_274-90_-_Zul%C3%A4ssige_H%C3%B6chstgeschwindigkeit,_StVO_2017.svg
+  Mediatus.
+Both are public-domain German official-work renditions (§ 5(1) UrhG).
+Original SVG bytes are unmodified; PNG conversion uses ImageMagick 7.1.2-31.
+Full source revision, upload, authorship and byte hashes are in national/DE/manifest.json.
+No generic supplementary-plate artwork is supplied: a specific plate would
+incorrectly imply content that this visual-family classifier cannot establish.
+
+2026-11-09 requested exact curve-board reference:
+- DE:625-20: https://commons.wikimedia.org/wiki/File:Zeichen_625-20_-_Richtungstafel_in_Kurven_(Aufstellung_links),_500x500;_StVO_1992.svg
+  Mediatus, vectorized after official Bundesverkehrsministerium specifications.
+  Public domain: PD-GermanGov / PD-VzKat, § 5(1) UrhG.
+  Unmodified SVG; transparent PNG conversion with ImageMagick 7.1.2-31.
+  Current official meaning: right-pointing curve direction board, 500 × 500 mm.
+  The historical filename describes left-side placement, not arrow direction.
+
+SYNSET SIGNSET GERMANY DISPLAY EXAMPLES
+
+The images named png/synset-*.png are adapted from Synset Signset Germany
+© 2024 Fraunhofer IOSB, Fraunhofer IPA and Karlsruhe Institute of Technology.
+Authors: Anne Sielemann, Lena Loercher, Max-Lion Schumacher, Stefan Wolf,
+Masoud Roschani, Jens Ziehn and Juergen Beyerer.
+Source: https://synset.de/datasets/synset-signset-ger/
+License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Included source IDs: 56, 60, 62, 64, 66, 89, 92, 157, 170, 180, 198, 199, 209.
+Individual image URLs are recorded in source-crosswalk-v1.json under synset.DE.
+Images were cropped to their visible bounds, resized and saved as transparent PNGs.

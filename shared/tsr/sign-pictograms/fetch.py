@@ -113,7 +113,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fetch", action="store_true", help="Restore missing pinned assets")
     args = parser.parse_args()
-    manifest = json.loads((BASE / "manifest.json").read_text())
+    manifest = json.loads((BASE / "national/DE/manifest.json").read_text())
     magick = shutil.which("magick")
     if args.fetch:
         if not magick:

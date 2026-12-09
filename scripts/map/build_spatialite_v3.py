@@ -1101,6 +1101,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--v1-dist", required=True, help="Path to mapdata/dist/<region>")
     parser.add_argument("--out-db", required=True, help="Output SQLite database path")
     parser.add_argument("--input-pbf", help="Optional source PBF to build exact city polygon tables")
+    parser.add_argument("--traffic-sign-geojson", type=Path, help="Optional MobiData BW source inventory; directed interpretation requires --build-traffic-sign-runtime")
+    parser.add_argument("--approved-sign-groups", type=Path, help="Inspector JSON or legacy SQLite sign-group snapshot")
+    parser.add_argument("--approved-sign-coverage", type=Path, help="Coverage .poly of the target bundle")
+    parser.add_argument("--build-traffic-sign-runtime", action="store_true", help="Build optional directed traffic-sign runtime overlay; requires --traffic-sign-geojson and its decoder dependencies")
+    parser.add_argument("--build-upcoming-path", action="store_true", help="Build source-node lookahead from --input-pbf, including without a sign inventory")
+    parser.add_argument("--disk-backed-build", action="store_true", help="Use disk-backed temporary tables and OSM node locations for large extracts")
     parser.add_argument("--build-settlement-context", action="store_true", help="Build opt-in directed settlement context from original PBF")
     parser.add_argument("--country-code", default="DE", help="Two-letter ISO country code for settlement context")
     parser.add_argument("--settlement-geometry-tolerance-m", type=float, default=2.0, help="Metric topology-preserving polygon simplification tolerance")
@@ -1131,11 +1137,31 @@ def parse_args() -> argparse.Namespace:
         default="none",
         help="Corridor precompute mode (requires detailed way-links for paired; default: none)",
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+    if bool(args.approved_sign_groups) != bool(args.approved_sign_coverage):
+        parser.error("--approved-sign-groups and --approved-sign-coverage are required together")
+    return args
 
 
 def main() -> int:
     args = parse_args()
+    if args.build_upcoming_path and not args.input_pbf:
+        print("--build-upcoming-path requires --input-pbf", file=sys.stderr)
+        return 1
+    if args.build_traffic_sign_runtime:
+        if not args.traffic_sign_geojson:
+            print("--build-traffic-sign-runtime requires --traffic-sign-geojson", file=sys.stderr)
+            return 1
+        try:
+            import openlr
+            if not callable(openlr.binary_decode):
+                raise ImportError("openlr.binary_decode is unavailable")
+        except (ImportError, AttributeError) as exc:
+            print(f"Traffic-sign runtime requires requirements-sign-inventory.txt: {exc}", file=sys.stderr)
+            return 1
+    if args.traffic_sign_geojson:
+        from traffic_sign_inventory import parse_snapshot
+        parse_snapshot(args.traffic_sign_geojson)
     v1_dist = Path(args.v1_dist)
     out_db = Path(args.out_db)
     try:
@@ -1177,6 +1203,7 @@ def main() -> int:
     if input_pbf and osmium is None:
         print("pyosmium is required to build exact city polygon tables", file=sys.stderr)
         return 1
+    location_index = "sparse_file_array" if args.disk_backed_build else "flex_mem"
 
     if args.build_settlement_context:
         if input_pbf is None:
@@ -1203,9 +1230,9 @@ def main() -> int:
         out_db.unlink()
 
     conn = sqlite3.connect(str(out_db))
-    conn.execute("PRAGMA journal_mode=MEMORY")
+    conn.execute("PRAGMA journal_mode=DELETE" if args.disk_backed_build else "PRAGMA journal_mode=MEMORY")
     conn.execute("PRAGMA synchronous=OFF")
-    conn.execute("PRAGMA temp_store=MEMORY")
+    conn.execute("PRAGMA temp_store=FILE" if args.disk_backed_build else "PRAGMA temp_store=MEMORY")
     conn.execute("PRAGMA cache_size=-200000")
 
     backend = _try_load_spatialite(conn)
@@ -1847,6 +1874,7 @@ def main() -> int:
         )
         conn.commit()
 
+    del areas, areas_payload
     conn.execute("CREATE INDEX idx_areas_place_admin ON areas(place, admin_level, boundary)")
 
     city_stats = {
@@ -1865,7 +1893,7 @@ def main() -> int:
             progress_every=args.progress_every,
             label_admin_levels=set(city_boundary_admin_levels),
         )
-        extractor.apply_file(str(input_pbf), locations=True)
+        extractor.apply_file(str(input_pbf), locations=True, idx=location_index)
         _insert_city_rows(conn, extractor, args.batch_size)
         city_stats = {
             "city_boundaries": int(extractor.stats["city_boundaries"]),
@@ -1874,6 +1902,7 @@ def main() -> int:
             "city_tile_fallback_boundaries": int(extractor.stats["city_tile_fallback_boundaries"]),
             "city_places": int(extractor.stats["city_places"]),
         }
+        del extractor
 
     if city_stats["city_places"] == 0:
         city_stats["city_places"] = _populate_city_context_from_areas(conn, args.batch_size)
@@ -1893,11 +1922,40 @@ def main() -> int:
     ):
         conn.execute("INSERT OR REPLACE INTO metadata(key, value) VALUES(?, ?)", (key, value))
 
+    from build_traffic_sign_runtime import road_snapshot_sha256
+    from conditional_speed_rules import build as build_conditional_speed_rules
+    road_sha = road_snapshot_sha256(input_pbf) if input_pbf else ""
+    conditional_rules = build_conditional_speed_rules(conn, ways_meta, road_sha)
+    print(f"Conditional road-speed rules: {conditional_rules}", file=sys.stderr)
+
     if args.build_settlement_context:
         settlement_metadata = build_settlement_context(
-            conn, input_pbf, country_code, args.settlement_geometry_tolerance_m
+            conn, input_pbf, country_code, args.settlement_geometry_tolerance_m, location_index=location_index
         )
         print(f"Settlement context: {settlement_metadata}", file=sys.stderr)
+
+    if args.traffic_sign_geojson:
+        from traffic_sign_inventory import import_inventory
+        inventory = import_inventory(conn, args.traffic_sign_geojson)
+        print(f"Traffic-sign inventory: {inventory}", file=sys.stderr)
+    if args.build_traffic_sign_runtime:
+        from build_traffic_sign_runtime import build_runtime
+        runtime = build_runtime(conn, v1_dist / "ways.meta")
+        print(f"Traffic-sign runtime: {runtime}", file=sys.stderr)
+    elif args.build_upcoming_path:
+        from build_traffic_sign_runtime import build_road_context
+        build_road_context(conn, ways_meta, road_sha)
+    if args.approved_sign_groups:
+        from approved_sign_groups import import_approved, read_approved
+        region = v1_dist.name
+        rows = read_approved(args.approved_sign_groups, region)
+        accepted = import_approved(conn, rows, args.approved_sign_coverage)
+        print(f"Inspector sign groups for {region}: {accepted}", file=sys.stderr)
+
+    if args.build_upcoming_path:
+        from build_upcoming_path import build as build_upcoming_path
+        upcoming_path = build_upcoming_path(conn, input_pbf, location_index=location_index)
+        print(f"Upcoming path: {upcoming_path}", file=sys.stderr)
 
     conn.commit()
     conn.close()

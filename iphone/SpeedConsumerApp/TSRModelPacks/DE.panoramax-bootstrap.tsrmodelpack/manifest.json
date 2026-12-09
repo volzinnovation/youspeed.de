@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "pack_id": "de-panoramax-bootstrap-live-v1",
+  "pack_id": "de-streetshots-d4-s1-v1",
   "countries": [
     "DE"
   ],
@@ -24,8 +24,8 @@
   },
   "calibration": {
     "kind": "none",
-    "revision": "uncalibrated-published-panoramax-bootstrap-v1",
-    "dataset_sha256": "0a7cc5895afd76a4dc98e70efc9421ae82a6f580e6d60da3904911155e424853",
+    "revision": "uncalibrated-de-d4-s1-v1",
+    "dataset_sha256": "50a15cd907345f35ba8046d94de1524451bca5ce9e4d43e994d28aa4a6e74d94",
     "calibrated": false,
     "runtime_output": "raw_score"
   },
@@ -111,48 +111,8 @@
       }
     },
     {
-      "class_id": "arrow_u_turn",
-      "label": "arrow_u_turn",
-      "threshold": 0.7,
-      "semantic": {
-        "kind": "unknown"
-      }
-    },
-    {
       "class_id": "bad",
       "label": "bad",
-      "threshold": 0.7,
-      "semantic": {
-        "kind": "unknown"
-      }
-    },
-    {
-      "class_id": "bad:back",
-      "label": "bad:back",
-      "threshold": 0.7,
-      "semantic": {
-        "kind": "unknown"
-      }
-    },
-    {
-      "class_id": "bad:buildings",
-      "label": "bad:buildings",
-      "threshold": 0.7,
-      "semantic": {
-        "kind": "unknown"
-      }
-    },
-    {
-      "class_id": "bad:round",
-      "label": "bad:round",
-      "threshold": 0.7,
-      "semantic": {
-        "kind": "unknown"
-      }
-    },
-    {
-      "class_id": "bad:windows",
-      "label": "bad:windows",
       "threshold": 0.7,
       "semantic": {
         "kind": "unknown"
@@ -177,14 +137,6 @@
     {
       "class_id": "bus:start",
       "label": "bus:start",
-      "threshold": 0.7,
-      "semantic": {
-        "kind": "unknown"
-      }
-    },
-    {
-      "class_id": "exit",
-      "label": "exit",
       "threshold": 0.7,
       "semantic": {
         "kind": "unknown"
@@ -303,14 +255,6 @@
       }
     },
     {
-      "class_id": "hazard:level_crossing",
-      "label": "hazard:level_crossing",
-      "threshold": 0.7,
-      "semantic": {
-        "kind": "unknown"
-      }
-    },
-    {
       "class_id": "hazard:moving_bridge",
       "label": "hazard:moving_bridge",
       "threshold": 0.7,
@@ -407,24 +351,8 @@
       }
     },
     {
-      "class_id": "hazard:traffic_signal",
-      "label": "hazard:traffic_signal",
-      "threshold": 0.7,
-      "semantic": {
-        "kind": "unknown"
-      }
-    },
-    {
       "class_id": "hazard:train",
       "label": "hazard:train",
-      "threshold": 0.7,
-      "semantic": {
-        "kind": "unknown"
-      }
-    },
-    {
-      "class_id": "hazard:train2",
-      "label": "hazard:train2",
       "threshold": 0.7,
       "semantic": {
         "kind": "unknown"
@@ -465,14 +393,6 @@
     {
       "class_id": "horse:start",
       "label": "horse:start",
-      "threshold": 0.7,
-      "semantic": {
-        "kind": "unknown"
-      }
-    },
-    {
-      "class_id": "lanes",
-      "label": "lanes",
       "threshold": 0.7,
       "semantic": {
         "kind": "unknown"
@@ -548,16 +468,6 @@
       "semantic": {
         "kind": "maximum_speed",
         "value": 20,
-        "unit": "km/h"
-      },
-      "threshold": 0.7
-    },
-    {
-      "class_id": "maxspeed:25",
-      "label": "Maximum speed 25 km/h",
-      "semantic": {
-        "kind": "maximum_speed",
-        "value": 25,
         "unit": "km/h"
       },
       "threshold": 0.7
@@ -681,30 +591,6 @@
       }
     },
     {
-      "class_id": "no:end",
-      "label": "End of route-specific speed and overtaking restrictions",
-      "semantic": {
-        "kind": "restriction_end"
-      },
-      "threshold": 0.7
-    },
-    {
-      "class_id": "no:other",
-      "label": "no:other",
-      "threshold": 0.7,
-      "semantic": {
-        "kind": "unknown"
-      }
-    },
-    {
-      "class_id": "no:other:dog",
-      "label": "no:other:dog",
-      "threshold": 0.7,
-      "semantic": {
-        "kind": "unknown"
-      }
-    },
-    {
       "class_id": "no_bicycle",
       "label": "no_bicycle",
       "threshold": 0.7,
@@ -723,14 +609,6 @@
     {
       "class_id": "no_car",
       "label": "no_car",
-      "threshold": 0.7,
-      "semantic": {
-        "kind": "unknown"
-      }
-    },
-    {
-      "class_id": "no_car_bicycle",
-      "label": "no_car_bicycle",
       "threshold": 0.7,
       "semantic": {
         "kind": "unknown"
@@ -881,14 +759,6 @@
       }
     },
     {
-      "class_id": "other",
-      "label": "other",
-      "threshold": 0.7,
-      "semantic": {
-        "kind": "unknown"
-      }
-    },
-    {
       "class_id": "other:charging",
       "label": "other:charging",
       "threshold": 0.7,
@@ -897,72 +767,8 @@
       }
     },
     {
-      "class_id": "other:motorhome",
-      "label": "other:motorhome",
-      "threshold": 0.7,
-      "semantic": {
-        "kind": "unknown"
-      }
-    },
-    {
-      "class_id": "other:multi",
-      "label": "other:multi",
-      "threshold": 0.7,
-      "semantic": {
-        "kind": "unknown"
-      }
-    },
-    {
-      "class_id": "park_ride",
-      "label": "park_ride",
-      "threshold": 0.7,
-      "semantic": {
-        "kind": "unknown"
-      }
-    },
-    {
       "class_id": "parking",
       "label": "parking",
-      "threshold": 0.7,
-      "semantic": {
-        "kind": "unknown"
-      }
-    },
-    {
-      "class_id": "parking:covered",
-      "label": "parking:covered",
-      "threshold": 0.7,
-      "semantic": {
-        "kind": "unknown"
-      }
-    },
-    {
-      "class_id": "parking:disabled",
-      "label": "parking:disabled",
-      "threshold": 0.7,
-      "semantic": {
-        "kind": "unknown"
-      }
-    },
-    {
-      "class_id": "parking:pedestrian",
-      "label": "parking:pedestrian",
-      "threshold": 0.7,
-      "semantic": {
-        "kind": "unknown"
-      }
-    },
-    {
-      "class_id": "parking:perpendicular",
-      "label": "parking:perpendicular",
-      "threshold": 0.7,
-      "semantic": {
-        "kind": "unknown"
-      }
-    },
-    {
-      "class_id": "parking:sidewalk",
-      "label": "parking:sidewalk",
       "threshold": 0.7,
       "semantic": {
         "kind": "unknown"
@@ -1132,14 +938,77 @@
         "kind": "pedestrian_zone_start"
       },
       "threshold": 0.7
+    },
+    {
+      "class_id": "city:start",
+      "label": "Start of built-up area",
+      "semantic": {
+        "kind": "city_entry"
+      },
+      "threshold": 0.7
+    },
+    {
+      "class_id": "city:end",
+      "label": "End of built-up area",
+      "semantic": {
+        "kind": "city_exit"
+      },
+      "threshold": 0.7
+    },
+    {
+      "class_id": "bus:stop",
+      "label": "Bus stop",
+      "semantic": {
+        "kind": "unknown"
+      },
+      "threshold": 0.7
+    },
+    {
+      "class_id": "supplementary:plate",
+      "label": "Supplementary plate (content unresolved)",
+      "semantic": {
+        "kind": "unknown"
+      },
+      "threshold": 0.7,
+      "sign_role": "supplementary_plate",
+      "restriction": {
+        "kind": "unknown",
+        "normalized_value": "unresolved"
+      }
+    },
+    {
+      "class_id": "maxspeed:90",
+      "label": "Maximum speed 90 km/h",
+      "semantic": {
+        "kind": "maximum_speed",
+        "value": 90,
+        "unit": "km/h"
+      },
+      "threshold": 0.7
+    },
+    {
+      "class_id": "DE:325.1",
+      "label": "Start of traffic-calmed area",
+      "semantic": {
+        "kind": "unknown"
+      },
+      "threshold": 0.7
+    },
+    {
+      "class_id": "DE:325.2",
+      "label": "End of traffic-calmed area",
+      "semantic": {
+        "kind": "unknown"
+      },
+      "threshold": 0.7
     }
   ],
   "detector": {
-    "component_id": "sgblur-yolo11n-panoramax-169451970702aca0",
+    "component_id": "streetshots-d4",
     "source_checkpoint": {
-      "uri": "https://github.com/cquest/sgblur/blob/169451970702aca0dde9ff3106dba0f67e0b88a8/models/yolo11n_panoramax.pt",
-      "revision": "169451970702aca0dde9ff3106dba0f67e0b88a8",
-      "sha256": "698a70566938d25c3c1eaa49b89fc176fe2f3a20631a9a01fa56035613c7972a"
+      "uri": "https://huggingface.co/loffenauer/streetshots/blob/46738930baa38f0754515758047a09e6e28688ee/detector/d4/artifacts/d4.pt",
+      "revision": "46738930baa38f0754515758047a09e6e28688ee",
+      "sha256": "f02bf99483c5ad2b79f254b1623b18593ed780c8f3c2df7051331633bb1a2a36"
     },
     "artifacts": [
       {
@@ -1154,69 +1023,71 @@
           1024
         ],
         "output_schema": "vision_recognized_objects_v1",
-        "path": "yolo11n_panoramax.mlmodelc",
-        "sha256": "2834e2b7647c82cd4ded310f0e7ff163d3af54c0762c22a51495915e0811af54",
-        "source_checkpoint_sha256": "698a70566938d25c3c1eaa49b89fc176fe2f3a20631a9a01fa56035613c7972a",
+        "path": "d4.mlmodelc",
+        "sha256": "73a2818194be58673ba63fa7c92f6c12f9d0ef046f39649bd97d89e65578c026",
+        "source_checkpoint_sha256": "f02bf99483c5ad2b79f254b1623b18593ed780c8f3c2df7051331633bb1a2a36",
         "exporter": {
           "name": "ultralytics+coremltools",
           "version": "8.4.56+9.0",
-          "configuration": "imgsz=1024,batch=1,half=true,nms=true"
+          "configuration": "imgsz=1024,batch=1,half=true,end2end=false,nms=true,iou=0.45,conf=0.25"
         },
-        "calibration_dataset_sha256": "0a7cc5895afd76a4dc98e70efc9421ae82a6f580e6d60da3904911155e424853",
+        "calibration_dataset_sha256": "92904946d4869ebd0baa4aad3200e4dfea4b4b77bbb6129c6fc260e1900b2089",
         "parity": {
-          "tolerance": 0.05,
-          "measured_max_abs_difference": 0.014436870813369751,
-          "passed": true
+          "passed": true,
+          "tolerance": 0.005,
+          "measured_max_abs_difference": 0.000991225242614746
         }
       }
     ]
   },
   "classifier": {
-    "component_id": "panoramax-classify-de-road-signs-5360aa6f4ef6c7b1",
+    "component_id": "streetshots-s1-de96",
     "source_checkpoint": {
-      "uri": "https://huggingface.co/Panoramax/classify_de_road_signs/blob/5360aa6f4ef6c7b1998044b18d00b4d0b1a5a790/classify_de_road_signs.pt",
-      "revision": "5360aa6f4ef6c7b1998044b18d00b4d0b1a5a790",
-      "sha256": "f8277a3790fd3357b3ca31a086c7dc9f365785c7fa44bfd3b5c68834555699c7"
+      "uri": "https://huggingface.co/loffenauer/streetshots/blob/46738930baa38f0754515758047a09e6e28688ee/classificator/s1/DE/artifacts/s1-de96.pth",
+      "revision": "46738930baa38f0754515758047a09e6e28688ee",
+      "sha256": "abedeca8cda8dab0b40887e74b8fc08e9c311be672edaf83002178bbf7e931de"
     },
     "artifacts": [
       {
         "platform": "ios",
         "minimum_runtime": "17.0",
         "format": "coreml",
-        "precision": "float16",
+        "precision": "float32",
         "input_shape": [
           1,
           3,
-          224,
-          224
+          96,
+          96
         ],
         "output_schema": "vision_classifications_v1",
-        "path": "classify_de_road_signs.mlmodelc",
-        "sha256": "7a9b6d96fef76ee6ba99403591d6861f05f712008c0be69ff1c1a7376c1f21be",
-        "source_checkpoint_sha256": "f8277a3790fd3357b3ca31a086c7dc9f365785c7fa44bfd3b5c68834555699c7",
+        "path": "s1-de96.mlmodelc",
+        "sha256": "7144840905046eaf9184b3189ffa31d6d7ee5c2729226c9e534727cccd52a549",
+        "source_checkpoint_sha256": "abedeca8cda8dab0b40887e74b8fc08e9c311be672edaf83002178bbf7e931de",
         "exporter": {
-          "name": "ultralytics+coremltools",
-          "version": "8.4.56+9.0",
-          "configuration": "imgsz=224,batch=1,half=true,nms=false"
+          "name": "coremltools",
+          "version": "9.0",
+          "configuration": "96x96 RGB; /255 and ImageNet normalization in model; FP32 softmax; 117 labels"
         },
-        "calibration_dataset_sha256": "0a7cc5895afd76a4dc98e70efc9421ae82a6f580e6d60da3904911155e424853",
+        "calibration_dataset_sha256": "50a15cd907345f35ba8046d94de1524451bca5ce9e4d43e994d28aa4a6e74d94",
         "parity": {
-          "tolerance": 0.02,
-          "measured_max_abs_difference": 0.005,
-          "passed": true
+          "passed": true,
+          "tolerance": 0.0001,
+          "measured_max_abs_difference": 4.4405460357666016e-06
         }
       }
     ]
   },
   "lineage": {
-    "source_manifest_sha256": "87fb31ee173b86543d825c55f1370e1be65d737b6d54fcecb569337238f91cbe",
+    "source_manifest_sha256": "b9ad1d50678491865120d5eb42a2a015734c81bc3baeb25de809d64c820825d1",
     "dataset_inventory_sha256s": [
-      "0a7cc5895afd76a4dc98e70efc9421ae82a6f580e6d60da3904911155e424853"
+      "acdb289256107ca7d03f03e704bbba164403fd48b35f089a40a375ad71ef21ba",
+      "50a15cd907345f35ba8046d94de1524451bca5ce9e4d43e994d28aa4a6e74d94",
+      "92904946d4869ebd0baa4aad3200e4dfea4b4b77bbb6129c6fc260e1900b2089"
     ],
-    "training_run_id": "panoramax-bootstrap-coreml-export-2026-09-02",
-    "training_run_sha256": "3b78b9ba65d4d4c9317f57ae62ec0321d06aa79153307f6beac840806e56f29d",
-    "evaluation_report_sha256": "ec4f07768d9effc7c3eb159ca6302fead3fbb7f2678c9b5d621ad6014fc0c0d5",
-    "parity_report_sha256": "78c646d7b9b6234a37ccd3f84576b24df6e3d8326c243fa521d633c34225549e"
+    "training_run_id": "streetshots-s1-de96",
+    "training_run_sha256": "6fb7d1d5177babdae995a53e9cc5a27a2d5d495f542e0b34d2c068c4087c9ae1",
+    "evaluation_report_sha256": "213fa1255a2886d50f65710d4ebd1111729f22f8640e32898b08ce683cd5b869",
+    "parity_report_sha256": "48c2c8d484b3b7dda2bbb7cc24cce31ff0c0a422360cfcfc0ef65b80726f5980"
   },
   "licenses": [
     {
@@ -1248,6 +1119,21 @@
       "name": "Ultralytics YOLO architecture and export tooling",
       "spdx": "AGPL-3.0-only",
       "source": "https://github.com/ultralytics/ultralytics/tree/v8.4.56"
+    },
+    {
+      "name": "StreetShots German S1 classifier sources",
+      "spdx": "LicenseRef-StreetShots-Mixed-Source",
+      "source": "https://huggingface.co/loffenauer/streetshots/blob/46738930baa38f0754515758047a09e6e28688ee/classificator/s1/DE/README.md#sources-and-attribution"
+    },
+    {
+      "name": "StreetShots D4 detector sources",
+      "spdx": "LicenseRef-StreetShots-Mixed-Source",
+      "source": "https://huggingface.co/loffenauer/streetshots/blob/46738930baa38f0754515758047a09e6e28688ee/detector/d4/definition.json"
+    },
+    {
+      "name": "Torchvision MobileNetV3-Small",
+      "spdx": "BSD-3-Clause",
+      "source": "https://huggingface.co/loffenauer/streetshots/blob/46738930baa38f0754515758047a09e6e28688ee/classificator/s1/DE/THIRD_PARTY_NOTICES.txt"
     }
   ],
   "minimum_app_version": "1.0.1",

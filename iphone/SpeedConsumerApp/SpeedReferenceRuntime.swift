@@ -1,5 +1,14 @@
 import Foundation
 
+/// Evidence from the selected map way, never from the nearest competing candidate.
+struct SpeedReferenceBundleFix {
+    let sourceTime: Double
+    let ageSeconds: Double
+    let accuracyMetres: Double
+    let matchDistanceMetres: Double
+    let applicable: Bool
+}
+
 /// Observation of one offer; never grants authority or retries withheld evidence.
 struct SpeedReferenceCameraReceipt {
     let offeredID: String
@@ -36,10 +45,13 @@ final class SpeedReferenceRuntime {
     private var meters = 0.0
     private var withdrawnCameraEvidence = Set<String>()
     private var cameraOrigins: [String: (Double, Double)] = [:]
+    private var cachedBundleApplicability: [String:Any]?
     private var way: String?
     private var road: String?
     private var relations = Set<String>()
     private var direction = "unknown"
+    private var acceptedDirections: [String: String] = [:]
+    private var directionOrder: [String] = []
     private struct Departure {
         var way: String
         var road: String?
@@ -47,6 +59,8 @@ final class SpeedReferenceRuntime {
         var direction: String
         let startedAt: Double
         let reason: String
+        var verifiedFixCount = 0
+        var lastVerifiedFixTime: Double?
 
         func continues(way nextWay: String, road nextRoad: String?, relations nextRelations: Set<String>, direction nextDirection: String) -> Bool {
             // Forward/reverse describe an OSM way's digitization, not the road's
@@ -69,10 +83,11 @@ final class SpeedReferenceRuntime {
     func reset() {
         session = UUID().uuidString; sequence = 0; origin = now(); meters = 0
         withdrawnCameraEvidence = []
-        cameraOrigins = [:]; way = nil; road = nil; relations = []; departure = nil; direction = "unknown"
+        cameraOrigins = [:]; cachedBundleApplicability = nil; way = nil; road = nil; relations = []; departure = nil; direction = "unknown"; acceptedDirections = [:]; directionOrder = []
         _ = send("reset")
     }
     var output: SpeedReferenceOutput? { machine?.project() }
+    var cameraEvidenceIDs: [String] { ["camera", "camera_context"].compactMap { machine?.claims[$0]?.id } }
     var voice: SpeedReferenceValue? { machine?.claims["voice"]?.value }
     var policyIdentity: String { machine.map { "\($0.model.version):\($0.model.sha256)" } ?? "invalid_policy" }
     @discardableResult private func send(_ kind: String, _ fields: [String: Any] = [:]) -> SpeedReferenceOutput? {
@@ -92,8 +107,10 @@ final class SpeedReferenceRuntime {
     private var applicability: [String: Any] { ["status": "applicable", "context_revision": machine?.applicabilityRevision ?? 0, "conditions": [Any]()] }
     func voice(id: String, value: SpeedReferenceValue) { tick(); _ = send("voice", ["id": id, "value": value.json, "verified": true]) }
     func bundle(id: String, value: SpeedReferenceValue?, applicability evaluated: [String: Any]? = nil) {
-        if let value { _ = send("bundle", ["id": id, "value": value.json, "verified": true, "applicability": evaluated ?? applicability]) }
-        else { _ = send("bundle_missing") }
+        if let value {
+            cachedBundleApplicability = evaluated
+            _ = send("bundle",["id":id,"value":value.json,"verified":true,"applicability":evaluated ?? applicability])
+        } else { cachedBundleApplicability = nil; _ = send("bundle_missing") }
     }
     @discardableResult
     func camera(id: String, value: SpeedReferenceValue, enclosing: Bool = false, applicability evaluated: [String: Any]? = nil) -> SpeedReferenceCameraReceipt? {
@@ -111,6 +128,47 @@ final class SpeedReferenceRuntime {
         return SpeedReferenceCameraReceipt(offeredID: id, offeredValue: value, offeredKind: kind,
             before: before, after: after, pendingContextBefore: pendingBefore, pendingContextAfter: machine.pendingContext)
     }
+    /// Source-specific opt-in; existing producer calls keep their old semantics.
+    func preserveObservedCameraOrigin(id: String, elapsed: Double, distance: Double) {
+        tick()
+        guard elapsed.isFinite, distance.isFinite, elapsed >= 0, distance >= 0,
+              elapsed <= elapsedSeconds, distance <= traveledMeters, cameraOrigins[id] == nil else { return }
+        cameraOrigins[id] = (elapsed,distance)
+    }
+    /// Re-evaluate through existing T14, retaining independent current producer
+    /// claims under their original IDs/ordinary evidence origins. No policy edit.
+    @discardableResult
+    func reevaluateObservedCamera(parentID: String, value: SpeedReferenceValue?,
+                                  observedElapsedSeconds: Double, observedDistanceMeters: Double,
+                                  evaluatedConditions: [String: Any] = [:]) -> SpeedReferenceCameraReceipt? {
+        tick()
+        // Voice explicitly clears camera authority under the existing policy;
+        // never cache it for resurrection after that correction expires.
+        guard voice == nil else { return nil }
+        let owned = cameraEvidenceIDs.contains(parentID)
+        guard value != nil || owned else { return nil }
+        let other = machine?.claims.filter { key, claim in
+            ["camera", "camera_context", "bundle"].contains(key) && claim.id != parentID
+        } ?? [:]
+        applicabilityContextChanged(revision: (machine?.applicabilityRevision ?? 0)+1)
+        if let bundle = other["bundle"] {
+            var evaluated = cachedBundleApplicability
+            evaluated?["context_revision"] = machine?.applicabilityRevision ?? 0
+            self.bundle(id:bundle.id,value:bundle.value,applicability:evaluated)
+        }
+        if let enclosing = other["camera_context"] { _ = camera(id: enclosing.id, value: enclosing.value, enclosing: true) }
+        if let ordinary = other["camera"] {
+            preserveObservedCameraOrigin(id: ordinary.id, elapsed: ordinary.time, distance: ordinary.distance)
+            _ = camera(id: ordinary.id, value: ordinary.value)
+        }
+        guard let value else { return nil }
+        preserveObservedCameraOrigin(id: parentID, elapsed: observedElapsedSeconds, distance: observedDistanceMeters)
+        return camera(id: parentID, value: value, applicability:["status":"applicable",
+            "context_revision":machine?.applicabilityRevision ?? 0,"conditions":evaluatedConditions])
+    }
+#if DEBUG
+    var testBundleApplicability: [String:Any]? { cachedBundleApplicability }
+#endif
     func applicabilityContextChanged(revision: Int) { _ = send("applicability_context_changed", ["next_revision": revision]) }
     func pipelineAuthorityWithdrawn(evidenceID: String) {
         guard withdrawnCameraEvidence.insert(evidenceID).inserted else { return }
@@ -119,15 +177,25 @@ final class SpeedReferenceRuntime {
     func dismissCamera() { _ = send("camera_dismissed") }
     func boundary(_ reason: String) {
         tick(); _ = send("context_confirmed", ["id": UUID().uuidString, "confirmed": true, "reason": reason]); departure = nil
+        acceptedDirections = [:]; directionOrder = []
     }
-    func context(way nextWay: String?, road nextRoad: String?, relations nextRelations: Set<String>, direction nextDirection: String, stable: Bool) {
+    func context(way nextWay: String?, road nextRoad: String?, relations nextRelations: Set<String>, direction nextDirection: String, stable: Bool, bundleFix: SpeedReferenceBundleFix? = nil) {
         tick()
-        guard let nextWay, !nextWay.isEmpty else { _ = send("context_missing"); return }
+        guard let nextWay, !nextWay.isEmpty else {
+            departure?.verifiedFixCount=0; departure?.lastVerifiedFixTime=nil
+            _ = send("context_missing"); return
+        }
         var acceptedDirection = nextDirection
         let comparisonDirection = nextDirection == "unknown" && departure?.way == nextWay
             ? departure?.direction ?? nextDirection : nextDirection
-        let reversed = way == nextWay && direction != "unknown" && comparisonDirection != "unknown" && direction != comparisonDirection
-        let continues = !reversed && (way == nil || way == nextWay || (road != nil && road == nextRoad) || !relations.intersection(nextRelations).isEmpty)
+        // Compare revisited ways in their own digitization, across intervening
+        // segments and brief side-road excursions. Never compare raw forward/
+        // reverse values belonging to different OSM ways.
+        let originalDirection = acceptedDirections[nextWay] ?? (way == nextWay ? direction : "unknown")
+        let reversed = originalDirection != "unknown" && comparisonDirection != "unknown" && originalDirection != comparisonDirection
+        let returningOriginalDirection = originalDirection != "unknown" && nextDirection == originalDirection
+        let pendingReversal = departure?.reason == "direction_reversal" && !returningOriginalDirection
+        let continues = !reversed && !pendingReversal && (way == nil || way == nextWay || (road != nil && road == nextRoad) || !relations.intersection(nextRelations).isEmpty)
         if continues {
             _ = send("context_restored", ["verified": true]); departure = nil
         } else {
@@ -138,13 +206,34 @@ final class SpeedReferenceRuntime {
                 departure?.observe(way: nextWay, road: nextRoad, relations: nextRelations, direction: nextDirection)
             }
             _ = send("context_pending")
-            guard stable, let departure, let machine, machine.time - departure.startedAt >= machine.limit("road_departure_confirmation_s") else { return }
+            guard let machine else { return }
+            if stable, let fix=bundleFix, fix.applicable,
+               fix.sourceTime.isFinite, fix.sourceTime >= 0,
+               fix.ageSeconds.isFinite, (0...machine.limit("verified_bundle_max_fix_age_s")).contains(fix.ageSeconds),
+               fix.accuracyMetres.isFinite, (0...machine.limit("verified_bundle_max_accuracy_m")).contains(fix.accuracyMetres),
+               fix.matchDistanceMetres.isFinite, (0...machine.limit("verified_bundle_max_match_distance_m")).contains(fix.matchDistanceMetres) {
+                let last=departure?.lastVerifiedFixTime
+                if last == nil || fix.sourceTime > last! {
+                    let nextCount = last.map { fix.sourceTime-$0 <= machine.limit("verified_bundle_max_fix_gap_s") } == true ? (departure?.verifiedFixCount ?? 0)+1 : 1
+                    departure?.verifiedFixCount = nextCount
+                    departure?.lastVerifiedFixTime=fix.sourceTime
+                }
+            } else { departure?.verifiedFixCount=0; departure?.lastVerifiedFixTime=nil }
+            guard stable, let departure else { return }
+            let verifiedBundle = departure.reason == "road_relation_exit"
+                && Double(departure.verifiedFixCount) >= machine.limit("verified_bundle_confirmation_fixes")
+            guard verifiedBundle || machine.time-departure.startedAt >= machine.limit("road_departure_confirmation_s") else { return }
             guard departure.reason != "direction_reversal" || nextDirection != "unknown" else { return }
             acceptedDirection = departure.direction
             boundary(departure.reason)
         }
         if way != nextWay || acceptedDirection != "unknown" { direction = acceptedDirection }
         way = nextWay; road = nextRoad; relations = nextRelations
+        if stable && acceptedDirection != "unknown" {
+            if acceptedDirections[nextWay] == nil { directionOrder.append(nextWay) }
+            acceptedDirections[nextWay] = acceptedDirection
+            if directionOrder.count > 128 { acceptedDirections.removeValue(forKey: directionOrder.removeFirst()) }
+        }
     }
 }
 

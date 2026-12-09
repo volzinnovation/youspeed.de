@@ -13,6 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,6 +22,206 @@ import org.junit.runner.RunWith
 @LargeTest
 @RunWith(AndroidJUnit4::class)
 class AndroidLiteRtTrafficSignInstrumentedTest {
+    @Test
+    fun bundledBelgianAndDutchModelsInitializeAndRunInference() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        for (country in listOf("BE", "NL")) {
+            val pack = AndroidTrafficSignModelPackLoader.load(instrumentation.targetContext, country)
+            assertEquals(listOf(country), pack.modelPack.countries)
+            AndroidLiteRtTrafficSignBackend(pack, { null }).use {
+                assertTrue(instrumentation.targetContext.assets.list("tsr/runtime-reference").isNullOrEmpty())
+            }
+            AndroidLiteRtTrafficSignInferenceEngine(pack, allowGpu = false).use { engine ->
+                val result = AndroidTrafficSignReferenceProbe.run(instrumentation.context, engine, pack.modelPack)
+                assertEquals("cpu", result.executionBackend)
+                assertTrue(result.warmInferenceTimesMs.all { it.isFinite() && it > 0 })
+            }
+        }
+    }
+
+    @Test
+    fun bundledGermanTrialExitRecoveryDistinguishesFixtureBoards() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val trial = AndroidTrafficSignModelPackLoader.load(context)
+        assertEquals(GermanTownTrialOperatingPoint.DETECTOR_FLOOR, trial.d4DetectorThreshold!!, 0.0)
+        assertEquals("9bf554f86b0e8e695430905e97bfd7eabdb713941d94c5ea1dcaaab7cb692041", trial.detectorArtifact.sha256)
+        assertEquals("1130fae2dd11f68d23201f333f842dc8603a602fbf9f89a591a9fa791be4a756", trial.classifierArtifact.sha256)
+        val fixtures = mapOf("bad-herrenalb-exit.png" to true, "dobel-entry.png" to false,
+            "wildbader-detour.png" to false)
+        val width = GermanTownSignFace.RESCUE_WIDTH
+        val height = GermanTownSignFace.RESCUE_HEIGHT
+        val pixels = IntArray(width * height)
+        for ((name, expected) in fixtures) {
+            val source = instrumentation.context.assets.open("tsr-town-face/$name").use { stream ->
+                requireNotNull(BitmapFactory.decodeStream(stream))
+            }
+            val sample = Bitmap.createScaledBitmap(source, width, height, true)
+            try {
+                sample.getPixels(pixels, 0, width, 0, 0, width, height)
+                assertEquals(name, expected, GermanTownSignFace.recoverExit(pixels))
+            } finally {
+                if (sample !== source) sample.recycle()
+                source.recycle()
+            }
+        }
+        // A yellow direction board can pass the stand-alone pixel verifier on Android.
+        // Exercise the actual classifier and both field paths as a hard negative.
+        val hardNegative = instrumentation.context.assets.open("tsr-town-face/eyachbruecke-direction.png").use {
+            requireNotNull(BitmapFactory.decodeStream(it))
+        }
+        try {
+            AndroidLiteRtTrafficSignInferenceEngine(trial).use { engine ->
+                val raw = requireNotNull(engine.classifyCropForDiagnostic(hardNegative)).candidate
+                val frame = engine.recognizeAllWithDiagnostics(hardNegative)
+                val towns = setOf("city:start", "city:end")
+                Log.i("YouSpeedTownTest", "Eyachbruecke top1=${raw.rawClassId} classifier=${raw.classifierRawScore} " +
+                    "proposals=${frame.detectorProposalCount} detections=${frame.detections.map { it.candidate.rawClassId }}")
+                assertFalse("Eyachbruecke crop became a town exit", raw.rawClassId == "city:end" &&
+                    (raw.classifierRawScore ?: 0.0) >= GermanTownTrialOperatingPoint.EXIT_CLASSIFIER_FLOOR)
+                assertFalse("Eyachbruecke frame produced a town", frame.detections.any { it.candidate.rawClassId in towns })
+                // Inject a tight detection at each score band into the installed APK's unmodified classifier.
+                val classify = engine.javaClass.getDeclaredMethod("classify", Bitmap::class.java,
+                    AndroidYoloProposal::class.java, Double::class.javaPrimitiveType, Boolean::class.javaPrimitiveType)
+                    .apply { isAccessible = true }
+                val full = NormalizedTrafficSignBoundingBox(0.0, 0.0, 1.0, 1.0)
+                for (score in listOf(.75f, .90f)) {
+                    val result = requireNotNull(classify.invoke(engine, hardNegative, AndroidYoloProposal(score, full),
+                        trial.modelPack.thresholds.unknown, true))
+                    val detection = result.javaClass.getDeclaredMethod("getDetection").apply { isAccessible = true }
+                        .invoke(result) as? TrafficSignDetection
+                    Log.i("YouSpeedTownTest", "Eyachbruecke detector=$score class=${detection?.candidate?.rawClassId}")
+                    assertFalse("Eyachbruecke tight proposal produced a town at $score", detection?.candidate?.rawClassId in towns)
+                }
+            }
+        } finally { hardNegative.recycle() }
+    }
+
+    @Test
+    fun panoramaxTownFaces() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val fixtures = instrumentation.context.assets
+        val rows = JSONArray(fixtures.open("tsr-town-face/panoramax-crops.json").bufferedReader().use { it.readText() })
+        val pack = AndroidTrafficSignModelPackLoader.load(instrumentation.targetContext)
+        val box = NormalizedTrafficSignBoundingBox(0.0, 0.0, 1.0, 1.0)
+        AndroidLiteRtTrafficSignInferenceEngine(pack).use { engine ->
+            for (i in 0 until rows.length()) {
+                val sample = rows.getJSONObject(i)
+                val name = sample.getString("file")
+                val source = requireNotNull(fixtures.open("tsr-town-face/$name").use(BitmapFactory::decodeStream))
+                try {
+                    for (code in listOf(310, 311)) {
+                        assertEquals("$name, DE:$code", sample.getInt("code") == code,
+                            engine.matchesTownFace(source, box, townExit = code == 311))
+                    }
+                } finally {
+                    source.recycle()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun germanTownFacesRejectPhotographedDirectionSigns() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val pack = AndroidTrafficSignModelPackLoader.load(context)
+        val fixtures = instrumentation.context.assets
+        val rows = JSONArray(fixtures.open("tsr-town-face/cases.json").bufferedReader().use { it.readText() })
+        AndroidLiteRtTrafficSignInferenceEngine(pack).use { engine ->
+            for (i in 0 until rows.length()) {
+                val row = rows.getJSONObject(i)
+                val name = row.getString("file")
+                val source = requireNotNull(fixtures.open("tsr-town-face/$name").use(BitmapFactory::decodeStream))
+                try {
+                    val box = NormalizedTrafficSignBoundingBox(row.getDouble("x"), row.getDouble("y"),
+                        row.getDouble("width"), row.getDouble("height"))
+                    assertFalse("$name accepted as DE:310", engine.matchesTownFace(source, box, townExit = false))
+                    assertFalse("$name accepted as DE:311", engine.matchesTownFace(source, box, townExit = true))
+                    val result = engine.recognizeAllWithDiagnostics(source)
+                    assertFalse(name, result.detections.any { it.candidate.rawClassId in setOf("city:start", "city:end") })
+                    Log.i("YouSpeedTownTest", "$name: ${result.detectorProposalCount} proposals, no town detections")
+                } finally {
+                    source.recycle()
+                }
+            }
+            for (code in listOf(310, 311)) {
+                val source = requireNotNull(context.assets.open("tsr/sign-pictograms/png/de-$code.png")
+                    .use(BitmapFactory::decodeStream))
+                try {
+                    val face = NormalizedTrafficSignBoundingBox(0.0, 0.0, 1.0, 1.0)
+                    assertTrue("DE:$code rejected", engine.matchesTownFace(source, face, townExit = code == 311))
+                    assertFalse("DE:$code accepted as other town class", engine.matchesTownFace(source, face, townExit = code != 311))
+                } finally {
+                    source.recycle()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun verifiedTownDetectorIsAcceptedByTheLiveOrchestrator() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val pack = AndroidTrafficSignModelPackLoader.load(context)
+        TrafficSignRecognitionOrchestrator(
+            modelPack = pack.modelPack,
+            runtimeArtifact = pack.detectorArtifact,
+            backend = TrafficSignRecognitionBackend<BitmapFrame> { _, _ -> error("No frame submitted") },
+            contextSnapshot = TrafficSignDetectionContextSnapshot { null },
+            conditionsSnapshot = { TrafficSignAnalysisConditions() },
+            monotonicClockNanos = System::nanoTime,
+            observer = TrafficSignFinalizedPassageForwarder(submitFinalizedPassage = { false }),
+        ).close()
+    }
+
+    @Test
+    fun townTwoWindowLatencyUsesGpuAndOriginalCoordinates() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val pack = AndroidTrafficSignModelPackLoader.load(context)
+        val reference = requireNotNull(instrumentation.context.assets
+            .open("tsr-panoramax-0906fc23.jpg").use(BitmapFactory::decodeStream))
+        val source = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888)
+        val scale = minOf(source.width.toFloat() / reference.width, source.height.toFloat() / reference.height)
+        val width = reference.width * scale
+        val height = reference.height * scale
+        val left = (source.width - width) / 2
+        val top = (source.height - height) / 2
+        android.graphics.Canvas(source).apply {
+            drawColor(Color.rgb(114, 114, 114))
+            drawBitmap(reference, null, android.graphics.RectF(left, top, left + width, top + height),
+                android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+        }
+        reference.recycle()
+        val results = JSONObject()
+        try {
+            for (dual in listOf(false, true)) {
+                val samples = JSONArray()
+                AndroidLiteRtTrafficSignInferenceEngine(pack, useTwoDetectorWindows = dual).use { engine ->
+                    repeat(8) { iteration ->
+                        val result = engine.recognizeAllWithDiagnostics(source)
+                        assertEquals("gpu", result.executionBackend)
+                        assertEquals(null, result.accelerationFallbackReason)
+                        assertTrue(result.detections.all { detection ->
+                            val box = detection.candidate.boundingBox
+                            box.x >= 0 && box.y >= 0 && box.x + box.width <= 1.000001 && box.y + box.height <= 1.000001
+                        })
+                        assertEquals(result.detectorProposalCount, result.classifierInvocationCount)
+                        if (iteration >= 3) samples.put(JSONObject()
+                            .put("total_ms", result.inferenceMs)
+                            .put("detector_ms", result.detectorInferenceMs)
+                            .put("classifier_ms", result.classifierInferenceMs)
+                            .put("proposals", result.detectorProposalCount))
+                    }
+                }
+                results.put(if (dual) "dual" else "single", samples)
+            }
+            File(context.filesDir, "d4-s1-dual-window-latency.json").writeText(JSONObject()
+                .put("source_width", source.width).put("source_height", source.height)
+                .put("measurements", results).toString(2))
+        } finally { source.recycle() }
+    }
+
     @Test
     fun measuredCameraCadenceCarriesRealModelResultsThroughTheFinalizedPassageForwarder() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -41,7 +242,7 @@ class AndroidLiteRtTrafficSignInstrumentedTest {
         )
         try {
             AndroidLiteRtTrafficSignInferenceEngine(pack).use { engine ->
-                val startup = AndroidTrafficSignStartupProbe.run(instrumentation.targetContext, engine, pack.modelPack)
+                val startup = AndroidTrafficSignReferenceProbe.run(instrumentation.context, engine, pack.modelPack)
                 assertTrue("Startup reference predictions must not publish live passages", passages.isEmpty())
                 assertTrue("Startup reference predictions must not publish pictograms", displays.isEmpty())
                 assertTrue(outputs.isEmpty())
@@ -174,7 +375,7 @@ class AndroidLiteRtTrafficSignInstrumentedTest {
             .open("tsr-panoramax-0906fc23.jpg").use(BitmapFactory::decodeStream))
         try {
             val (cpu, cpuProbe) = AndroidLiteRtTrafficSignInferenceEngine(pack, allowGpu = false).use { engine ->
-                val probe = AndroidTrafficSignStartupProbe.run(instrumentation.targetContext, engine, pack.modelPack)
+                val probe = AndroidTrafficSignReferenceProbe.run(instrumentation.context, engine, pack.modelPack)
                 engine.recognizeAllWithDiagnostics(bitmap) to probe
             }
             assertEquals("cpu", cpu.executionBackend)
@@ -183,7 +384,7 @@ class AndroidLiteRtTrafficSignInstrumentedTest {
             val cpuDetection = requireNotNull(primaryDetection(cpu.detections))
             assertEquals("maxspeed:70", cpuDetection.candidate.rawClassId)
             AndroidLiteRtTrafficSignInferenceEngine(pack).use { engine ->
-                val probe = AndroidTrafficSignStartupProbe.run(instrumentation.targetContext, engine, pack.modelPack)
+                val probe = AndroidTrafficSignReferenceProbe.run(instrumentation.context, engine, pack.modelPack)
                 val samples = List(3) { engine.recognizeAllWithDiagnostics(bitmap) }
                 samples.forEach { sample ->
                     val detection = requireNotNull(primaryDetection(sample.detections))
@@ -246,16 +447,26 @@ class AndroidLiteRtTrafficSignInstrumentedTest {
             put("display_accepted", TrafficSignDisplayPolicy.accepted(listOf(detection)) != null)
         }
         try {
-            val full = engine.recognizeAll(bitmap)
+            val fullResult = engine.recognizeAllWithDiagnostics(bitmap)
+            val full = fullResult.detections
             val classifiedCrop = engine.classifyCropForDiagnostic(crop)
             val classifiedProlixCrop = engine.classifyCropForDiagnostic(prolixCrop)
-            assertTrue("Pinned classifier has no city-entry class", pack.displayCatalog.classLabels.none { it.contains("310") || it.contains("city") })
-            assertTrue(full.none { it.candidate.semantic.kind == TrafficSignSemanticKind.CITY_ENTRY })
-            assertTrue(classifiedCrop?.candidate?.semantic?.kind != TrafficSignSemanticKind.CITY_ENTRY)
+            assertEquals(117, pack.displayCatalog.classLabels.size)
+            assertTrue("Current classifier supports city entry", "city:start" in pack.displayCatalog.classLabels)
+            assertTrue("Current classifier supports city exit", "city:end" in pack.displayCatalog.classLabels)
+            if (InstrumentationRegistry.getArguments().getString("requireGpu") == "true") {
+                assertEquals("gpu", fullResult.executionBackend)
+                assertEquals(null, fullResult.accelerationFallbackReason)
+            }
             val evidence = JSONObject().apply {
                 put("ground_truth", "User-identified DE:310 Bernbach city entry; source annotation provides generic sign bounds")
                 put("fixture_sha256", "11c4eb3729167234ec35474192e301b0e74b9f4fd68582d4ccc959e80b43e9ae")
-                put("model_has_city_entry_class", false)
+                put("model_has_city_entry_class", "city:start" in pack.displayCatalog.classLabels)
+                put("class_count", pack.displayCatalog.classLabels.size)
+                put("execution_backend", fullResult.executionBackend)
+                put("detector_inference_ms", fullResult.detectorInferenceMs)
+                put("classifier_inference_ms", fullResult.classifierInferenceMs)
+                put("evaluation_scope", "Historical diagnostic fixture, not fresh held-out accuracy or warmed latency benchmark")
                 put("classifier_artifact_sha256", pack.classifierArtifact.sha256)
                 put("detector_artifact_sha256", pack.detectorArtifact.sha256)
                 put("crop_probe_note", "Crop probes call the classifier directly; proposal_score=1 is synthetic admission, not a detector result.")
@@ -279,6 +490,10 @@ class AndroidLiteRtTrafficSignInstrumentedTest {
     fun verifiedLiteRtPackRecognizesPinnedPanoramaxFixture() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val pack = AndroidTrafficSignModelPackLoader.load(instrumentation.targetContext)
+        assertEquals("de-streetshots-d4-s1-v1", pack.modelPack.packId)
+        assertEquals(117, pack.modelPack.classMapping.size)
+        assertEquals("bus:stop", pack.modelPack.classMapping[112].classId)
+        assertEquals("supplementary:plate", pack.modelPack.classMapping[113].classId)
         val bitmap = instrumentation.context.assets
             .open("tsr-panoramax-0906fc23.jpg")
             .use(BitmapFactory::decodeStream)
@@ -286,7 +501,14 @@ class AndroidLiteRtTrafficSignInstrumentedTest {
         val engine = AndroidLiteRtTrafficSignInferenceEngine(pack)
 
         try {
-            val detection = requireNotNull(engine.recognize(bitmap))
+            val result = engine.recognizeAllWithDiagnostics(bitmap)
+            if (InstrumentationRegistry.getArguments().getString("requireGpu") == "true") {
+                assertEquals("gpu", result.executionBackend)
+                assertEquals(null, result.accelerationFallbackReason)
+            }
+            val detection = requireNotNull(primaryDetection(result.detections))
+            Log.i("YouSpeedTSR", "D4/S1 packaged model verified: backend=${result.executionBackend}, " +
+                "classifierMs=${result.classifierInferenceMs}, class=${detection.candidate.rawClassId}")
             assertEquals("maxspeed:70", detection.candidate.rawClassId)
             assertEquals(TrafficSignSemanticKind.MAXIMUM_SPEED, detection.candidate.semantic.kind)
             assertEquals(70, detection.candidate.semantic.value)

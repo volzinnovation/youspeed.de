@@ -107,6 +107,7 @@ jobs:
             --v1-dist "mapdata/dist/${REGION}" \
             --out-db "mapdata/dist-v3/${REGION}/speeds_v3.sqlite" \
             --input-pbf "${INPUT_PBF}" \
+            --build-upcoming-path \
             --corridor-mode none
 
       - name: Regression Check (paper benchmark smoke contract)

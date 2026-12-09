@@ -1,1 +1,5 @@
-Novidades da versão 1.4: OCR de placas complementares, controles mais claros de câmera e gravação, fotos manuais e melhorias na seleção e no envio ao Panoramax. Captura alinhada no iPhone e Android. O reconhecimento e os mapas podem conter erros. Respeite sempre a sinalização e as regras de trânsito.
+• Veja com antecedência os limites de velocidade mais baixos e dirija com mais eficiência.
+• O app considera as placas complementares. Se um limite não estiver em vigor naquele momento, a borda da placa fica cinza.
+• Mantenha um diário de viagens no seu dispositivo.
+• Melhor reconhecimento de placas de trânsito alemãs.
+• Várias outras melhorias.

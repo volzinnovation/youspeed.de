@@ -2,9 +2,9 @@
 
 **Drive safely. Driver assistance for any car.**
 
-YouSpeed is an open source app. Version 1.4 turns your iPhone or Android phone into a driving companion with on-device traffic-sign recognition, supplementary-sign text recognition (OCR), speed alerts, country-specific penalty estimates, local dashcam recordings and offline maps. No vehicle integration is needed, whatever your car’s age. Core driving features need no account; there are no advertising or tracking SDKs.
+YouSpeed is an open source driving companion for iPhone and Android with on-device traffic-sign recognition, speed alerts, country-specific penalty estimates, local dashcam recordings and offline maps. Version 1.5 adds advance notice of lower speed limits, interpretation of supported supplementary signs and an on-device trip log. Core driving features need no account or vehicle integration.
 
-[**Latest stable release: YouSpeed v1.4 — release notes and Android downloads**](https://github.com/volzinnovation/youspeed.de/releases/tag/android-v1.4)
+[**YouSpeed Android 1.5 — release notes and signed downloads**](https://github.com/volzinnovation/youspeed.de/releases/tag/android-v1.5)
 
 *YouSpeed is an advisory aid: road signs and traffic rules always take precedence. Recognition and penalty estimates can be incomplete or incorrect.*
 
@@ -12,13 +12,13 @@ YouSpeed is an open source app. Version 1.4 turns your iPhone or Android phone i
 
 Originally launched on 29 August 2026 at the State of the Map conference in Paris, France.
 
-## New in 1.4
+## New in 1.5
 
-- **Supplementary-sign OCR:** read text such as times and weekdays below supported signs on the device. Recognized text appears with the sign and can be spoken aloud. Conditions are not evaluated automatically, and OCR can contain errors.
-- **Clearer capture controls:** control sign recognition, dashcam recording and Panoramax photos independently. Take manual street photos without stopping a dashcam recording, with aligned controls on iPhone and Android.
-- **Improved photo review and uploads:** easier photo selection, clearer gallery and batch states, and more reliable Panoramax uploads and capture transitions.
-- **Better driving and data management:** improved driving-control visibility, road and tunnel matching, map downloads, storage information and source attribution. Camera recognition pauses after sunset and uses installed map data.
-- **Optional sign-database contributions:** with consent, share sign observations and selected sign crops automatically, including over mobile data. Recognition remains available when contribution consent is declined. This is separate from reviewed Panoramax street-photo uploads.
+- **Upcoming lower speed limits:** see the next lower limit in advance when offline map data is available.
+- **Supplementary signs:** YouSpeed takes supported conditions into account. A gray border indicates a speed limit that is currently inactive.
+- **Trip log:** keep a record of your trips on your device.
+- **Offline maps:** download compact packages and see the estimated time remaining while the app verifies them.
+- **German traffic signs:** improved on-device recognition.
 
 ## Features
 
@@ -33,7 +33,6 @@ Originally launched on 29 August 2026 at the State of the Map conference in Pari
 
 | Target version | Planned work |
 | --- | --- |
-| **1.5** | Trip journal (Fahrtenbuch), use of OCR recognition results to interpret supplementary-sign conditions, and upload of OCR results. |
 | **1.6** | Lane detection, selection of relevant traffic signs for the vehicle's lane and path, and track visualization. |
 | **1.7** | Apple CarPlay and Android Auto integration. |
 
@@ -45,16 +44,16 @@ Original speed-display and warning-level demonstration from the 1.0 release:
 
 <img src="docs/2026-youspeed.de-demo.webp" alt="Animated demo of YouSpeed showing speed-limit detection and warning levels" width="320">
 
-## Get YouSpeed 1.4
+## Get YouSpeed
 
-Version 1.4 is available on both stores:
+The store listings show the versions available for each platform:
 
 - [Android on Google Play](https://play.google.com/store/apps/details?id=de.youspeed.android) — Android 14 or later.
 - [iPhone on the App Store](https://apps.apple.com/de/app/youspeed-de/id6787469256) — iOS 17 or later.
 
-[**Download the signed Android 1.4 APK**](https://github.com/volzinnovation/youspeed.de/releases/download/android-v1.4/YouSpeed-1.4-100562.apk) — **arm64-v8a** (most current phones), approximately 362 MB, base build **10056**.
+[**Download the signed Android 1.5 APK**](https://github.com/volzinnovation/youspeed.de/releases/download/android-v1.5/YouSpeed-1.5-101202.apk) for **arm64-v8a** (most current phones), base build **10120**.
 
-For other devices, choose **armeabi-v7a**, **x86** or **x86_64** on the [Android 1.4 release page](https://github.com/volzinnovation/youspeed.de/releases/tag/android-v1.4). [SHA-256 checksums](https://github.com/volzinnovation/youspeed.de/releases/download/android-v1.4/SHA256SUMS) and a [release verification record](https://github.com/volzinnovation/youspeed.de/releases/download/android-v1.4/release-verification.json) accompany the APKs. Download a map package before using offline road lookup.
+For other devices, choose **armeabi-v7a**, **x86** or **x86_64** on the [Android 1.5 release page](https://github.com/volzinnovation/youspeed.de/releases/tag/android-v1.5). [SHA-256 checksums](https://github.com/volzinnovation/youspeed.de/releases/download/android-v1.5/SHA256SUMS) and a [release verification record](https://github.com/volzinnovation/youspeed.de/releases/download/android-v1.5/release-verification.json) accompany the APKs. Download a map package before using offline road lookup.
 
 Scan to download the app or open its source code:
 
@@ -98,15 +97,15 @@ These are native demonstration views prepared for the 1.4 store artwork. The das
 
 ## Camera features and current limitations
 
-Version 1.4 provides on-device recognition with supplementary-sign OCR, dashcam recording and Panoramax photo capture on iPhone and Android. Recognition availability depends on the installed country model and device; field testing and country coverage continue to improve. Contributions and field testing in additional countries are welcome.
+YouSpeed provides on-device recognition with supplementary-sign OCR, dashcam recording and Panoramax photo capture on iPhone and Android. Recognition availability depends on the installed country model and device. Contributions and field testing in additional countries are welcome.
 
 - **On-device traffic-sign recognition (TSR):** opt-in live recognition uses Core ML
   on iPhone and LiteRT with CameraX on Android. A detector/classifier pipeline
   combines candidate bursts over time and only a validated sign passage may
   affect the active speed context. Country models cover Belgium, Switzerland, Germany, France and the Netherlands.
-  Display coverage and live speed interpretation differ; supplementary-sign text
-  can be read, displayed and spoken, but its conditions are not automatically
-  evaluated. **The town-entry recognition is still under improvement.**
+  Display coverage and live speed interpretation differ by country. YouSpeed can
+  read, display and speak supplementary-sign text and evaluate supported conditions.
+  **The town-entry recognition is still under improvement.**
 
   *Recognition runs on the device without uploading a video stream. Consented sign-database contributions automatically upload observations and selected sign crops separately.* See the [TSR contracts](shared/tsr/README.md),
   [1.4 contribution behavior](docs/YOUSPEED_1_4_APP_IMPLEMENTATION.md) and
@@ -149,7 +148,7 @@ issue and is retained as test evidence rather than a claim of recognition accura
 - [`android/`](android/): Android app, tests, and Gradle project
 - [`scripts/map/`](scripts/map/): OpenStreetMap bundle builders, validators, and release helpers
 - [`mapdata/`](mapdata/): map-data formats, lightweight fixtures, and reproducibility metadata
-- [`inspector/`](inspector/): local matcher and log-inspection tools
+- [Streetshots Inspector](https://github.com/volzinnovation/streetshots-inspector): local matcher and log-inspection tools
 - [`Web/`](Web/): source for the public website
 - [`sites/`](sites/): generated static website published by GitHub Pages
 - [`docs/`](docs/): technical and release documentation
@@ -201,6 +200,23 @@ See [`android/README.md`](android/README.md), [`iphone/SpeedConsumerApp/README.m
 YouSpeed keeps dashcam videos and full street photos on the device until the user chooses to share or upload them. Optional Panoramax uploads include location and capture metadata and require a connected account. Separately, sign-database contributions require camera-use consent and automatically upload sign observations and selected sign crops, including over mobile data. Recognition works without contribution consent. Local diagnostic logging is enabled by default and can be switched off. Local recordings and build products are excluded from version control. The apps must not embed repository credentials or private release tokens.
 
 The software is provided without warranty and does not replace attentive driving, posted signs, or applicable law. See [`LICENSE`](LICENSE), [`SECURITY.md`](SECURITY.md), and the in-app legal and privacy information.
+
+## Shared sign catalogs and pictograms
+
+The [country CSVs in OpenSign Core](https://github.com/volzinnovation/opensign-core/tree/codex/opensignmap-mvp/sign-mappings)
+own the national sign codes, annotation and model label links, Synset IDs,
+Mapillary labels, and artwork. YouSpeed, Survey, and Inspector use the JSON
+generated from those CSVs. Both YouSpeed builds verify the offline snapshot
+against [the Core asset lock](shared/tsr/sign-assets.lock.json). The active model
+manifest supplies classifier order. The model catalogues also carry existing
+approved spoken phrases and checkpoint metadata.
+
+To update the pin, check out the reviewed Core revision and run this command
+from the YouSpeed root:
+
+```sh
+python3 -B ../opensign-core/core/src/main/assets/tsr/sync_sign_crosswalk.py --profile youspeed .
+```
 
 ## Traffic-sign model attribution
 

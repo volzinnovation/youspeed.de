@@ -54,6 +54,14 @@ internal data class SpeedLookupResult(
     val routeRelationContinuityAvailable: Boolean = false,
     val matchedWayStable: Boolean = true,
     val applicabilityGeometry: TSRMapGeometry? = null,
+    val inventoryBoundaryEvent: String? = null,
+    val inventoryBoundarySignId: String? = null,
+    val inventoryBoundaryAction: TrafficSignAction? = null,
+    val inventoryEndPictogram: TrafficSignPictogram? = null,
+    val bundleSpeedProvenance: BundleSpeedProvenance? = null,
+    val lookupStageMs: Map<String, Double> = emptyMap(),
+    val upcomingSpeedLimits: UpcomingSpeedLimitSnapshot? = null,
+    val conditionalRuleContext: ConditionalSpeedRules.Reevaluation? = null,
 )
 
 internal data class CityContextLookupResult(
@@ -78,6 +86,9 @@ internal class V3SpeedLimitLookup(
     countryCode: String? = null,
     private val matchingModel: LookupMatchingModel = LookupMatchingModel.CORRIDOR_HMM,
     private val regulationRegion: ((Double, Double) -> String?)? = null,
+    // Tests may exercise the production native SQL adapter without a packed
+    // fixture. The default retains normal map selection and ownership.
+    databaseOverride: RuntimeSqlDatabase? = null,
 ) : Closeable {
     private enum class CandidateNetwork(val wireName: String) {
         SURFACE("surface"),
@@ -90,17 +101,20 @@ internal class V3SpeedLimitLookup(
     }
 
     private val countryCode = normalizedCountryCode(countryCode) ?: inferCountryCodeFromDbPath(dbPath)
-    private val db: SQLiteDatabase = SQLiteDatabase.openDatabase(dbPath, null, SQLiteDatabase.OPEN_READONLY)
+    private val runtimeDatabase = if (databaseOverride == null) RuntimeMapDatabase.open(dbPath) else null
+    private val db: RuntimeSqlDatabase = databaseOverride ?: requireNotNull(runtimeDatabase).database
     private val tablePresence = mutableMapOf<String, Boolean>()
     private val tableColumns = mutableMapOf<String, Set<String>>()
-    private val wayGeometry = DecodedGeometryCache<String, LatLonPoint>(2048, 32_768)
-    private val ringGeometry = DecodedGeometryCache<String, LonLatPoint>(256, 16_384)
+    private val wayGeometry = DecodedGeometryCache<String, LatLonPoint>(1024, 16_384)
+    private val ringGeometry = DecodedGeometryCache<String, LonLatPoint>(128, 8_192)
     private var schemaQueryCount = 0L
     private var spatialIndexNodeReads = 0L
     private data class WayQueryShape(val network: CandidateNetwork, val networkRtree: Boolean,
         val generalRtree: Boolean, val tilePrefilter: Boolean)
     private val wayCandidateSql = mutableMapOf<WayQueryShape, String>()
     private val settlementContextResolver = SettlementContextResolver(db)
+    private val upcomingSpeedLimitReader = UpcomingSpeedLimitReader(db, InventorySignSourceScope.allowsMobiData(db, dbPath, this.countryCode))
+    fun amendmentBaseIdentity():String?=db.amendmentBaseIdentity
     private val hasWaysTable = tableExists("ways")
     private val hasAreasTable = tableExists("areas")
     private val hasCityBoundaryTable = tableExists("city_boundary")
@@ -267,6 +281,9 @@ internal class V3SpeedLimitLookup(
         includePresentationDetails: Boolean,
     ): LookupEvaluation {
         val startedAtNs = System.nanoTime()
+        var stageStartedAtNs = startedAtNs
+        val stageMs = linkedMapOf<String, Double>()
+        fun markStage(name: String) { val now = System.nanoTime(); stageMs[name] = (now - stageStartedAtNs) / 1_000_000.0; stageStartedAtNs = now }
         val normalizedMatchContext = normalizedMatchContext(matchContext ?: WayMatchContext())
         val effectiveRadiusM = if (
             matchingModel == LookupMatchingModel.SIMPLE_SPEED_REF_URBAN_RELEASE_NARROW_WINDOW_HEURISTIC
@@ -321,6 +338,7 @@ internal class V3SpeedLimitLookup(
             lat, lon, effectiveRadiusM, maxCandidates, observedHeadingDeg, horizontalAccuracyM, normalizedMatchContext, directionalHeadingDeg,
         )
         val candidates = candidateQuery.admitted
+        markStage("candidate_query_ms")
         // Both bundles are compared over the same footprint. A matcher's narrow
         // window or a sparse accuracy-cap fallback must not change feature density.
         val geographicCandidates = if (includePresentationDetails) emptyList() else {
@@ -337,7 +355,6 @@ internal class V3SpeedLimitLookup(
                 } && candidate.distanceM.isFinite() && candidate.distanceM <= commonRadiusM
             }
         }
-        val areaCandidates = if (includePresentationDetails) queryAreaCandidates(lat = lat, lon = lon) else null
         val polygonCityContext = if (includePresentationDetails && hasCityBoundaryTable && hasCityRingTable) {
             resolveCityContextFromPolygons(
                 lat = lat,
@@ -347,8 +364,11 @@ internal class V3SpeedLimitLookup(
         } else {
             null
         }
-        val areaCityContext = if (includePresentationDetails && hasAreasTable) {
-            resolveCityContextFromAreas(lat = lat, lon = lon, areas = areaCandidates.orEmpty())
+        // Share one query only when it can affect city naming or legacy
+        // residential fallback. Settlement-v1 segments never consume areas.
+        val areaCandidates by lazy(LazyThreadSafetyMode.NONE) { queryAreaCandidates(lat = lat, lon = lon) }
+        val areaCityContext = if (includePresentationDetails && hasAreasTable && cityAreaFallbackCanImprove(polygonCityContext)) {
+            resolveCityContextFromAreas(lat = lat, lon = lon, areas = areaCandidates)
         } else {
             null
         }
@@ -367,10 +387,12 @@ internal class V3SpeedLimitLookup(
                 placeCandidates = 0,
             )
         }
+        markStage("city_context_ms")
         val wayLinks = loadWayLinksContext(normalizedMatchContext, candidates)
         val corridorProgress = if (usesCorridorMatcher) loadCorridorProgressContext(candidates) else CorridorProgressContext(false, emptyMap())
         val corridorPairs = if (usesCorridorMatcher) corridorPairContext else CorridorPairContext(false, emptyMap(), emptyMap())
         val accuracyBufferM = scaledAccuracyBufferM(horizontalAccuracyM)
+        markStage("topology_ms")
 
         val selection = selectCandidate(
             candidates = candidates,
@@ -386,36 +408,47 @@ internal class V3SpeedLimitLookup(
             corridorPairs = corridorPairs,
         )
         val best = selection.selected
+        markStage("selection_ms")
         val selectedWayId = normalizedWayId(best?.wayId)
         val matchedWayStable = selectedWayId != null &&
             normalizedMatchContext.matchedFixCount > 0 &&
             normalizedWayId(normalizedMatchContext.preferredWayId) == selectedWayId
         val routeMembership = if (includePresentationDetails) loadRouteRelationMembership(best?.wayId) else emptyMap()
+        val previewMatchStable = matchedWayStable || (includePresentationDetails && upcomingSpeedLimitReader.hasTopology &&
+            normalizedMatchContext.matchedFixCount > 0 && routeMembership.isNotEmpty() &&
+            routeMembership.keys.intersect(loadRouteRelationMembership(normalizedMatchContext.preferredWayId).keys).isNotEmpty())
+        markStage("route_membership_ms")
         // Posted/unlimited limits and road classes with their own explicit defaults
         // do not consult settlement evidence. Probes only need its more expensive
         // residential fallback when it can affect effectiveSpeed below.
         val needsSettlement = includePresentationDetails || (best != null && !best.isUnlimitedSpeedLimit &&
             best.speedSource != DerivedSpeedSource.EXPLICIT_TAG && best.highway?.lowercase() != "living_street" &&
             allowsResidentialAreaFallback(best.highway))
-        val settlement = if (needsSettlement) {
-            val residential = resolveResidentialContext(lat = lat, lon = lon,
-                areas = areaCandidates ?: queryAreaCandidates(lat = lat, lon = lon))
+        val settlement = SettlementContextPolicy.residential(if (needsSettlement) {
+            val residentialInside = if (settlementContextResolver.requiresResidentialAreaFallback) {
+                resolveResidentialContext(lat = lat, lon = lon, areas = areaCandidates).insideCity
+            } else null
             settlementContextResolver.resolve(
                 wayId = best?.wayId, lat = lat, lon = lon,
                 heading = SettlementContextPolicy.reliableHeading(headingDeg, speedKmh, headingAccuracyDeg),
-                residentialInside = residential.insideCity,
+                residentialInside = residentialInside,
             )
         } else {
             SettlementContext.unknown()
-        }
+        }, best?.highway)
         val region = if (RoadSpeedDefaults.country(countryCode) == "BE") regulationRegion?.invoke(lat, lon) else null
-        val effectiveSpeed = when {
+        // A residential default does not verify a symbolic tag that settlement
+        // v1 deliberately left unresolved; keep both its value and provenance derived.
+        val residentialDefault = best?.speedSource == DerivedSpeedSource.INHERITED_TAG &&
+            settlement.source == "highway_residential" && RoadSpeedDefaults.country(countryCode ?: "DE") == "DE"
+        val osmSpeed = when {
             best == null || best.isUnlimitedSpeedLimit -> null
             best.speedSource == DerivedSpeedSource.DIRECTIONAL_UNRESOLVED -> null
             best.speedSource == DerivedSpeedSource.EXPLICIT_TAG -> best.speedLimitKmh
             best.highway?.lowercase() == "living_street" -> best.speedLimitKmh
             !allowsResidentialAreaFallback(best.highway) -> best.speedLimitKmh
             settlement.source == "conflict" -> null
+            residentialDefault -> RoadSpeedDefaults.speedKmh(countryCode ?: "DE", region, best.highway, true)
             best.speedSource == DerivedSpeedSource.INHERITED_TAG -> best.speedLimitKmh.takeIf { RoadSpeedDefaults.country(countryCode ?: "DE") != "DE" || settlement.isHighConfidence }
             settlement.isHighConfidence || (RoadSpeedDefaults.country(countryCode) == "FR" && settlement.confidence == "low") ->
                 RoadSpeedDefaults.speedKmh(countryCode ?: "DE", region, best.highway, settlement.insideCity)
@@ -423,6 +456,18 @@ internal class V3SpeedLimitLookup(
                 best.highway?.trim()?.lowercase() in setOf("residential", "service") -> RoadSpeedDefaults.speedKmh(countryCode ?: "DE", region, best.highway, true)
             else -> null
         }
+        val conditionalOffer = best?.wayId?.let { way ->
+            ConditionalSpeedRules.resolve(db, way, when (resolveTravelDirection(
+                SettlementContextPolicy.reliableHeading(headingDeg, speedKmh, headingAccuracyDeg), best.localHeadingDeg)) {
+                TrafficSignTravelDirection.FORWARD -> 1
+                TrafficSignTravelDirection.REVERSE -> -1
+                else -> null
+            }, osmSpeed, best.isUnlimitedSpeedLimit, countryCode = countryCode)
+        }
+        val effectiveSpeed = if (conditionalOffer != null) conditionalOffer.kmh else osmSpeed
+        markStage("settlement_context_ms")
+        val presentationGeometry = if (includePresentationDetails) applicabilityGeometry(best, candidates, wayLinks) else null
+        markStage("presentation_geometry_ms")
 
         return LookupEvaluation(SpeedLookupResult(
             wayId = best?.wayId,
@@ -431,7 +476,8 @@ internal class V3SpeedLimitLookup(
             streetBaseName = best?.streetBaseName,
             streetRef = best?.streetRef,
             speedLimitKmh = effectiveSpeed,
-            isUnlimitedSpeedLimit = best?.isUnlimitedSpeedLimit == true,
+            conditionalRuleContext = conditionalOffer?.reevaluation,
+            isUnlimitedSpeedLimit = conditionalOffer?.unlimited ?: (best?.isUnlimitedSpeedLimit == true),
             cityName = cityContext.cityName,
             cityPlaceName = cityContext.cityPlaceName,
             cityDistrictName = cityContext.cityDistrictName,
@@ -457,7 +503,7 @@ internal class V3SpeedLimitLookup(
             miniHMMCandidateCount = selection.miniHMMCandidateCount,
             matchHypotheses = selection.matchHypotheses,
             selectionTrace = selection.selectionTrace,
-            speedSource = best?.speedSource ?: DerivedSpeedSource.NONE,
+            speedSource = if (residentialDefault) DerivedSpeedSource.HIGHWAY_CLASS else best?.speedSource ?: DerivedSpeedSource.NONE,
             // Matching may deliberately ignore heading at walking speed, but
             // TSR direction can still use a valid sensor/displacement bearing.
             travelDirection = resolveTravelDirection(
@@ -468,7 +514,12 @@ internal class V3SpeedLimitLookup(
             sourceRelationIds = routeMembership.values.filterNotNull().toSet(),
             routeRelationContinuityAvailable = routeRelationContinuityAvailable,
             matchedWayStable = matchedWayStable,
-            applicabilityGeometry = if (includePresentationDetails) applicabilityGeometry(best, candidates, wayLinks) else null,
+            applicabilityGeometry = presentationGeometry,
+            upcomingSpeedLimits = if (includePresentationDetails) upcomingSpeedLimitReader.read(
+                lat, lon, best?.wayId, when (resolveTravelDirection(headingDeg, best?.localHeadingDeg)) {
+                    TrafficSignTravelDirection.FORWARD -> 1; TrafficSignTravelDirection.REVERSE -> -1; else -> 0
+                }, previewMatchStable, horizontalAccuracyM, headingDeg, headingAccuracyDeg, routeMembership.keys, speedKmh) else null,
+            lookupStageMs = stageMs,
         ), geographicCandidateCount = geographicCandidates.size,
             geographicSpeedCandidateCount = geographicCandidates.count { it.hasSpeedEvidence })
     }
@@ -479,14 +530,13 @@ internal class V3SpeedLimitLookup(
      * county, but must never select a road or speed limit for the drive.
      */
     fun lookupCityContext(lat: Double, lon: Double): CityContextLookupResult {
-        val areaCandidates = queryAreaCandidates(lat = lat, lon = lon)
         val polygonContext = if (hasCityBoundaryTable && hasCityRingTable) {
             resolveCityContextFromPolygons(lat = lat, lon = lon, hasPlaceTables = hasCityPlaceTable)
         } else {
             null
         }
-        val areaContext = if (hasAreasTable) {
-            resolveCityContextFromAreas(lat = lat, lon = lon, areas = areaCandidates)
+        val areaContext = if (hasAreasTable && cityAreaFallbackCanImprove(polygonContext)) {
+            resolveCityContextFromAreas(lat = lat, lon = lon, areas = queryAreaCandidates(lat = lat, lon = lon))
         } else {
             null
         }
@@ -594,7 +644,7 @@ internal class V3SpeedLimitLookup(
         ringGeometry.clear()
         wayCandidateSql.clear()
         if (db.isOpen) {
-            db.close()
+            runtimeDatabase?.close() ?: db.close()
         }
     }
 
@@ -606,6 +656,9 @@ internal class V3SpeedLimitLookup(
     /** Uses the production SQL before matcher scoring, for the shared dense-candidate fixture. */
     internal fun admittedWayIdsForTesting(lat: Double, lon: Double, radiusM: Double, maxCandidates: Int): List<String> =
         queryWayCandidatesForNetwork(lat, lon, radiusM, maxCandidates, null, CandidateNetwork.SURFACE).mapNotNull { it.wayId }
+
+    internal fun areaCandidateIdsForTesting(lat: Double, lon: Double): List<String> =
+        queryAreaCandidates(lat, lon).map { it.areaId }
 
     private fun selectCandidate(
         candidates: List<WayCandidate>,
@@ -1436,9 +1489,9 @@ internal class V3SpeedLimitLookup(
             """
             SELECT way_id, linked_way_id, $sharedRefSelect, $sharedNodeSelect
             FROM way_links
-            WHERE way_id IN ($placeholders) OR linked_way_id IN ($placeholders)
+            WHERE way_id IN ($placeholders)
             """.trimIndent(),
-            (wayIds.toList() + wayIds.toList()).toTypedArray(),
+            wayIds.toTypedArray(),
         ).use { cursor ->
             while (cursor.moveToNext()) {
                 val from = cursor.stringOrNull(0) ?: continue
@@ -5874,33 +5927,54 @@ internal class V3SpeedLimitLookup(
             return emptyList()
         }
         val residentialSelect = if (hasAreaResidentialColumn) "a.residential" else "NULL"
-        val pointsSelect = if (hasAreaPointsColumn) "a.points_json" else "NULL"
+        val geometryRequired = "(a.boundary = 'administrative' AND CAST(a.admin_level AS INTEGER) IN (6,8,9))" +
+            if (hasAreaResidentialColumn) " OR (a.residential IS NOT NULL AND trim(a.residential) <> '')" else ""
+        val pointsSelect = if (hasAreaPointsColumn) "CASE WHEN $geometryRequired THEN a.points_json ELSE NULL END" else "NULL"
         val useRtree = allowAreasRtreeQueries && hasAreasRtreeTable
-        val fromClause = if (useRtree) {
-            "FROM areas_rtree r JOIN areas a ON a.row_id = r.row_id"
-        } else {
-            "FROM areas a"
-        }
-        val boundsSource = if (useRtree) "r" else "a"
+        // Select spatial IDs before fetching area records. The previous broad
+        // OR joined every landuse record in the place window, decompressing
+        // most of a packed region on every incomplete administrative match.
+        // OFFSET prevents SQLite from flattening the nearby subquery into
+        // thousands of individual Rtree lookups for all regional place IDs.
+        val candidateClause = if (useRtree) """
+            WHERE a.row_id IN (
+              SELECT row_id FROM (
+                SELECT row_id, 0 AS priority FROM areas_rtree
+                WHERE min_lon <= ?1 AND max_lon >= ?2
+                  AND min_lat <= ?3 AND max_lat >= ?4
+                UNION ALL
+                SELECT row_id, 1 AS priority FROM (
+                  SELECT row_id FROM areas_rtree
+                  WHERE min_lon <= ?5 AND max_lon >= ?6
+                    AND min_lat <= ?7 AND max_lat >= ?8
+                  LIMIT -1 OFFSET 0
+                ) spatial
+                WHERE row_id IN (
+                  SELECT row_id FROM areas
+                  WHERE place IN ('city','town','village','hamlet')
+                )
+              )
+              GROUP BY row_id
+              ORDER BY MIN(priority), row_id
+              LIMIT ?9
+            )
+            ORDER BY a.row_id
+        """.trimIndent() else """
+            WHERE (a.min_lon <= ?1 AND a.max_lon >= ?2 AND a.min_lat <= ?3 AND a.max_lat >= ?4)
+              OR (a.place IN ('city','town','village','hamlet')
+                AND a.min_lon <= ?5 AND a.max_lon >= ?6 AND a.min_lat <= ?7 AND a.max_lat >= ?8)
+            ORDER BY CASE WHEN a.min_lon <= ?1 AND a.max_lon >= ?2 AND a.min_lat <= ?3 AND a.max_lat >= ?4
+              THEN 0 ELSE 1 END, a.area_id
+            LIMIT ?9
+        """.trimIndent()
         val sql = """
             SELECT
               a.area_id, a.geometry_type, a.name, a.place, a.boundary, a.admin_level,
               a.min_lon, a.min_lat, a.max_lon, a.max_lat,
               $residentialSelect AS residential,
               $pointsSelect AS points_json
-            $fromClause
-            WHERE
-              (
-                $boundsSource.min_lon <= ? AND $boundsSource.max_lon >= ?
-                AND $boundsSource.min_lat <= ? AND $boundsSource.max_lat >= ?
-              )
-              OR
-              (
-                a.place IN ('city','town','village','hamlet')
-                AND $boundsSource.min_lon <= ? AND $boundsSource.max_lon >= ?
-                AND $boundsSource.min_lat <= ? AND $boundsSource.max_lat >= ?
-              )
-            LIMIT ?
+            FROM areas a
+            $candidateClause
         """.trimIndent()
         val placeWindowDeg = 0.3
         val params = arrayOf(
@@ -5918,19 +5992,27 @@ internal class V3SpeedLimitLookup(
         try {
             db.rawQuery(sql, params).use { cursor ->
                 while (cursor.moveToNext()) {
+                    val boundary = cursor.stringOrNull(4)
+                    val adminLevel = cursor.stringOrNull(5)
+                    val residential = cursor.stringOrNull(10)
+                    // Place selection uses bounding boxes and their centers.
+                    // Only administrative containment and the unchanged legacy
+                    // residential fallback need polygon geometry.
+                    val needsGeometry = (boundary == "administrative" && cityBoundaryPriority(adminLevel?.toIntOrNull()) != null)
+                        || !residential.isNullOrBlank()
                     out += AreaCandidate(
                         areaId = cursor.stringOrNull(0).orEmpty(),
                         geometryType = cursor.stringOrNull(1),
                         name = cursor.stringOrNull(2),
                         place = cursor.stringOrNull(3),
-                        boundary = cursor.stringOrNull(4),
-                        adminLevel = cursor.stringOrNull(5),
+                        boundary = boundary,
+                        adminLevel = adminLevel,
                         minLon = cursor.getDouble(6),
                         minLat = cursor.getDouble(7),
                         maxLon = cursor.getDouble(8),
                         maxLat = cursor.getDouble(9),
-                        residential = cursor.stringOrNull(10),
-                        points = cursor.stringOrNull(0)?.let { id ->
+                        residential = residential,
+                        points = if (!needsGeometry) emptyList() else cursor.stringOrNull(0)?.let { id ->
                             ringGeometry.getOrDecode("area:$id") { parseRingPoints(cursor.stringOrNull(11)) }
                         } ?: parseRingPoints(cursor.stringOrNull(11)),
                     )
@@ -6338,6 +6420,12 @@ internal class V3SpeedLimitLookup(
         return if (fallbackScore > primaryScore) fallback else primary
     }
 
+    // Match iPhone's precedence: 50 + a named place (2) + district (1) is
+    // maximal, and ties retain the primary polygon. Incomplete polygons still
+    // consult areas because a more complete administrative match can win.
+    private fun cityAreaFallbackCanImprove(primary: CityContext?): Boolean =
+        primary == null || cityContextResolutionScore(primary) < 53
+
     private fun cityContextResolutionScore(context: CityContext): Int {
         val baseScore = when (context.citySource) {
             "admin_polygon" -> 50
@@ -6354,7 +6442,7 @@ internal class V3SpeedLimitLookup(
     private fun tableExists(name: String): Boolean = tablePresence.getOrPut(name) {
         schemaQueryCount++
         db.rawQuery(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name = ? LIMIT 1",
+            "SELECT 1 FROM sqlite_master WHERE type IN ('table','view') AND name = ? LIMIT 1",
             arrayOf(name),
         ).use { cursor ->
             cursor.moveToFirst()

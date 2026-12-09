@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Rect
 import android.graphics.RectF
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CameraCharacteristics
@@ -24,6 +23,7 @@ import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -73,6 +73,7 @@ internal data class AndroidTrafficSignVerifiedPack(
     val classifierModel: MappedByteBuffer,
     val displayCatalog: TrafficSignDisplayCatalog,
     val manifestSHA256: String = "",
+    val d4DetectorThreshold: Double? = null,
 )
 
 internal object AndroidTrafficSignModelPackLoader {
@@ -106,16 +107,22 @@ internal object AndroidTrafficSignModelPackLoader {
         require(detectorArtifact.format == TrafficSignArtifactFormat.TFLITE)
         require(classifierArtifact.format == TrafficSignArtifactFormat.TFLITE)
         require(detectorArtifact.inputShape == listOf(1, DETECTOR_SIZE, DETECTOR_SIZE, 3))
-        require(classifierArtifact.inputShape == listOf(1, CLASSIFIER_SIZE, CLASSIFIER_SIZE, 3))
+        val usesS1 = classifierComponent.componentId == TrafficSignClassifierGeometry.S1_COMPONENT_ID
+        val classifierSize = if (usesS1) TrafficSignClassifierGeometry.S1_SIZE else TrafficSignClassifierGeometry.SIZE
+        require(classifierArtifact.inputShape == listOf(1, classifierSize, classifierSize, 3))
         require(detectorArtifact.outputSchema == "yolo_raw_xywh_class_scores_v1")
         require(classifierArtifact.outputSchema == "classification_probabilities_v1")
 
-        val displayCatalog = assets.open(TrafficSignDisplayCatalog.assetPath(normalizedCountry)).bufferedReader().use {
-            TrafficSignDisplayCatalog.decode(it.readText(), expectedCountryCode = normalizedCountry)
+        val referenceCatalog = TrafficSignDisplayCatalog.bundled(assets, normalizedCountry)
+        val displayCatalog = if (usesS1) {
+            referenceCatalog.withClassifier(classifierComponent.sourceCheckpoint.sha256, modelPack.classMapping.map { it.classId })
+        } else {
+            require(referenceCatalog.checkpointSha256 == classifierComponent.sourceCheckpoint.sha256) {
+                "TSR class catalog does not match the classifier checkpoint"
+            }
+            referenceCatalog
         }
-        require(displayCatalog.checkpointSha256 == classifierComponent.sourceCheckpoint.sha256) {
-            "TSR class catalog does not match the classifier checkpoint"
-        }
+        val usesGermanD4 = normalizedCountry == "DE" && modelPack.detector.componentId == "streetshots-d4"
         val detectorModel = mapAndVerify(context, packAssetRoot, detectorArtifact)
         val classifierModel = mapAndVerify(context, packAssetRoot, classifierArtifact)
         return AndroidTrafficSignVerifiedPack(
@@ -126,6 +133,7 @@ internal object AndroidTrafficSignModelPackLoader {
             classifierModel = classifierModel,
             displayCatalog = displayCatalog,
             manifestSHA256 = MessageDigest.getInstance("SHA-256").digest(manifestBytes).joinToString("") { "%02x".format(it) },
+            d4DetectorThreshold = GermanTownTrialOperatingPoint.DETECTOR_FLOOR.takeIf { usesGermanD4 },
         )
     }
 
@@ -140,19 +148,22 @@ internal object AndroidTrafficSignModelPackLoader {
                 )
             }
         }
+        verifyDigest(mapped, artifact.sha256, artifact.path)
+        return mapped
+    }
+
+    private fun verifyDigest(mapped: MappedByteBuffer, expected: String, name: String) {
         val digestBuffer = mapped.duplicate().apply { position(0) }
         val digest = MessageDigest.getInstance("SHA-256").apply { update(digestBuffer) }
         val actualHash = digest.digest()
             .joinToString("") { byte -> "%02x".format(Locale.US, byte.toInt() and 0xff) }
-        require(actualHash == artifact.sha256) {
-            "TSR artifact hash mismatch for ${artifact.path}"
+        require(actualHash == expected) {
+            "TSR artifact hash mismatch for $name"
         }
         mapped.position(0)
-        return mapped
     }
 
     private const val DETECTOR_SIZE = 1024
-    private const val CLASSIFIER_SIZE = 224
 }
 
 /** Release the camera buffer once the independent bitmap exists, before model work.
@@ -239,6 +250,12 @@ internal class CameraXTrafficSignFrame(
 
     private val pathCaptureSeconds = capturedAtUtc.toEpochMilli() / 1000.0 -
         if (pathClockKnown) (android.os.SystemClock.elapsedRealtimeNanos() - image.imageInfo.timestamp) / 1e9 else 0.0
+
+    // Keep collection on the camera clock; receipt and inference time are independent.
+    val collectionCaptureAtUtc: Instant? = if (pathClockKnown &&
+        capturedAtUtc.toEpochMilli()/1000.0 - pathCaptureSeconds in 0.0..1.5)
+        Instant.ofEpochSecond(kotlin.math.floor(pathCaptureSeconds).toLong(),
+            ((pathCaptureSeconds-kotlin.math.floor(pathCaptureSeconds))*1_000_000_000).toLong()) else null
 
     var preparedRoadPath: RoadPathPreparedFrame? = null
     var roadPathPreparationFailure: String? = null
@@ -340,8 +357,12 @@ internal object AndroidYoloSignDecoder {
             }
         }.sortedByDescending(AndroidYoloProposal::score)
 
+        return merge(proposals, maximumProposals, nmsIou)
+    }
+
+    fun merge(proposals: List<AndroidYoloProposal>, maximumProposals: Int = 36, nmsIou: Double = .45): List<AndroidYoloProposal> {
         val retained = mutableListOf<AndroidYoloProposal>()
-        for (proposal in proposals) {
+        for (proposal in proposals.sortedByDescending(AndroidYoloProposal::score)) {
             if (retained.none { it.box.intersectionOverUnion(proposal.box) > nmsIou }) {
                 retained += proposal
                 if (retained.size == maximumProposals) break
@@ -351,8 +372,9 @@ internal object AndroidYoloSignDecoder {
     }
 }
 
-internal fun primaryDetection(detections: List<TrafficSignDetection>): TrafficSignDetection? = detections
-    .filter { it.candidate.normalizedPrimarySemantic().kind !in setOf(TrafficSignSemanticKind.UNKNOWN, TrafficSignSemanticKind.NON_SPEED_RESTRICTION_END) }
+internal fun primaryDetection(detections: List<TrafficSignDetection>): TrafficSignDetection? =
+    detections.filter { it.candidate.numericSupplementarySpeed() != null }.maxByOrNull { it.candidate.rawScore }
+    ?: detections.filter { it.candidate.normalizedPrimarySemantic().kind !in setOf(TrafficSignSemanticKind.UNKNOWN, TrafficSignSemanticKind.NON_SPEED_RESTRICTION_END) }
     .maxByOrNull { it.candidate.rawScore }
     ?: detections.maxByOrNull { it.candidate.rawScore }
 
@@ -361,6 +383,8 @@ internal data class AndroidTrafficSignInferenceResult(
     val detectorProposalCount: Int,
     val detectorTopScore: Double?,
     val classifierInvocationCount: Int,
+    val lowBandExitChecks: Int,
+    val lowBandExitRejects: Int,
     val classifiedDetectionCount: Int,
     val classifierTopScore: Double?,
     val inferenceMs: Double,
@@ -380,9 +404,10 @@ internal data class AndroidTrafficSignInferenceResult(
 internal class AndroidLiteRtTrafficSignInferenceEngine(
     private val verifiedPack: AndroidTrafficSignVerifiedPack,
     // CPU mode is a fixture-parity test control, not a user setting.
-    allowGpu: Boolean = true,
+    private val allowGpu: Boolean = true,
     // Keep the production precision until device fixture and preview benchmarks approve a change.
     val gpuPrecisionLossAllowed: Boolean = true,
+    private val useTwoDetectorWindows: Boolean = verifiedPack.d4DetectorThreshold != null,
 ) : AutoCloseable {
     private class InterpreterResources(val interpreter: Interpreter, private val delegate: GpuDelegate?) : AutoCloseable {
         override fun close() {
@@ -396,13 +421,13 @@ internal class AndroidLiteRtTrafficSignInferenceEngine(
 
     private data class GpuConfiguration(val options: GpuDelegateFactory.Options?, val unavailableReason: String?)
 
-    private val gpuConfiguration = if (!allowGpu) GpuConfiguration(null, null) else {
+    private fun gpuConfiguration(precisionLossAllowed: Boolean): GpuConfiguration = if (!allowGpu) GpuConfiguration(null, null) else {
         try {
             CompatibilityList().use { compatibility ->
                 if (compatibility.isDelegateSupportedOnThisDevice) {
                     GpuConfiguration(
                         compatibility.bestOptionsForThisDevice
-                            .setPrecisionLossAllowed(gpuPrecisionLossAllowed)
+                            .setPrecisionLossAllowed(precisionLossAllowed)
                             // Exhaustive OpenCL tuning can block in the Mali driver's
                             // profiling queue. Fast tuning avoids that startup path.
                             .setInferencePreference(GpuDelegateFactory.Options.INFERENCE_PREFERENCE_FAST_SINGLE_ANSWER),
@@ -426,20 +451,35 @@ internal class AndroidLiteRtTrafficSignInferenceEngine(
     private val detectorInput = directFloatBuffer(DETECTOR_SIZE * DETECTOR_SIZE * RGB_CHANNELS)
     private val detectorOutput = directFloatBuffer(AndroidYoloSignDecoder.OUTPUT_CHANNELS * AndroidYoloSignDecoder.OUTPUT_ELEMENTS)
     private val detectorOutputFloats = FloatArray(AndroidYoloSignDecoder.OUTPUT_CHANNELS * AndroidYoloSignDecoder.OUTPUT_ELEMENTS)
-    private val classifierInput = directFloatBuffer(CLASSIFIER_SIZE * CLASSIFIER_SIZE * RGB_CHANNELS)
+    private val usesS1 = verifiedPack.modelPack.classifier?.componentId == TrafficSignClassifierGeometry.S1_COMPONENT_ID
+    private val classifierSize = verifiedPack.classifierArtifact.inputShape[1]
+    private val classifierInput = directFloatBuffer(classifierSize * classifierSize * RGB_CHANNELS)
     private val classifierClassCount = verifiedPack.displayCatalog.classLabels.size
     private val classifierOutput = directFloatBuffer(classifierClassCount)
     private val detectorWindow = AndroidTrafficSignDetectorInput()
     // Borrowed until the next inference on this engine's owner thread.
-    val recognitionBitmap: Bitmap get() = detectorWindow.bitmap
-    private val classifierBitmap = Bitmap.createBitmap(CLASSIFIER_SIZE, CLASSIFIER_SIZE, Bitmap.Config.ARGB_8888)
+    private val classifierImage = AndroidTrafficSignClassifierInput(classifierSize)
     private val detectorPixels = IntArray(DETECTOR_SIZE * DETECTOR_SIZE)
-    private val classifierPixels = IntArray(CLASSIFIER_SIZE * CLASSIFIER_SIZE)
+    private val classifierPixels = IntArray(classifierSize * classifierSize)
+    private val townFaceBitmap = Bitmap.createBitmap(GermanTownSignFace.WIDTH, GermanTownSignFace.HEIGHT, Bitmap.Config.ARGB_8888)
+    private val townFacePixels = IntArray(GermanTownSignFace.WIDTH * GermanTownSignFace.HEIGHT)
+    private val usesGermanD4 = verifiedPack.d4DetectorThreshold != null
+    private val exitRescueBitmap = if (usesGermanD4) Bitmap.createBitmap(
+        GermanTownSignFace.RESCUE_WIDTH, GermanTownSignFace.RESCUE_HEIGHT, Bitmap.Config.ARGB_8888
+    ) else null
+    private val exitRescuePixels = if (usesGermanD4) IntArray(GermanTownSignFace.RESCUE_WIDTH * GermanTownSignFace.RESCUE_HEIGHT) else null
+    private val verifiesGermanTownFaces = verifiedPack.modelPack.countries == listOf("DE")
+    private val cargoPlateReader = if (verifiesGermanTownFaces) GermanCargoPlate.Reader() else null
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val rgbTensorEncoder = TrafficSignRgbTensorEncoder()
     private val mappingsByClassId = verifiedPack.modelPack.classMapping.associateBy(TrafficSignClassMapping::classId)
 
     private fun createInterpreter(model: ByteBuffer, role: String): TrafficSignInferenceFallback<InterpreterResources> {
+        // Float32 classifier artifacts retain float32 GPU arithmetic. The detector
+        // keeps its independently selected precision and acceleration policy.
+        val precisionLossAllowed = gpuPrecisionLossAllowed &&
+            (role != "classifier" || verifiedPack.classifierArtifact.precision != TrafficSignPrecision.FLOAT32)
+        val gpuConfiguration = gpuConfiguration(precisionLossAllowed)
         fun options() = Interpreter.Options().apply {
             setNumThreads(4)
             setUseXNNPACK(true)
@@ -473,7 +513,7 @@ internal class AndroidLiteRtTrafficSignInferenceEngine(
             }
             classifier.run { resource ->
                 val interpreter = resource.interpreter
-                require(interpreter.getInputTensor(0).shape().contentEquals(intArrayOf(1, CLASSIFIER_SIZE, CLASSIFIER_SIZE, RGB_CHANNELS)))
+                require(interpreter.getInputTensor(0).shape().contentEquals(intArrayOf(1, classifierSize, classifierSize, RGB_CHANNELS)))
                 require(interpreter.getInputTensor(0).dataType() == DataType.FLOAT32)
                 require(interpreter.getOutputTensor(0).shape().contentEquals(intArrayOf(1, classifierClassCount)))
                 require(interpreter.getOutputTensor(0).dataType() == DataType.FLOAT32)
@@ -486,55 +526,73 @@ internal class AndroidLiteRtTrafficSignInferenceEngine(
 
     fun recognize(source: Bitmap): TrafficSignDetection? = primaryDetection(recognizeAll(source))
 
+    val detectorUsesGpu: Boolean get() = detector.executionBackend == "gpu"
+
     fun recognizeAll(source: Bitmap): List<TrafficSignDetection> {
         return recognizeAllWithDiagnostics(source).detections
     }
 
     fun recognizeAllWithDiagnostics(source: Bitmap): AndroidTrafficSignInferenceResult {
         val startedAtNanos = System.nanoTime()
-        detectorWindow.prepare(source)
-        val window = recognitionBitmap
-        prepareDetectorInput(window)
-        val detectorPreprocessingMs = elapsedMs(startedAtNanos)
-        val detectorStartedAtNanos = System.nanoTime()
-        detector.run { resource ->
-            detectorInput.rewind()
-            detectorOutput.clear()
-            resource.interpreter.run(detectorInput, detectorOutput)
+        val windows: List<TrafficSignDetectorWindow?> = if (useTwoDetectorWindows)
+            TrafficSignDetectorWindow.twoEdges(source.width, source.height) else listOf(null)
+        val threshold = verifiedPack.d4DetectorThreshold ?: verifiedPack.modelPack.thresholds.unknown
+        val allProposals = mutableListOf<AndroidYoloProposal>()
+        var detectorPreprocessingMs = 0.0
+        var detectorInferenceMs = 0.0
+        var rawSignTopScore: Double? = null
+        var rawGlobalTopScore: Double? = null
+        var rawScoresAboveThreshold = 0
+        for (window in windows) {
+            val preparationStarted = System.nanoTime()
+            if (window == null) detectorWindow.prepare(source) else detectorWindow.prepare(source, window)
+            prepareDetectorInput(detectorWindow.bitmap)
+            detectorPreprocessingMs += elapsedMs(preparationStarted)
+            val detectorStarted = System.nanoTime()
+            detector.run { resource ->
+                detectorInput.rewind()
+                detectorOutput.clear()
+                resource.interpreter.run(detectorInput, detectorOutput)
+            }
+            detectorInferenceMs += elapsedMs(detectorStarted)
+            detectorOutput.rewind()
+            detectorOutput.asFloatBuffer().get(detectorOutputFloats)
+            val decoded = AndroidYoloSignDecoder.decode(detectorOutputFloats,
+                window?.width ?: source.width, window?.height ?: source.height, DETECTOR_SIZE, threshold)
+            allProposals += decoded.map { proposal ->
+                if (window == null) proposal else proposal.copy(box = window.sourceBox(proposal.box, source.width))
+            }
+            val raw = TrafficSignTensorDiagnostics.summarize(detectorOutputFloats,
+                signOffset = AndroidYoloSignDecoder.SIGN_SCORE_CHANNEL * AndroidYoloSignDecoder.OUTPUT_ELEMENTS,
+                signCount = AndroidYoloSignDecoder.OUTPUT_ELEMENTS, minimumScore = threshold)
+            rawSignTopScore = listOfNotNull(rawSignTopScore, raw.signTopScore).maxOrNull()
+            rawGlobalTopScore = listOfNotNull(rawGlobalTopScore, raw.globalTopScore).maxOrNull()
+            rawScoresAboveThreshold += raw.signScoresAboveThreshold
         }
-        val detectorInferenceMs = elapsedMs(detectorStartedAtNanos)
-        detectorOutput.rewind()
-        detectorOutput.asFloatBuffer().get(detectorOutputFloats)
-        val proposals = AndroidYoloSignDecoder.decode(
-            output = detectorOutputFloats,
-            sourceWidth = TrafficSignDetectorGeometry.SIZE,
-            sourceHeight = TrafficSignDetectorGeometry.SIZE,
-            inputSize = DETECTOR_SIZE,
-            minimumScore = verifiedPack.modelPack.thresholds.unknown,
-        )
-        val rawOutput = TrafficSignTensorDiagnostics.summarize(
-            detectorOutputFloats,
-            signOffset = AndroidYoloSignDecoder.SIGN_SCORE_CHANNEL * AndroidYoloSignDecoder.OUTPUT_ELEMENTS,
-            signCount = AndroidYoloSignDecoder.OUTPUT_ELEMENTS,
-            minimumScore = verifiedPack.modelPack.thresholds.unknown,
-        )
-        val lumaMean = sourceLumaMean(window)
+        val merged = AndroidYoloSignDecoder.merge(allProposals)
+        val proposals = if (usesGermanD4) merged.filter {
+            GermanTownTrialOperatingPoint.readable(it.box, source.width, source.height)
+        } else merged
+        val lumaMean = sourceLumaMean(source)
 
-        val classified = proposals.map { proposal -> classify(window, proposal) }
-        val detections = classified.mapNotNull(ClassificationResult::detection)
+        val classified = proposals.map { proposal -> classify(source, proposal) }
+        val primaryDetections = classified.mapNotNull(ClassificationResult::detection)
+        val detections = cargoPlateReader?.attach(source, primaryDetections) ?: primaryDetections
         return AndroidTrafficSignInferenceResult(
             detections = detections,
             detectorProposalCount = proposals.size,
             detectorTopScore = proposals.maxOfOrNull { it.score.toDouble() },
-            classifierInvocationCount = classified.count { it.classifierScore != null },
+            classifierInvocationCount = classified.count { it.inferenceMs != null },
+            lowBandExitChecks = classified.count { it.exitFaceAccepted != null },
+            lowBandExitRejects = classified.count { it.exitFaceAccepted == false },
             classifiedDetectionCount = detections.size,
             classifierTopScore = classified.mapNotNull { it.classifierScore }.maxOrNull(),
             inferenceMs = (System.nanoTime() - startedAtNanos).coerceAtLeast(0L) / 1_000_000.0,
-            detectorRawSignTopScore = rawOutput.signTopScore,
-            detectorRawGlobalTopScore = rawOutput.globalTopScore,
-            detectorRawSignScoresAboveThreshold = rawOutput.signScoresAboveThreshold,
-            sourceWidthPixels = window.width,
-            sourceHeightPixels = window.height,
+            detectorRawSignTopScore = rawSignTopScore,
+            detectorRawGlobalTopScore = rawGlobalTopScore,
+            detectorRawSignScoresAboveThreshold = rawScoresAboveThreshold,
+            sourceWidthPixels = source.width,
+            sourceHeightPixels = source.height,
             sourceLumaMean = lumaMean,
             executionBackend = if (detector.executionBackend == classifier.executionBackend) detector.executionBackend else "mixed",
             accelerationFallbackReason = listOfNotNull(
@@ -543,7 +601,7 @@ internal class AndroidLiteRtTrafficSignInferenceEngine(
             ).takeIf { it.isNotEmpty() }?.joinToString("; "),
             detectorPreprocessingMs = detectorPreprocessingMs,
             detectorInferenceMs = detectorInferenceMs,
-            classifierInferenceMs = classified.sumOf(ClassificationResult::inferenceMs),
+            classifierInferenceMs = classified.sumOf { it.inferenceMs ?: 0.0 },
         )
     }
 
@@ -573,47 +631,44 @@ internal class AndroidLiteRtTrafficSignInferenceEngine(
 
     /** Runs the pinned classifier on an explicitly supplied crop; used for reproducible capability probes. */
     internal fun classifyCropForDiagnostic(source: Bitmap): TrafficSignDetection? = classify(
-        source, AndroidYoloProposal(1f, NormalizedTrafficSignBoundingBox(0.0, 0.0, 1.0, 1.0)), minimumScore = 0.0,
+        source, AndroidYoloProposal(1f, NormalizedTrafficSignBoundingBox(0.0, 0.0, 1.0, 1.0)),
+        minimumScore = 0.0, verifyTownFace = false,
     ).detection
 
     private data class ClassificationResult(
         val detection: TrafficSignDetection?,
         val classifierScore: Double?,
-        val inferenceMs: Double = 0.0,
+        val inferenceMs: Double? = null,
+        val exitFaceAccepted: Boolean? = null,
     )
 
-    private fun classify(source: Bitmap, proposal: AndroidYoloProposal, minimumScore: Double = verifiedPack.modelPack.thresholds.unknown): ClassificationResult {
+    private fun classify(
+        source: Bitmap,
+        proposal: AndroidYoloProposal,
+        minimumScore: Double = verifiedPack.modelPack.thresholds.unknown,
+        verifyTownFace: Boolean = true,
+    ): ClassificationResult {
         val box = proposal.box
-        val left = ((box.x - box.width * HORIZONTAL_CROP_PADDING) * source.width).coerceAtLeast(0.0)
-        val top = ((box.y - box.height * TOP_CROP_PADDING) * source.height).coerceAtLeast(0.0)
-        val right = ((box.x + box.width * (1.0 + HORIZONTAL_CROP_PADDING)) * source.width)
-            .coerceAtMost(source.width.toDouble())
-        val bottom = ((box.y + box.height * (1.0 + BOTTOM_CROP_EXTENSION)) * source.height)
-            .coerceAtMost(source.height.toDouble())
-        if (right <= left || bottom <= top) return ClassificationResult(null, null)
+        val crop = TrafficSignClassifierGeometry.from(box, source.width, source.height, usesS1)
+            ?: return ClassificationResult(null, null)
 
-        Canvas(classifierBitmap).apply {
-            drawColor(Color.BLACK)
-            drawBitmap(
-                source,
-                Rect(
-                    left.toInt(),
-                    top.toInt(),
-                    right.toInt().coerceAtLeast(left.toInt() + 1),
-                    bottom.toInt().coerceAtLeast(top.toInt() + 1),
-                ),
-                RectF(0f, 0f, CLASSIFIER_SIZE.toFloat(), CLASSIFIER_SIZE.toFloat()),
-                paint,
-            )
-        }
-        classifierBitmap.getPixels(
+        // In this band only a verified exit can survive. Check the tight source region
+        // before running the crop classifier, then reuse its positive result below.
+        val exitFaceAccepted = if (usesGermanD4 && verifyTownFace && verifiesGermanTownFaces &&
+            GermanTownTrialOperatingPoint.requiresExitFaceFirst(proposal.score.toDouble())) {
+            matchesTownFace(source, box, townExit = true) || recoverTownExit(source, box)
+        } else null
+        if (exitFaceAccepted == false) return ClassificationResult(null, null, exitFaceAccepted = false)
+
+        classifierImage.prepare(source, crop)
+        classifierImage.bitmap.getPixels(
             classifierPixels,
             0,
-            CLASSIFIER_SIZE,
+            classifierSize,
             0,
             0,
-            CLASSIFIER_SIZE,
-            CLASSIFIER_SIZE,
+            classifierSize,
+            classifierSize,
         )
         writeRgbFloats(classifierInput, classifierPixels)
         val classifierStartedAtNanos = System.nanoTime()
@@ -634,8 +689,20 @@ internal class AndroidLiteRtTrafficSignInferenceEngine(
                 bestScore = score
             }
         }
-        if (bestIndex < 0) return ClassificationResult(null, null, classifierInferenceMs)
+        if (bestIndex < 0) return ClassificationResult(null, null, classifierInferenceMs, exitFaceAccepted)
         val classId = verifiedPack.displayCatalog.classId(bestIndex)
+        if (bestScore < minimumScore || (usesGermanD4 && verifyTownFace &&
+                !GermanTownTrialOperatingPoint.admit(proposal.score.toDouble(), classId, bestScore.toDouble()))) {
+            return ClassificationResult(null, bestScore.toDouble(), classifierInferenceMs, exitFaceAccepted)
+        }
+        if (exitFaceAccepted == null && verifyTownFace && verifiesGermanTownFaces && (classId == "city:start" || classId == "city:end") &&
+            !matchesTownFace(source, box, townExit = classId == "city:end")) {
+            val canRecover = usesGermanD4 && classId == "city:end" &&
+                bestScore >= GermanTownTrialOperatingPoint.EXIT_CLASSIFIER_FLOOR
+            if (!canRecover || !recoverTownExit(source, box)) {
+                return ClassificationResult(null, bestScore.toDouble(), classifierInferenceMs)
+            }
+        }
         val mapping = mappingsByClassId[classId]
         val combinedScore = min(proposal.score.toDouble(), bestScore.toDouble())
         val detection = TrafficSignDetection(
@@ -656,17 +723,51 @@ internal class AndroidLiteRtTrafficSignInferenceEngine(
             cropQuality = box.area,
         )
         return ClassificationResult(
-            detection = detection.takeIf { bestScore >= minimumScore },
+            detection = detection,
             classifierScore = bestScore.toDouble(),
             inferenceMs = classifierInferenceMs,
+            exitFaceAccepted = exitFaceAccepted,
         )
+    }
+
+    internal fun matchesTownFace(source: Bitmap, box: NormalizedTrafficSignBoundingBox, townExit: Boolean): Boolean {
+        sampleTownFace(source, box, townFaceBitmap, townFacePixels)
+        return GermanTownSignFace.accepts(townFacePixels, box.width * source.width, box.height * source.height, townExit)
+    }
+
+    private fun recoverTownExit(source: Bitmap, box: NormalizedTrafficSignBoundingBox): Boolean {
+        val bitmap = checkNotNull(exitRescueBitmap)
+        val pixels = checkNotNull(exitRescuePixels)
+        sampleTownFace(source, box, bitmap, pixels)
+        return GermanTownSignFace.recoverExit(pixels)
+    }
+
+    private fun sampleTownFace(source: Bitmap, box: NormalizedTrafficSignBoundingBox, target: Bitmap, pixels: IntArray) {
+        val matrix = android.graphics.Matrix().apply {
+            setRectToRect(
+                RectF(
+                    (box.x * source.width).toFloat(), (box.y * source.height).toFloat(),
+                    ((box.x + box.width) * source.width).toFloat(), ((box.y + box.height) * source.height).toFloat(),
+                ),
+                RectF(0f, 0f, target.width.toFloat(), target.height.toFloat()),
+                android.graphics.Matrix.ScaleToFit.FILL,
+            )
+        }
+        Canvas(target).apply {
+            drawColor(Color.BLACK)
+            drawBitmap(source, matrix, paint)
+        }
+        target.getPixels(pixels, 0, target.width, 0, 0, target.width, target.height)
     }
 
     override fun close() {
         detector.close()
         classifier.close()
         detectorWindow.close()
-        classifierBitmap.recycle()
+        classifierImage.close()
+        townFaceBitmap.recycle()
+        exitRescueBitmap?.recycle()
+        cargoPlateReader?.close()
     }
 
     private fun writeRgbFloats(buffer: ByteBuffer, pixels: IntArray) {
@@ -681,21 +782,17 @@ internal class AndroidLiteRtTrafficSignInferenceEngine(
 
     private companion object {
         const val DETECTOR_SIZE = 1024
-        const val CLASSIFIER_SIZE = 224
         const val RGB_CHANNELS = 3
-        const val HORIZONTAL_CROP_PADDING = 0.10
-        const val TOP_CROP_PADDING = 0.05
-        const val BOTTOM_CROP_EXTENSION = 0.35
     }
 }
 
 internal class AndroidLiteRtTrafficSignBackend(
     verifiedPack: AndroidTrafficSignVerifiedPack,
     private val thermalState: () -> String?,
-    context: Context,
     private val cropRequested: (List<String>) -> Boolean = { false },
 ) : TrafficSignRecognitionBackend<CameraXTrafficSignFrame>, AutoCloseable {
     private val closed = AtomicBoolean(false)
+    private val modelPack = verifiedPack.modelPack
     private val supplementaryPictogramClassIds = verifiedPack.displayCatalog.classLabels.filter {
         verifiedPack.displayCatalog.pictogram(it)?.imagePath != null
     }.toSet()
@@ -704,42 +801,15 @@ internal class AndroidLiteRtTrafficSignBackend(
     // GPU delegates require initialization, every invocation and disposal on one thread.
     // Construction already runs on the camera's startup executor, so waiting here cannot
     // block camera delivery or the UI thread.
-    private val initialized = try {
-        executor.submit<Pair<AndroidLiteRtTrafficSignInferenceEngine, AndroidTrafficSignStartupResult>> {
-            fun initialize(reducedPrecision: Boolean): Pair<AndroidLiteRtTrafficSignInferenceEngine, AndroidTrafficSignStartupResult> {
-                val engine = AndroidLiteRtTrafficSignInferenceEngine(verifiedPack, gpuPrecisionLossAllowed = reducedPrecision)
-                try {
-                    return engine to AndroidTrafficSignStartupProbe.run(context, engine, verifiedPack.modelPack)
-                } catch (failure: Throwable) {
-                    engine.close()
-                    throw failure
-                }
-            }
-            try {
-                initialize(true)
-            } catch (reducedPrecisionFailure: RuntimeException) {
-                // Android GPUs vary. A reduced-precision startup must pass the
-                // known-sign check; otherwise verify the previous precision mode.
-                // Both modes retain the existing GPU-to-CPU runtime fallback.
-                try {
-                    val (engine, measured) = initialize(false)
-                    engine to measured.copy(accelerationFallbackReason = listOfNotNull(
-                        "Reduced-precision startup failed: ${reducedPrecisionFailure.message}",
-                        measured.accelerationFallbackReason,
-                    ).joinToString("; "))
-                } catch (fullPrecisionFailure: RuntimeException) {
-                    fullPrecisionFailure.addSuppressed(reducedPrecisionFailure)
-                    throw fullPrecisionFailure
-                }
-            }
+    private val engine = try {
+        executor.submit<AndroidLiteRtTrafficSignInferenceEngine> {
+            AndroidLiteRtTrafficSignInferenceEngine(verifiedPack)
         }.get()
     } catch (failure: Exception) {
         executor.shutdown()
         throw (failure.cause ?: failure)
     }
-    private val engine = initialized.first
     private val rotationBuffer = AndroidTrafficSignBitmapRotation()
-    val startupResult: AndroidTrafficSignStartupResult = initialized.second
 
     override fun recognize(
         frame: CameraXTrafficSignFrame,
@@ -765,32 +835,50 @@ internal class AndroidLiteRtTrafficSignBackend(
             runCatching {
                 frame.withOrientedBitmap(rotationBuffer) { bitmap ->
                     val conversionMs = (System.nanoTime() - conversionStartedAtNanos) / 1_000_000.0
-                    // All recognition consumers use the same fixed mobile window.
-                    // No full-frame coordinate mapping is needed.
-                    val inference = engine.recognizeAllWithDiagnostics(bitmap)
-                    val window = engine.recognitionBitmap
+                    // Proposals are projected back onto the upright source before OCR or collection.
+                    val (analysisWidth, analysisHeight) = TrafficSignDetectorGeometry.fullHDSize(bitmap.width, bitmap.height)
+                    val analysisBitmap = if (analysisWidth == bitmap.width && analysisHeight == bitmap.height) {
+                        bitmap
+                    } else {
+                        Bitmap.createScaledBitmap(bitmap, analysisWidth, analysisHeight, true)
+                    }
+                    val inference = try {
+                        engine.recognizeAllWithDiagnostics(analysisBitmap)
+                    } finally {
+                        if (analysisBitmap !== bitmap) analysisBitmap.recycle()
+                    }
                     val detections = inference.detections
+                    val hasQualifiedOrdinarySpeed = detections.any { detection ->
+                        val candidate = detection.candidate
+                        candidate.normalizedPrimarySemantic().kind == TrafficSignSemanticKind.MAXIMUM_SPEED &&
+                            candidate.isQualifiedObservation(modelPack.calibration.runtimeOutput,
+                                modelPack.thresholds.unknown,
+                                modelPack.classFor(candidate.rawClassId)?.threshold ?: 0.0)
+                    }
+                    // A competing zone-panel read must not delay an ordinary
+                    // numeric sign. Zone-only frames still require native proof.
                     val verifiedZones = detections.withIndex().filter {
-                        it.value.candidate.semantic.kind == TrafficSignSemanticKind.ZONE_START
+                        !hasQualifiedOrdinarySpeed && it.value.candidate.semantic.kind == TrafficSignSemanticKind.ZONE_START
                     }.sortedByDescending { it.value.candidate.rawScore }.take(2).filter {
-                        AndroidTrafficSignSupplementaryOCR.verifiesZone(window, it.value.candidate)
+                        AndroidTrafficSignSupplementaryOCR.verifiesZone(bitmap, it.value.candidate)
                     }.map { it.index }.toSet()
                     val primary = primaryDetection(detections)
                     val result = TrafficSignBackendResult.Recognition(
                         detection = primary,
-                        supplementaryTextRecognition = AndroidTrafficSignSupplementaryOCR.fromBitmap(window),
-                        supplementaryImageWidth = window.width,
-                        supplementaryImageHeight = window.height,
+                        supplementaryTextRecognition = AndroidTrafficSignSupplementaryOCR.fromBitmap(bitmap),
+                        supplementaryImageWidth = bitmap.width,
+                        supplementaryImageHeight = bitmap.height,
                         supplementaryPictogramClassIds = supplementaryPictogramClassIds,
+                        collectionCaptureAtUtc = frame.collectionCaptureAtUtc,
                         collectionFrame = if (detections.isNotEmpty() && cropRequested(detections.map { it.candidate.rawClassId }) && cropFrameOutstanding.compareAndSet(false, true)) {
                             try {
-                                val owned = AndroidTrafficSignDetectorInput.nativeWindow(bitmap)
+                                val owned = checkNotNull(bitmap.copy(Bitmap.Config.ARGB_8888, false))
+                                owned.setHasAlpha(false)
                                 SignCollectionFrame(frame.frameId, owned) { cropFrameOutstanding.set(false) }
                             } catch (_: Exception) { cropFrameOutstanding.set(false); null }
                         } else null,
                         displayDetections = detections,
                         verifiedZoneIndices = verifiedZones,
-                        usesDetectorWindow = true,
                         thermalState = thermalState(),
                         strongPassGeometry = false,
                         diagnostics = TrafficSignInferenceDiagnostics(
@@ -965,7 +1053,8 @@ internal class AndroidTrafficSignCameraRuntime(
         mainExecutor.execute {
             if (closed.get()) return@execute
             if (requestedModelCountryCode == selected &&
-                (modelLoading || (loadedModelCountryCode == selected && bridge != null))
+                (modelLoading || recognitionUnavailable || !controller.isTrafficSignRecognitionRuntimeEnabled() ||
+                    (loadedModelCountryCode == selected && bridge != null))
             ) return@execute
             requestedModelCountryCode = selected
             recognitionRuntimeSerial++
@@ -1073,69 +1162,70 @@ internal class AndroidTrafficSignCameraRuntime(
         modelLoading = true
         startupExecutor.execute {
             val loaded = runCatching {
-                    val pack = AndroidTrafficSignModelPackLoader.load(context, countryCode)
-                    val runtimeBackend = AndroidLiteRtTrafficSignBackend(pack, ::currentThermalState, context, { labels -> controller.signCollection.wantsCropFrame(
-                        pack.modelPack.countries.firstOrNull { Regex("^[A-Z]{2}$").matches(it) } ?: "unknown",
-                        pack.manifestSHA256, pack.classifierArtifact.sha256, labels) })
-                    val runtimeBridge = try { TrafficSignLiveRuntimeBridge(
-                        pathPreparer = { frame: CameraXTrafficSignFrame, preparation ->
-                            val thermal = context.getSystemService(PowerManager::class.java)?.currentThermalStatus ?: PowerManager.THERMAL_STATUS_NONE
-                            if (thermal >= PowerManager.THERMAL_STATUS_SEVERE) {
-                                frame.roadPathPreparationFailure = "thermal_paused"
+                val pack = AndroidTrafficSignModelPackLoader.load(context, countryCode)
+                val runtimeBackend = AndroidLiteRtTrafficSignBackend(pack, ::currentThermalState) { labels ->
+                    controller.signCollection.wantsCropFrame(
+                        pack.modelPack.countries.firstOrNull() ?: "unknown",
+                        pack.manifestSHA256, pack.classifierArtifact.sha256, labels)
+                }
+                val runtimeBridge = try { TrafficSignLiveRuntimeBridge(
+                    pathPreparer = { frame: CameraXTrafficSignFrame, preparation ->
+                        val thermal = context.getSystemService(PowerManager::class.java)?.currentThermalStatus ?: PowerManager.THERMAL_STATUS_NONE
+                        if (thermal >= PowerManager.THERMAL_STATUS_SEVERE) {
+                            frame.roadPathPreparationFailure = "thermal_paused"
+                            controller.roadPathSession.invalidateOverlay()
+                        } else runCatching {
+                            val input = frame.roadPathFrame()
+                            if (input == null) {
+                                frame.roadPathPreparationFailure = "frame_input_unavailable"
                                 controller.roadPathSession.invalidateOverlay()
-                            } else runCatching {
-                                val input = frame.roadPathFrame()
-                                if (input == null) {
-                                    frame.roadPathPreparationFailure = "frame_input_unavailable"
-                                    controller.roadPathSession.invalidateOverlay()
-                                } else frame.preparedRoadPath = controller.roadPathSession.prepare(input, frame.frameId,
-                                    preparation.scope, preparation.publishIfCurrent)
-                            }.onFailure {
-                                frame.roadPathPreparationFailure = "path_processing_failed"
-                                controller.roadPathSession.invalidateOverlay()
-                            }
-                        },
-                        pathInvalidated = controller.roadPathSession::invalidateOverlay,
-                        pathEvaluator = { frame: CameraXTrafficSignFrame, diagnostic ->
-                            val prepared = frame.preparedRoadPath
-                            val result = if (prepared != null) controller.roadPathSession.evaluate(prepared, diagnostic, associateSigns = false) else
-                                org.json.JSONObject().apply {
-                                    put("schemaVersion", 1); put("mode", "shadow"); put("frameId", frame.frameId)
-                                    put("reason", frame.roadPathPreparationFailure ?: "frame_not_prepared")
-                                    put("capturedAtSeconds", frame.capturedAtUtc.toEpochMilli() / 1000.0)
-                                    put("captureClockKnown", false); put("geometryId", "unavailable:${frame.widthPixels}x${frame.heightPixels}")
-                                    put("boundaries", org.json.JSONArray()); put("associations", org.json.JSONArray())
-                                }.toString()
-                            // Same worker's monotonic values demonstrate ordering; this is not UI render telemetry.
-                            org.json.JSONObject(result).apply {
-                                frame.roadPathInferenceStartedNanos?.let { put("inferenceStartedNanos", it) }
-                                frame.visualCalibration?.let {
-                                    put("visualCalibration", org.json.JSONObject(it.encode()))
-                                }
-                                put("recognitionInputMode", "height_1024_rightmost_1024")
-                                put("signCoordinateSpace", "detector_window")
+                            } else frame.preparedRoadPath = controller.roadPathSession.prepare(input, frame.frameId,
+                                preparation.scope, publishIfCurrent = preparation.publishIfCurrent)
+                        }.onFailure {
+                            frame.roadPathPreparationFailure = "path_processing_failed"
+                            controller.roadPathSession.invalidateOverlay()
+                        }
+                    },
+                    pathInvalidated = controller.roadPathSession::invalidateOverlay,
+                    pathEvaluator = { frame: CameraXTrafficSignFrame, diagnostic ->
+                        val prepared = frame.preparedRoadPath
+                        val result = if (prepared != null) controller.roadPathSession.evaluate(prepared, diagnostic, associateSigns = false) else
+                            org.json.JSONObject().apply {
+                                put("schemaVersion", 1); put("mode", "shadow"); put("frameId", frame.frameId)
+                                put("reason", frame.roadPathPreparationFailure ?: "frame_not_prepared")
+                                put("capturedAtSeconds", frame.capturedAtUtc.toEpochMilli() / 1000.0)
+                                put("captureClockKnown", false); put("geometryId", "unavailable:${frame.widthPixels}x${frame.heightPixels}")
+                                put("boundaries", org.json.JSONArray()); put("associations", org.json.JSONArray())
                             }.toString()
-                        },
-                        controller = controller,
-                        modelPack = pack.modelPack,
-                        runtimeArtifact = pack.detectorArtifact,
-                        backend = runtimeBackend,
-                        conditionsSnapshot = ::analysisConditions,
-                        confirmationWindowMsOverride = runtimeBackend.startupResult.timingProfile.confirmationWindowMs,
-                        onRuntimeUnavailable = { detail, failedGeneration -> mainExecutor.execute {
-                            if (!closed.get() && generation.get() == startGeneration && recognitionRuntimeSerial == runtimeSerial) {
-                                stopRecognitionAfterFailure(
-                                    "Speed-sign recognition stopped after three camera-processing errors in a row. " +
-                                        "Turn recognition off and on to retry. $detail",
-                                    failedGeneration,
-                                )
+                        // Same worker's monotonic values demonstrate ordering; this is not UI render telemetry.
+                        org.json.JSONObject(result).apply {
+                            frame.roadPathInferenceStartedNanos?.let { put("inferenceStartedNanos", it) }
+                            frame.visualCalibration?.let {
+                                put("visualCalibration", org.json.JSONObject(it.encode()))
                             }
-                        } },
-                    ) } catch (failure: Throwable) {
-                        runtimeBackend.close()
-                        throw failure
-                    }
-                    LoadedRuntime(pack, runtimeBackend, runtimeBridge)
+                            put("recognitionInputMode", "full_frame_letterbox_1024")
+                            put("signCoordinateSpace", "full_frame")
+                        }.toString()
+                    },
+                    controller = controller,
+                    modelPack = pack.modelPack,
+                    runtimeArtifact = pack.detectorArtifact,
+                    backend = runtimeBackend,
+                    conditionsSnapshot = ::analysisConditions,
+                    onRuntimeUnavailable = { detail, failedGeneration -> mainExecutor.execute {
+                        if (!closed.get() && generation.get() == startGeneration && recognitionRuntimeSerial == runtimeSerial) {
+                            stopRecognitionAfterFailure(
+                                "Speed-sign recognition stopped after three camera-processing errors in a row. " +
+                                    "Turn recognition off and on to retry. $detail",
+                                failedGeneration,
+                            )
+                        }
+                    } },
+                ) } catch (failure: Throwable) {
+                    runtimeBackend.close()
+                    throw failure
+                }
+                LoadedRuntime(pack, runtimeBackend, runtimeBridge)
             }
             mainExecutor.execute main@{
                 if (closed.get() || generation.get() != startGeneration || recognitionRuntimeSerial != runtimeSerial) {
@@ -1148,12 +1238,14 @@ internal class AndroidTrafficSignCameraRuntime(
                     return@main
                 }
                 loaded.onFailure { failure ->
+                    Log.w("YouSpeedTSR", "Recognition startup failed for $countryCode", failure)
                     if (controller.uiState.trafficSignGeneration != recognitionGeneration) loadRecognitionRuntime()
                     else stopRecognitionAfterFailure(failure.message?.takeIf(String::isNotBlank) ?: failure.javaClass.simpleName,
                         recognitionGeneration)
                 }.onSuccess { runtime ->
-                    runtime.backend?.startupResult?.let(controller::onTrafficSignStartupMeasured)
                     runtime.pack?.let {
+                        Log.i("YouSpeedTSR", "Loaded ${it.modelPack.packId}: " +
+                            "${it.detectorArtifact.path}, ${it.classifierArtifact.path}")
                         loadedModelCountryCode = AndroidTrafficSignModelPackSelection.availableCountryCode(
                             it.modelPack.countries.firstOrNull()
                         )
@@ -1215,13 +1307,11 @@ internal class AndroidTrafficSignCameraRuntime(
                         .setTargetRotation(rotation)
                         .setResolutionSelector(
                             ResolutionSelector.Builder()
+                                .setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
                                 .setResolutionStrategy(
                                     ResolutionStrategy(
-                                        // iPhone keeps the high-resolution video output for
-                                        // TSR. Keep the same camera detail on Android and let
-                                        // the fixed 1024px rightmost recognition window
-                                        // retain native pixels for selected upload crops.
-                                        Size(1920, 1080),
+                                        Size(TrafficSignDetectorGeometry.FULL_HD_LONG_EDGE,
+                                            TrafficSignDetectorGeometry.FULL_HD_SHORT_EDGE),
                                         ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
                                     ),
                                 )
@@ -1237,6 +1327,12 @@ internal class AndroidTrafficSignCameraRuntime(
                     configureInfinityFocus(builder)
                     builder
                         .setTargetRotation(rotation)
+                        .setResolutionSelector(
+                            ResolutionSelector.Builder()
+                                .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+                                .setResolutionStrategy(ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY)
+                                .build(),
+                        )
                         .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                         .build()
                 } else null
@@ -1300,7 +1396,9 @@ internal class AndroidTrafficSignCameraRuntime(
                 controller.onPanoramaxPhotoOutputReadyChanged(capture != null)
                 controller.onTrafficSignCameraAnalysisDiagnostic("graph_bound", mapOf(
                     "preview" to true, "analysis" to true, "photoOutput" to graphPlan.photoOutput,
-                    "movieOutput" to graphPlan.movieOutput, "expectedRotation" to expectedAnalysisRotation))
+                    "movieOutput" to graphPlan.movieOutput, "expectedRotation" to expectedAnalysisRotation,
+                    "analysisResolution" to analysis.resolutionInfo?.resolution?.toString(),
+                    "stillResolution" to capture?.resolutionInfo?.resolution?.toString()))
                 refreshAnalysisConsumer()
             }.onFailure { failure ->
                 controller.onPanoramaxPhotoOutputReadyChanged(false)

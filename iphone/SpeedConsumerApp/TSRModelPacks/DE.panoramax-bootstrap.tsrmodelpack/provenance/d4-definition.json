@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "build": "d4",
+  "task": "detector",
+  "status": "historical_incomplete",
+  "initialization": {
+    "path": "detector/d4/artifacts/d4-parent.pt",
+    "sha256": "50c8128eb0bdb40f6225607f5682c8f6fd95f36a31e843b5c1960d67830aa0e0"
+  },
+  "data": {
+    "months": "all",
+    "through_month": "2026-11",
+    "allowed_label_origins": [
+      "manual",
+      "source_dataset",
+      "source_annotation"
+    ],
+    "include_machine_labels": false
+  },
+  "historical_membership": {
+    "path": "detector/d4/provenance/legacy/manifest.json",
+    "sha256": "92904946d4869ebd0baa4aad3200e4dfea4b4b77bbb6129c6fc260e1900b2089",
+    "note": "This historical build used the preserved legacy membership, not the prospective monthly selection above."
+  },
+  "training": {
+    "status": "partial_recipe_archived",
+    "epochs": 4,
+    "initialization": {
+      "path": "detector/d4/artifacts/d4-parent.pt",
+      "sha256": "50c8128eb0bdb40f6225607f5682c8f6fd95f36a31e843b5c1960d67830aa0e0"
+    },
+    "historical_raster_preparation": "1024 square letterbox plus explicit context transforms; not the live two-crop pipeline"
+  },
+  "evaluation": {
+    "split_policy": "protected_group_assignments",
+    "historical_limitations": [
+      "Historical training data is not yet fully materialized in this repository.",
+      "Complete training/evaluation dependency closure and reproducible environment are not yet reconstructed.",
+      "Archived legacy split rows omit boxes; original preparation/annotation records are retained under provenance/source.",
+      "The 64-image follow-up membership is not a complete reviewed test ground-truth dataset."
+    ]
+  },
+  "limitations": [
+    "Historical training data is not yet fully materialized in this repository.",
+    "Complete training/evaluation dependency closure and reproducible environment are not yet reconstructed.",
+    "Archived legacy split rows omit boxes; original preparation/annotation records are retained under provenance/source.",
+    "The 64-image follow-up membership is not a complete reviewed test ground-truth dataset."
+  ],
+  "checkpoint": {
+    "path": "detector/d4/artifacts/d4.pt",
+    "sha256": "f02bf99483c5ad2b79f254b1623b18593ed780c8f3c2df7051331633bb1a2a36"
+  },
+  "architecture": {
+    "family": "YOLO26n",
+    "learned_classes": [
+      "sign"
+    ],
+    "native_output_order": [
+      "sign",
+      "plate",
+      "face"
+    ],
+    "inactive_compatibility_outputs": [
+      "plate",
+      "face"
+    ],
+    "input_size": [
+      1024,
+      1024
+    ]
+  },
+  "recipe": {
+    "path": "detector/d4/recipe/town_review_experiment.py",
+    "sha256": "10174c6ff4859fef41c1bf18e8a0326e5d4ffe49a8b8d1e646e3a34d143b7d9b",
+    "status": "partial_historical_recipe"
+  },
+  "model_repository": "loffenauer/streetshots",
+  "dataset_repository": "loffenauer/streetshots",
+  "repository_type": "model"
+}

@@ -58,7 +58,7 @@ class TrafficSignSupplementaryOCRInstrumentedTest {
             putDouble("ocr_completion_ms", (System.nanoTime() - started) / 1e6)
         })
     }
-    @Test fun warmedBundledRecognizerReadsNativeBottomHalfOfInjectedFixture() {
+    @Test fun bundledRecognizerReadsNativeBottomHalfOfInjectedFixture() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         assertTrue("Run only with -PyouspeedIsolatedTests=true", context.packageName.endsWith(".testhost"))
         val fixture = File(context.filesDir, "supplementary-ocr-fixture.png")
@@ -67,11 +67,6 @@ class TrafficSignSupplementaryOCRInstrumentedTest {
         try {
             assertEquals(136, source.width)
             assertEquals(230, source.height)
-            val warm = CountDownLatch(1)
-            var warmed = false
-            AndroidTrafficSignSupplementaryOCR.warmUp(context) { warmed = it; warm.countDown() }
-            assertTrue("Bundled OCR must initialize without downloading a model", warm.await(30, TimeUnit.SECONDS))
-            assertTrue(warmed)
             val rect = requireNotNull(supplementaryTextPixelRect(
                 NormalizedTrafficSignBoundingBox(0.0, 0.0, 1.0, .5), source.width, source.height))
             assertEquals(TrafficSignSupplementaryPixelRect(0, 115, 136, 115), rect)

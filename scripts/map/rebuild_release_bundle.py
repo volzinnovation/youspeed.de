@@ -11,13 +11,17 @@ import argparse
 from datetime import datetime, timezone
 import hashlib
 import json
+import os
 from pathlib import Path
+
+from traffic_sign_inventory import is_bw_region, download_snapshot
 import re
 import shutil
 import subprocess
 import sys
 from urllib.parse import unquote, urlparse
 
+from plan_packed_releases import download_asset
 from resolve_country_release_plan import resolve_country_release_plan
 from validate_v3_testing_bundle import validate_bundle
 
@@ -58,6 +62,44 @@ def verify_package(directory, manifest):
             raise ValueError(f'Release asset hash mismatch: {name}')
 
 
+def fetch_pinned_source(repo, release, root):
+    if not release['draft']:
+        raise ValueError('Prefetched input must be a draft')
+    assets = {item['name']: item for item in release['assets']}
+    work = root / 'mapdata/build/geofabrik-input'
+    description = download_asset(repo, assets['source-input.json'], work / 'source-input.json')
+    source = json.loads(description.read_text())
+    if source.get('format') != 'youspeed.geofabrik-input.v1':
+        raise ValueError('Unsupported Geofabrik input recipe')
+    index = download_asset(repo, assets['index-v1.json'], root / 'mapdata/build/geofabrik/index-v1.json')
+    if digest(index) != source['index_sha256']:
+        raise ValueError('Prefetched Geofabrik index differs from its pin')
+    return source, assets, work
+
+
+def materialize_pinned_source(repo, plan, source, assets, work):
+    if (source['target'] != plan['region_slug'] or source['pbf']['url'] != plan['pbf_url']
+            or source['poly']['url'] != plan['poly_url']):
+        raise ValueError('Prefetched Geofabrik origin does not match the resolved region')
+    pbf = Path(plan['input_pbf_path'])
+    poly = Path(plan['input_poly_path'])
+    names = source['pbf']['parts']
+    if not names or names != sorted(set(names)):
+        raise ValueError('Invalid prefetched PBF part order')
+    pbf.parent.mkdir(parents=True, exist_ok=True)
+    with pbf.open('xb') as destination:
+        for name in names:
+            downloaded = download_asset(repo, assets[name], work / name)
+            with downloaded.open('rb') as stream:
+                shutil.copyfileobj(stream, destination, 4 * 1024 * 1024)
+            downloaded.unlink()
+    polygon = download_asset(repo, assets[source['poly']['file']], work / source['poly']['file'])
+    polygon.replace(poly)
+    if digest(pbf) != source['pbf']['sha256'] or digest(poly) != source['poly']['sha256']:
+        raise ValueError('Prefetched Geofabrik payload differs from its pin')
+    return [assets[name] for name in names]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--target', required=True)
@@ -65,20 +107,39 @@ def main(argv=None):
     parser.add_argument('--source-commit', required=True)
     parser.add_argument('--repo', required=True)
     parser.add_argument('--build-only', action='store_true')
+    parser.add_argument('--source-draft-tag', help='Use this draft tag for local manifest asset URLs')
+    parser.add_argument('--prefetched-source-tag', help='Use a GitHub draft of exact public Geofabrik inputs')
+    parser.add_argument('--legacy-national-settlement', action='store_true',
+                        help='Keep the existing nationwide Germany bundle’s legacy settlement fallback')
+    parser.add_argument('--approved-sign-groups', type=Path,
+                        default=os.environ.get('YOUSPEED_SIGN_GROUP_APPROVALS') or None,
+                        help='Inspector JSON or legacy SQLite sign-group snapshot')
     args = parser.parse_args(argv)
+    if args.approved_sign_groups:
+        args.approved_sign_groups = args.approved_sign_groups.resolve(strict=True)
     if not re.fullmatch(r'[0-9A-Za-z][0-9A-Za-z._-]*', args.bundle_version):
         parser.error('Bundle version must be a safe filename component')
     if not re.fullmatch(r'[0-9a-f]{40}', args.source_commit):
         parser.error('Source commit must be a full SHA')
     if not re.fullmatch(r'[\w.-]+/[\w.-]+', args.repo):
         parser.error('Repository must be owner/repo')
+    if args.source_draft_tag and (not args.build_only or not re.fullmatch(r'[a-z0-9][a-z0-9._-]*', args.source_draft_tag)):
+        parser.error('--source-draft-tag requires --build-only and a safe release tag')
+    if args.prefetched_source_tag and (not args.build_only or not re.fullmatch(r'[a-z0-9][a-z0-9._-]*', args.prefetched_source_tag)):
+        parser.error('--prefetched-source-tag requires --build-only and a safe release tag')
+    if args.legacy_national_settlement and (args.target != 'germany' or not args.build_only):
+        parser.error('--legacy-national-settlement applies only to a staged nationwide Germany build')
     root = Path(__file__).resolve().parents[2]
     head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
     if head != args.source_commit:
         raise ValueError(f'Checkout {head} differs from pinned source {args.source_commit}')
     # All helper paths and output locations below are relative to the checkout.
-    import os
     os.chdir(root)
+    prefetched = None
+    if args.prefetched_source_tag:
+        from publish_packed_release import release_info
+        release = release_info(args.repo, args.prefetched_source_tag)
+        prefetched = fetch_pinned_source(args.repo, release, root)
     plan = resolve_country_release_plan(
         repo_root=root, bundle_country=args.target,
         geofabrik_index=root / 'mapdata/build/geofabrik/index-v1.json',
@@ -89,10 +150,15 @@ def main(argv=None):
     reports.mkdir(parents=True, exist_ok=True)
     write_json(reports / 'plan.json', plan)
     pbf, poly = Path(plan['input_pbf_path']), Path(plan['input_poly_path'])
-    for path, url in ((pbf, plan['pbf_url']), (poly, plan['poly_url'])):
-        path.parent.mkdir(parents=True, exist_ok=True)
-        run('curl', '--fail', '--location', '--retry', '5', '--retry-delay', '10',
-            '--silent', '--show-error', url, '--output', path)
+    if prefetched:
+        pbf_assets = materialize_pinned_source(args.repo, plan, *prefetched)
+        write_json(reports / 'prefetched-pbf.json', {'tag': args.prefetched_source_tag, 'assets': pbf_assets})
+    else:
+        for path, url in ((pbf, plan['pbf_url']), (poly, plan['poly_url'])):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            run('curl', '--fail', '--location', '--connect-timeout', '30', '--retry', '5',
+                '--retry-all-errors', '--retry-delay', '10',
+                '--silent', '--show-error', url, '--output', path)
     import osmium
     with osmium.io.Reader(str(pbf)) as reader:
         source_timestamp = reader.header().get('osmosis_replication_timestamp')
@@ -104,13 +170,22 @@ def main(argv=None):
     run('bash', 'scripts/map/build_region_artifacts.sh', '--region', region,
         '--input', pbf, '--engine', 'pyosmium')
     db = Path('mapdata/dist-v3') / region / 'speeds_v3.sqlite'
-    settlement = iso2 in {'DE', 'FR', 'CH'}
+    settlement = iso2 in {'DE', 'FR', 'CH'} and not args.legacy_national_settlement
     build = [sys.executable, 'scripts/map/build_spatialite_v3.py', '--v1-dist',
              f'mapdata/dist/{region}', '--out-db', db, '--input-pbf', pbf,
-             '--corridor-mode', 'none', '--country-code', iso2,
+             '--build-upcoming-path', '--corridor-mode', 'none', '--country-code', iso2,
              '--build-way-links', '--way-links-schema', 'detailed']
+    if pbf.stat().st_size >= 2_000_000_000:
+        build.append('--disk-backed-build')
     if settlement:
         build.append('--build-settlement-context')
+    if iso2 == 'DE' and is_bw_region(region):
+        snapshot = Path('mapdata/raw/mobidata-bw-signs.geojson')
+        download_snapshot(snapshot)
+        build[build.index('--corridor-mode') + 1] = 'paired'
+        build += ['--traffic-sign-geojson', snapshot, '--build-traffic-sign-runtime']
+    if args.approved_sign_groups:
+        build += ['--approved-sign-groups', args.approved_sign_groups, '--approved-sign-coverage', poly]
     run(*build)
     package = Path('mapdata/bundles/v3') / region / args.bundle_version
     package.mkdir(parents=True, exist_ok=False)
@@ -126,21 +201,23 @@ def main(argv=None):
                '--delta-index', delta, '--delta-index-file-name', delta.name,
                '--min-app-version', '1.1.1' if iso2 == 'FR' else '1.1' if settlement else '1.0.0',
                '--github-owner', owner, '--github-repo', repo,
-               '--github-release-tag', plan['bundle_release_tag_default']]
+               '--github-release-tag', args.source_draft_tag or plan['bundle_release_tag_default']]
     if plan['penalty_rules_source_path']:
         publish += ['--penalty-rules', plan['penalty_rules_source_path'],
                     '--penalty-rules-file-name', f'{prefix}_{plan["penalty_rules_file_name"]}']
     run(*publish)
     manifest_path = package / plan['bundle_manifest_asset']
     manifest = json.loads(manifest_path.read_text())
-    manifest['source'] = {'commit': args.source_commit, 'pbf_timestamp': source_timestamp,
-                          'pbf_sha256': source_hash, 'pbf_url': plan['pbf_url']}
+    manifest.setdefault('source', {}).update({'commit': args.source_commit, 'pbf_timestamp': source_timestamp,
+                          'pbf_sha256': source_hash, 'pbf_url': plan['pbf_url']})
     write_json(manifest_path, manifest)
     report = validate_bundle(db, manifest_path, require_settlement=settlement)
     write_json(package / f'{prefix}_validation.json', report)
     write_json(reports / 'validation.json', report)
     if not report['ready']:
         raise ValueError(f'Bundle failed structural validation: {report["errors"]}')
+    if manifest.get('source', {}).get('upcoming_path', {}).get('road_snapshot_sha256') != source_hash:
+        raise ValueError('Bundle manifest is missing lookahead for the pinned road snapshot')
     verify_package(package, manifest)
     if manifest.get('db_parts'):
         # The publisher retains its unsplit staging gzip; GitHub accepts only

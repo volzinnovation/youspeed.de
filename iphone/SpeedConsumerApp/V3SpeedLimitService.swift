@@ -22,6 +22,9 @@ final class V3SpeedLimitService: @unchecked Sendable {
 
     private let dbPath: String
     private let resources: V3LookupResources
+    private let mapAmendments: MapDataAmendmentStore?
+    private let amendmentPassageLock = NSLock()
+    private var amendmentPassages = MapDataNodePassageRuntime()
     private var resourceGeneration: UInt64 = 0
     private let countryCode: String?
     private let regulationRegion: ((Double, Double) -> String?)?
@@ -856,10 +859,12 @@ final class V3SpeedLimitService: @unchecked Sendable {
         dbPath: String,
         countryCode: String? = nil,
         matchingModel: MatchingModel = .corridorHMM,
-        regulationRegion: ((Double, Double) -> String?)? = nil
+        regulationRegion: ((Double, Double) -> String?)? = nil,
+        amendmentStore: MapDataAmendmentStore? = MapDataAmendmentStore.applicationStore()
     ) {
         self.dbPath = dbPath
         self.resources = V3LookupResources(path: dbPath)
+        self.mapAmendments = amendmentStore
         self.countryCode = Self.normalizedCountryCode(countryCode) ?? Self.inferCountryCode(fromDBPath: dbPath)
         self.matchingModel = matchingModel
         self.regulationRegion = regulationRegion
@@ -868,6 +873,31 @@ final class V3SpeedLimitService: @unchecked Sendable {
     var resourceStatistics: V3LookupResources.Statistics { resources.statistics }
 
     func invalidateDatabase() { resources.invalidate() }
+
+    func resetMapAmendmentPassages() {
+        amendmentPassageLock.lock(); defer { amendmentPassageLock.unlock() }
+        amendmentPassages.reset()
+    }
+
+    /// Raw source nodes are available to evidence/review consumers. They do not
+    /// become current/ahead limit offers through proximity or membership alone.
+    func genericSpeedSignNodes(lat: Double, lon: Double, radiusM: Double = 250) throws -> [GenericSpeedSignNode] {
+        _ = try acquireDatabase()
+        defer { resources.releaseSession() }
+        return try resources.genericSpeedSignNodes(lat: lat, lon: lon, radiusM: radiusM)
+    }
+
+    func genericSpeedSignSourceJSON(nodeID: String) throws -> String? {
+        _ = try acquireDatabase()
+        defer { resources.releaseSession() }
+        return try resources.genericSpeedSignSourceJSON(nodeID: nodeID)
+    }
+
+    func amendmentBaseIdentity() throws -> String? {
+        let db = try acquireDatabase()
+        defer { resources.releaseSession() }
+        return resources.amendmentBaseIdentity(database: db)
+    }
 
     /// Exercises the production surface-network admission query before matcher scoring.
     func admittedWayIDsForTesting(lat: Double, lon: Double, radiusM: Double, maxCandidates: Int) throws -> [String] {
@@ -881,6 +911,7 @@ final class V3SpeedLimitService: @unchecked Sendable {
     private func acquireDatabase() throws -> OpaquePointer {
         let session = try resources.acquire()
         if resourceGeneration != session.generation {
+            resetMapAmendmentPassages()
             corridorPairCacheLock.lock()
             cachedCorridorPairContext = nil
             corridorPairCacheLock.unlock()
@@ -921,7 +952,9 @@ final class V3SpeedLimitService: @unchecked Sendable {
         headingAccuracyDeg: Double? = nil,
         speedKmh: Double? = nil,
         horizontalAccuracyM: Double? = nil,
-        gpsSignalBars: Int? = nil
+        gpsSignalBars: Int? = nil,
+        inventoryFixUsable: Bool = true,
+        observationTimestamp: Date? = nil
     ) throws -> SpeedLimitResult {
         let t0 = DispatchTime.now().uptimeNanoseconds
 
@@ -1151,12 +1184,45 @@ final class V3SpeedLimitService: @unchecked Sendable {
             }
             let cityContext = resolveCityContext(db: db, lat: lat, lon: lon)
             let settlementStarted = DispatchTime.now().uptimeNanoseconds
-            let settlement = resolveSettlementContext(
+            let settlement = Self.residentialSettlementContext(resolveSettlementContext(
                 db: db, wayID: finalSelected?.wayID, lat: lat, lon: lon,
                 headingDeg: headingDeg, headingAccuracyDeg: headingAccuracyDeg, speedKmh: speedKmh
-            )
+            ), highway: finalSelected?.highway)
             let settlementResolveMs = Double(DispatchTime.now().uptimeNanoseconds - settlementStarted) / 1_000_000.0
-            let effectiveSpeed = settlementSpeedLimit(candidate: finalSelected, settlement: settlement)
+            let allowMobiData = InventorySignSourceScope.allowsMobiData(countryCode: countryCode, dbPath: dbPath,
+                sourceInputPBF: metadataValue(db: db, key: "source_input_pbf"))
+            var inventory = InventorySignBundle.lookup(db: db, lat: lat, lon: lon,
+                wayID: finalSelected?.wayID, points: finalSelected?.points ?? [], heading: headingDeg,
+                headingAccuracy: headingAccuracyDeg,
+                accuracy: inventoryFixUsable ? horizontalAccuracyM ?? .infinity : .infinity,
+                matchStable: (matchContext?.matchedFixCount ?? 0) >= 1
+                    && normalizedWayID(matchContext?.preferredWayID) == normalizedWayID(finalSelected?.wayID),
+                allowMobiData: allowMobiData)
+            let nodeAmendmentProof = reviewedNodeAmendmentProof(db: db, selected: finalSelected, lat: lat, lon: lon,
+                heading: headingDeg, headingAccuracy: headingAccuracyDeg,
+                accuracy: inventoryFixUsable ? horizontalAccuracyM ?? .infinity : .infinity,
+                stable: (matchContext?.matchedFixCount ?? 0) >= 1
+                    && normalizedWayID(matchContext?.preferredWayID) == normalizedWayID(finalSelected?.wayID),
+                timestamp: observationTimestamp)
+            inventory = addingReviewedNodeObservations(nodeAmendmentProof.lookup, to: inventory)
+            let inventoryRule = inventory?.activeRule
+            let inventoryOffer = inventoryRule.map {
+                InventorySignRoadOffer.resolve($0, country:countryCode ?? "DE",highway:finalSelected?.highway,
+                    settlementInsideCity:settlement.insideCity)
+            }
+            let conditionalOffer = finalSelected?.wayID.flatMap { wayID in
+                ConditionalSpeedRules.resolve(db: db, wayID: wayID,
+                    direction: inventory?.direction ?? Self.conditionalTravelDirection(heading: headingDeg,
+                        accuracy: headingAccuracyDeg, speedKmh: speedKmh, localHeading: finalSelected?.localHeadingDeg),
+                    baseKmh: settlementSpeedLimit(candidate: finalSelected, settlement: settlement),
+                    baseUnlimited: finalSelected?.isUnlimitedSpeedLimit == true,
+                    countryCode: countryCode, amendmentStore: mapAmendments, passedNodeIDs: nodeAmendmentProof.ids,
+                    amendmentBaseIdentity: resources.amendmentBaseIdentity(database: db))
+            }
+            let effectiveSpeed: Int?
+            if let inventoryOffer { effectiveSpeed = inventoryOffer.speedKmh }
+            else if let conditionalOffer { effectiveSpeed = conditionalOffer.kmh }
+            else { effectiveSpeed = settlementSpeedLimit(candidate: finalSelected, settlement: settlement) }
             let elapsedMs = Double(DispatchTime.now().uptimeNanoseconds - t0) / 1_000_000.0
             let selectedRouteContinuity = loadSelectedRouteContinuity(
                 db: db,
@@ -1193,11 +1259,31 @@ final class V3SpeedLimitService: @unchecked Sendable {
                 )
             }
 
+            let previewContext = UpcomingSpeedLimitBundle.previewContext(db: db, resources: resources, inventory: inventory,
+                points: finalSelected?.points ?? [], latitude: lat, longitude: lon, heading: headingDeg,
+                headingAccuracy: headingAccuracyDeg, accuracy: horizontalAccuracyM, fixUsable: inventoryFixUsable,
+                preferredWayID: matchContext?.preferredWayID, matchedFixCount: matchContext?.matchedFixCount ?? 0,
+                relationGroupIDs: selectedRouteContinuity.memberships.map(\.groupID))
+            let upcoming = UpcomingSpeedLimitBundle.lookup(db: db, resources: resources, inventory: previewContext,
+                points: finalSelected?.points ?? [], relationGroupIDs: selectedRouteContinuity.memberships.map(\.groupID), speedKmh: speedKmh,
+                allowMobiData: allowMobiData)
+            let displayInventory = addingOSMEndObservations(to: inventory, db: db, selected: finalSelected,
+                lat: lat, lon: lon, heading: headingDeg, headingAccuracy: headingAccuracyDeg,
+                accuracy: inventoryFixUsable ? horizontalAccuracyM ?? .infinity : .infinity,
+                stable: (matchContext?.matchedFixCount ?? 0) >= 1
+                    && normalizedWayID(matchContext?.preferredWayID) == normalizedWayID(finalSelected?.wayID),
+                observedAt: observationTimestamp)
             return SpeedLimitResult(
+                conditionalRuleContext: inventoryOffer == nil ? conditionalOffer?.reevaluation : nil,
+                upcomingSpeedLimits: upcoming,
+                bundleSpeedProvenance: inventoryRule?.provenance(wayID: finalSelected?.wayID)
+                    ?? BundleSpeedProvenance.legacy(speedSource: settlementSpeedSource(candidate: finalSelected, settlement: settlement)?.rawValue, wayID: finalSelected?.wayID),
+                inventorySigns: displayInventory,
                 applicabilityGeometry: applicabilityGeometry(db: db, selected: finalSelected, candidates: rankedCandidates, links: wayLinksContext),
-                speedSource: finalSelected?.speedSource.rawValue,
+                speedSource: inventoryRule == nil ? settlementSpeedSource(candidate: finalSelected, settlement: settlement)?.rawValue : "INVENTORY_SIGN",
                 speedLimitKmh: effectiveSpeed,
-                isUnlimitedSpeedLimit: finalSelected?.isUnlimitedSpeedLimit == true ? true : nil,
+                isUnlimitedSpeedLimit: inventoryOffer != nil ? (inventoryOffer?.unlimited == true ? true : nil)
+                    : (conditionalOffer?.unlimited ?? (finalSelected?.isUnlimitedSpeedLimit == true) ? true : nil),
                 wayID: finalSelected?.wayID,
                 highway: finalSelected?.highway,
                 service: finalSelected?.service,
@@ -1215,8 +1301,8 @@ final class V3SpeedLimitService: @unchecked Sendable {
                 cityName: cityContext.cityName,
                 cityPlaceName: cityContext.cityPlaceName,
                 cityDistrictName: cityContext.cityDistrictName,
-                insideCity: settlement.insideCity,
-                citySource: settlement.citySource,
+                insideCity: inventoryRule?.insideCity ?? settlement.insideCity,
+                citySource: inventoryRule?.insideCity != nil ? "settlement:inventory:high" : settlement.citySource,
                 cityResolveMs: cityContext.resolveMs + settlementResolveMs,
                 cityCandidateBoundaries: cityContext.candidateBoundaries,
                 cityContainingBoundaries: cityContext.containingBoundaries,
@@ -1742,12 +1828,45 @@ final class V3SpeedLimitService: @unchecked Sendable {
         ) -> SpeedLimitResult {
             let cityContext = resolveCityContext(db: db, lat: lat, lon: lon)
             let settlementStarted = DispatchTime.now().uptimeNanoseconds
-            let settlement = resolveSettlementContext(
+            let settlement = Self.residentialSettlementContext(resolveSettlementContext(
                 db: db, wayID: finalSelected?.wayID, lat: lat, lon: lon,
                 headingDeg: headingDeg, headingAccuracyDeg: headingAccuracyDeg, speedKmh: speedKmh
-            )
+            ), highway: finalSelected?.highway)
             let settlementResolveMs = Double(DispatchTime.now().uptimeNanoseconds - settlementStarted) / 1_000_000.0
-            let effectiveSpeed = settlementSpeedLimit(candidate: finalSelected, settlement: settlement)
+            let allowMobiData = InventorySignSourceScope.allowsMobiData(countryCode: countryCode, dbPath: dbPath,
+                sourceInputPBF: metadataValue(db: db, key: "source_input_pbf"))
+            var inventory = InventorySignBundle.lookup(db: db, lat: lat, lon: lon,
+                wayID: finalSelected?.wayID, points: finalSelected?.points ?? [], heading: headingDeg,
+                headingAccuracy: headingAccuracyDeg,
+                accuracy: inventoryFixUsable ? horizontalAccuracyM ?? .infinity : .infinity,
+                matchStable: (matchContext?.matchedFixCount ?? 0) >= 1
+                    && normalizedWayID(matchContext?.preferredWayID) == normalizedWayID(finalSelected?.wayID),
+                allowMobiData: allowMobiData)
+            let nodeAmendmentProof = reviewedNodeAmendmentProof(db: db, selected: finalSelected, lat: lat, lon: lon,
+                heading: headingDeg, headingAccuracy: headingAccuracyDeg,
+                accuracy: inventoryFixUsable ? horizontalAccuracyM ?? .infinity : .infinity,
+                stable: (matchContext?.matchedFixCount ?? 0) >= 1
+                    && normalizedWayID(matchContext?.preferredWayID) == normalizedWayID(finalSelected?.wayID),
+                timestamp: observationTimestamp)
+            inventory = addingReviewedNodeObservations(nodeAmendmentProof.lookup, to: inventory)
+            let inventoryRule = inventory?.activeRule
+            let inventoryOffer = inventoryRule.map {
+                InventorySignRoadOffer.resolve($0, country:countryCode ?? "DE",highway:finalSelected?.highway,
+                    settlementInsideCity:settlement.insideCity)
+            }
+            let conditionalOffer = finalSelected?.wayID.flatMap { wayID in
+                ConditionalSpeedRules.resolve(db: db, wayID: wayID,
+                    direction: inventory?.direction ?? Self.conditionalTravelDirection(heading: headingDeg,
+                        accuracy: headingAccuracyDeg, speedKmh: speedKmh, localHeading: finalSelected?.localHeadingDeg),
+                    baseKmh: settlementSpeedLimit(candidate: finalSelected, settlement: settlement),
+                    baseUnlimited: finalSelected?.isUnlimitedSpeedLimit == true,
+                    countryCode: countryCode, amendmentStore: mapAmendments, passedNodeIDs: nodeAmendmentProof.ids,
+                    amendmentBaseIdentity: resources.amendmentBaseIdentity(database: db))
+            }
+            let effectiveSpeed: Int?
+            if let inventoryOffer { effectiveSpeed = inventoryOffer.speedKmh }
+            else if let conditionalOffer { effectiveSpeed = conditionalOffer.kmh }
+            else { effectiveSpeed = settlementSpeedLimit(candidate: finalSelected, settlement: settlement) }
             let elapsedMs = Double(DispatchTime.now().uptimeNanoseconds - t0) / 1_000_000.0
             let selectedRouteContinuity = loadSelectedRouteContinuity(
                 db: db,
@@ -1785,11 +1904,31 @@ final class V3SpeedLimitService: @unchecked Sendable {
                 )
             }
 
+            let previewContext = UpcomingSpeedLimitBundle.previewContext(db: db, resources: resources, inventory: inventory,
+                points: finalSelected?.points ?? [], latitude: lat, longitude: lon, heading: headingDeg,
+                headingAccuracy: headingAccuracyDeg, accuracy: horizontalAccuracyM, fixUsable: inventoryFixUsable,
+                preferredWayID: matchContext?.preferredWayID, matchedFixCount: matchContext?.matchedFixCount ?? 0,
+                relationGroupIDs: selectedRouteContinuity.memberships.map(\.groupID))
+            let upcoming = UpcomingSpeedLimitBundle.lookup(db: db, resources: resources, inventory: previewContext,
+                points: finalSelected?.points ?? [], relationGroupIDs: selectedRouteContinuity.memberships.map(\.groupID), speedKmh: speedKmh,
+                allowMobiData: allowMobiData)
+            let displayInventory = addingOSMEndObservations(to: inventory, db: db, selected: finalSelected,
+                lat: lat, lon: lon, heading: headingDeg, headingAccuracy: headingAccuracyDeg,
+                accuracy: inventoryFixUsable ? horizontalAccuracyM ?? .infinity : .infinity,
+                stable: (matchContext?.matchedFixCount ?? 0) >= 1
+                    && normalizedWayID(matchContext?.preferredWayID) == normalizedWayID(finalSelected?.wayID),
+                observedAt: observationTimestamp)
             return SpeedLimitResult(
+                conditionalRuleContext: inventoryOffer == nil ? conditionalOffer?.reevaluation : nil,
+                upcomingSpeedLimits: upcoming,
+                bundleSpeedProvenance: inventoryRule?.provenance(wayID: finalSelected?.wayID)
+                    ?? BundleSpeedProvenance.legacy(speedSource: settlementSpeedSource(candidate: finalSelected, settlement: settlement)?.rawValue, wayID: finalSelected?.wayID),
+                inventorySigns: displayInventory,
                 applicabilityGeometry: applicabilityGeometry(db: db, selected: finalSelected, candidates: rankedCandidates, links: wayLinksContext),
-                speedSource: finalSelected?.speedSource.rawValue,
+                speedSource: inventoryRule == nil ? settlementSpeedSource(candidate: finalSelected, settlement: settlement)?.rawValue : "INVENTORY_SIGN",
                 speedLimitKmh: effectiveSpeed,
-                isUnlimitedSpeedLimit: finalSelected?.isUnlimitedSpeedLimit == true ? true : nil,
+                isUnlimitedSpeedLimit: inventoryOffer != nil ? (inventoryOffer?.unlimited == true ? true : nil)
+                    : (conditionalOffer?.unlimited ?? (finalSelected?.isUnlimitedSpeedLimit == true) ? true : nil),
                 wayID: finalSelected?.wayID,
                 highway: finalSelected?.highway,
                 service: finalSelected?.service,
@@ -1807,8 +1946,8 @@ final class V3SpeedLimitService: @unchecked Sendable {
                 cityName: cityContext.cityName,
                 cityPlaceName: cityContext.cityPlaceName,
                 cityDistrictName: cityContext.cityDistrictName,
-                insideCity: settlement.insideCity,
-                citySource: settlement.citySource,
+                insideCity: inventoryRule?.insideCity ?? settlement.insideCity,
+                citySource: inventoryRule?.insideCity != nil ? "settlement:inventory:high" : settlement.citySource,
                 cityResolveMs: cityContext.resolveMs + settlementResolveMs,
                 cityCandidateBoundaries: cityContext.candidateBoundaries,
                 cityContainingBoundaries: cityContext.containingBoundaries,
@@ -2171,6 +2310,68 @@ final class V3SpeedLimitService: @unchecked Sendable {
     }
 
     /// Native course reliability is shared with directional settlement segments.
+    private static func conditionalTravelDirection(heading: Double?, accuracy: Double?, speedKmh: Double?, localHeading: Double?) -> Int? {
+        guard let heading = reliableSpeedHeading(heading, accuracy: accuracy, speedKmh: speedKmh),
+              let localHeading, localHeading.isFinite else { return nil }
+        if InventorySignBundle.angle(heading, localHeading) <= 35 { return 1 }
+        if InventorySignBundle.angle(heading, localHeading + 180) <= 35 { return -1 }
+        return nil
+    }
+
+    private func reviewedNodeAmendmentProof(db: OpaquePointer, selected: WayCandidate?, lat: Double, lon: Double,
+                                           heading: Double?, headingAccuracy: Double?, accuracy: Double,
+                                           stable: Bool, timestamp: Date?) -> (ids: Set<String>, lookup: InventorySignLookup?) {
+        guard let store = mapAmendments, let generation = resources.amendmentBaseIdentity(database: db) else { return ([], nil) }
+        let stored = selected?.wayID.flatMap { try? store.nodePassageCandidates(wayID: $0, bundle: generation, at: Date()) } ?? []
+        let records = stored.compactMap { record -> MapDataAmendment? in
+            var current = record
+            do {
+                // Same-generation canonical source coordinates/memberships take
+                // precedence over a saved review snapshot. This does not infer
+                // a directed binding from source membership.
+                if record.sourceNamespace == "osm" {
+                    let canonical = try resources.genericSpeedSignSourceJSON(nodeID: record.sourceID)
+                    guard MapDataAmendmentStore.matchesNodeSourceRevision(record.sourceRevision, json: canonical) else { return nil }
+                    if let canonical { current.nodeJSON = canonical }
+                }
+            } catch { return nil }
+            return current
+        }
+        amendmentPassageLock.lock(); defer { amendmentPassageLock.unlock() }
+        let ids = amendmentPassages.consume(records: records, bundle: generation, wayID: selected?.wayID,
+            points: selected?.points ?? [], wayLengthM: selected?.wayLengthM, lat: lat, lon: lon,
+            heading: heading, headingAccuracy: headingAccuracy, accuracy: accuracy, matchStable: stable, at: timestamp)
+        return (ids, amendmentPassages.observationLookup)
+    }
+
+    private static let inventoryPictogramCatalog = TrafficSignPresentationCatalog.bundled(countryCode: "DE")
+
+    /// Enrich only the final display result, after every current/ahead speed offer
+    /// has been calculated. These raw OSM signs do not become rule boundaries.
+    private func addingOSMEndObservations(to inventory: InventorySignLookup?, db: OpaquePointer, selected: WayCandidate?,
+                                         lat: Double, lon: Double, heading: Double?, headingAccuracy: Double?,
+                                         accuracy: Double, stable: Bool, observedAt: Date?) -> InventorySignLookup? {
+        guard stable, countryCode == "DE" || countryCode == "DEU",
+              accuracy.isFinite, (0...25).contains(accuracy),
+              let observedAt, observedAt.timeIntervalSince1970.isFinite,
+              (-1...3).contains(Date().timeIntervalSince(observedAt)),
+              let selected, let catalog = Self.inventoryPictogramCatalog,
+              let generation = resources.amendmentBaseIdentity(database: db),
+              let nodes = try? resources.genericSpeedSignNodes(lat: lat, lon: lon, radiusM: 10) else { return inventory }
+        let observations = PackedOSMSpeedEndPresentation.lookup(nodes: nodes, catalog: catalog,
+            wayID: selected.wayID, points: selected.points, lat: lat, lon: lon, heading: heading,
+            headingAccuracy: headingAccuracy, accuracy: accuracy, matchStable: stable,
+            observedAt: observedAt, sourceGeneration: generation)
+        return addingReviewedNodeObservations(observations, to: inventory)
+    }
+
+    private func addingReviewedNodeObservations(_ nodes: InventorySignLookup?, to lookup: InventorySignLookup?) -> InventorySignLookup? {
+        guard let nodes, !nodes.signs.isEmpty else { return lookup }
+        return InventorySignLookup(signs: ((lookup?.signs ?? []) + nodes.signs).sorted { ($0.distanceM,$0.signID) < ($1.distanceM,$1.signID) },
+            activeRule: lookup?.activeRule, wayID: lookup?.wayID ?? nodes.wayID, direction: lookup?.direction ?? nodes.direction,
+            chainageM: lookup?.chainageM ?? nodes.chainageM, boundaries: lookup?.boundaries ?? [])
+    }
+
     private static func reliableSpeedHeading(_ heading: Double?, accuracy: Double?, speedKmh: Double?) -> Double? {
         guard let heading, heading.isFinite, (0..<360).contains(heading),
               let accuracy, accuracy.isFinite, (0...45).contains(accuracy),
@@ -9236,7 +9437,7 @@ final class V3SpeedLimitService: @unchecked Sendable {
         resources.capability("table:\(name)") {
             var stmt: OpaquePointer?
             defer { resources.release(stmt) }
-            let sql = "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?1 LIMIT 1"
+            let sql = "SELECT 1 FROM sqlite_master WHERE type IN ('table','view') AND name=?1 LIMIT 1"
             guard resources.prepare(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else { return nil }
             sqlite3_bind_text(stmt, 1, name, -1, SQLITE_TRANSIENT)
             let code = sqlite3_step(stmt)
@@ -9277,6 +9478,16 @@ final class V3SpeedLimitService: @unchecked Sendable {
         let points: [(Double, Double)]
     }
 
+    /// Product locality fallback for residential roads. Explicit OSM semantics,
+    /// source town boundaries and unresolved conflicts retain their meaning.
+    /// The session's accepted physical town-boundary latch is applied afterwards.
+    static func residentialSettlementContext(_ context: SettlementDecision, highway: String?) -> SettlementDecision {
+        guard highway?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "residential",
+              context.source != "conflict",
+              !(context.confidence == "high" && ["zone_traffic", "maxspeed_type", "source_maxspeed", "traffic_sign"].contains(context.source)) else { return context }
+        return SettlementDecision(insideCity: true, source: "highway_residential", confidence: "high")
+    }
+
     private func settlementSpeedLimit(candidate: WayCandidate?, settlement: SettlementDecision) -> Int? {
         guard let candidate else { return nil }
         if candidate.isUnlimitedSpeedLimit || candidate.speedSource == .directionalUnresolved { return nil }
@@ -9285,6 +9496,9 @@ final class V3SpeedLimitService: @unchecked Sendable {
         let region = code == "BE" ? regulationRegion?(candidate.queryPoint.0, candidate.queryPoint.1) : nil
         if settlement.source == "conflict" { return nil }
         if candidate.speedSource == .inheritedTag {
+            if settlementSpeedSource(candidate: candidate, settlement: settlement) == .highwayClass {
+                return RoadSpeedDefaults.speedKmh(country: code, region: region, highway: candidate.highway, insideCity: true)
+            }
             return code != "DE" || settlement.confidence == "high" ? candidate.speedKmh : nil
         }
         if candidate.highway?.lowercased() == "living_street" { return candidate.speedKmh }
@@ -9297,6 +9511,15 @@ final class V3SpeedLimitService: @unchecked Sendable {
             return RoadSpeedDefaults.speedKmh(country: code, region: region, highway: highway, insideCity: true)
         }
         return nil
+    }
+
+    private func settlementSpeedSource(candidate: WayCandidate?, settlement: SettlementDecision) -> DerivedSpeedSource? {
+        guard let candidate else { return nil }
+        // Synthetic residential locality cannot verify a symbolic tag that the
+        // qualified settlement layer left unresolved. Its fallback stays derived.
+        if candidate.speedSource == .inheritedTag, settlement.source == "highway_residential",
+           RoadSpeedDefaults.country(countryCode ?? "DE") == "DE" { return .highwayClass }
+        return candidate.speedSource
     }
 
     private func metadataValue(db: OpaquePointer, key: String) -> String? {
@@ -9468,7 +9691,12 @@ final class V3SpeedLimitService: @unchecked Sendable {
             polygonResult = nil
         }
 
-        let hasAreasTables = tableExists(db: db, name: "areas") && tableExists(db: db, name: "areas_rtree")
+        // A named admin polygon with a district already has the maximum score
+        // (50 + 2 + 1). Ties retain it, so an areas scan cannot improve this
+        // result. On packed regional maps that scan can exceed the GPS interval
+        // and make every otherwise valid lookup superseded before publication.
+        let needsAreaFallback = polygonResult.map { cityContextResolutionScore($0) < 53 } ?? true
+        let hasAreasTables = needsAreaFallback && tableExists(db: db, name: "areas") && tableExists(db: db, name: "areas_rtree")
         let areaResult: ResolvedCityContext? = hasAreasTables
             ? resolveCityContextFromAreas(db: db, lat: lat, lon: lon)
             : nil
@@ -9731,19 +9959,39 @@ final class V3SpeedLimitService: @unchecked Sendable {
         limitRows: Int = 512
     ) -> ResolvedCityContext {
         let hasPointsColumn = columnExists(db: db, table: "areas", column: "points_json")
+        // Keep the two RTree searches separate. An OR involving a.place makes
+        // SQLite read every landuse row in the nearby window through the packed
+        // VFS before it can reject it. Intersect IDs with the covering place
+        // index first, then load only the selected area records. OFFSET 0 keeps
+        // the spatial subquery from being flattened into thousands of random
+        // RTree row-ID probes. Reserve the bounded candidate set for point
+        // overlaps before nearby places, so a crowded window cannot evict a
+        // containing administrative polygon. Android uses the same ordering.
         let sql = """
-        SELECT a.name, a.place, a.boundary, a.admin_level, a.min_lon, a.min_lat, a.max_lon, a.max_lat, \(hasPointsColumn ? "a.points_json" : "NULL")
-        FROM areas_rtree r
-        JOIN areas a ON a.row_id = r.row_id
-        WHERE (
-            r.min_lon <= ?1 AND r.max_lon >= ?2
-            AND r.min_lat <= ?3 AND r.max_lat >= ?4
-        ) OR (
-            a.place IN ('city','town','village','hamlet')
-            AND r.min_lon <= ?5 AND r.max_lon >= ?6
-            AND r.min_lat <= ?7 AND r.max_lat >= ?8
+        SELECT a.name, a.place, a.boundary, a.admin_level, a.min_lon, a.min_lat, a.max_lon, a.max_lat,
+               \(hasPointsColumn ? "CASE WHEN a.boundary='administrative' AND CAST(a.admin_level AS INTEGER) IN (6,8,9) THEN a.points_json END" : "NULL")
+        FROM areas a
+        WHERE a.row_id IN (
+            SELECT row_id FROM (
+                SELECT row_id, 0 AS priority FROM areas_rtree
+                WHERE min_lon <= ?1 AND max_lon >= ?2
+                  AND min_lat <= ?3 AND max_lat >= ?4
+                UNION ALL
+                SELECT row_id, 1 AS priority FROM (
+                    SELECT row_id FROM areas_rtree
+                    WHERE min_lon <= ?5 AND max_lon >= ?6
+                      AND min_lat <= ?7 AND max_lat >= ?8
+                    LIMIT -1 OFFSET 0
+                ) spatial
+                WHERE row_id IN (
+                    SELECT row_id FROM areas WHERE place IN ('city','town','village','hamlet')
+                )
+            )
+            GROUP BY row_id
+            ORDER BY MIN(priority), row_id
+            LIMIT ?9
         )
-        LIMIT ?9
+        ORDER BY a.row_id
         """
 
         var stmt: OpaquePointer?

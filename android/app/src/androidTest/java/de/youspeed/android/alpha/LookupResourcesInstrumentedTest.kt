@@ -19,6 +19,7 @@ class LookupResourcesInstrumentedTest {
         try {
             V3SpeedLimitLookup(file.path, countryCode = "DE").use { lookup ->
                 val first = query(lookup)
+                assertEquals("Cache City", lookup.lookupCityContext(0.0, 0.0).cityName)
                 val cold = lookup.cacheStats()
                 repeat(100) {
                     val result = query(lookup)
@@ -32,6 +33,7 @@ class LookupResourcesInstrumentedTest {
                 assertEquals(1, cold.ways.decodes)
                 assertEquals(cold.ways.decodes, warm.ways.decodes)
                 assertTrue(warm.ways.hits >= 100)
+                assertEquals(1, cold.rings.decodes)
                 assertEquals(cold.rings.decodes, warm.rings.decodes)
                 assertTrue(warm.rings.hits >= 100)
                 assertEquals(cold.schemaQueries, warm.schemaQueries)
@@ -76,7 +78,7 @@ class LookupResourcesInstrumentedTest {
             db.execSQL("INSERT INTO ways VALUES (1, 'residential', 'Cache Street', NULL, '$speed', NULL, NULL, 90.0, NULL, NULL, -0.001, 0.0, 0.001, 0.0)")
             db.execSQL("INSERT INTO way_geom VALUES (1, '[[0.0,-0.001],[0.0,0.001]]')")
             db.execSQL("CREATE TABLE areas (area_id TEXT PRIMARY KEY, geometry_type TEXT, name TEXT, place TEXT, boundary TEXT, admin_level TEXT, min_lon REAL, min_lat REAL, max_lon REAL, max_lat REAL, residential TEXT, points_json TEXT)")
-            db.execSQL("INSERT INTO areas VALUES ('city', 'Polygon', 'Cache City', 'city', NULL, NULL, -0.01, -0.01, 0.01, 0.01, NULL, '[[-0.01,-0.01],[0.01,-0.01],[0.01,0.01],[-0.01,0.01],[-0.01,-0.01]]')")
+            db.execSQL("INSERT INTO areas VALUES ('city', 'Polygon', 'Cache City', 'city', 'administrative', '8', -0.01, -0.01, 0.01, 0.01, NULL, '[[-0.01,-0.01],[0.01,-0.01],[0.01,0.01],[-0.01,0.01],[-0.01,-0.01]]')")
         }
         return file
     }

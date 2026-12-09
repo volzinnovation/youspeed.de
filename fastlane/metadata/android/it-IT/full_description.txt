@@ -1,5 +1,7 @@
 Guida con prudenza. Un compagno per la tua auto.
 
+Novità della versione 1.5. Puoi tenere un diario dei viaggi privato sul telefono. Le mappe offline occupano meno spazio. Il riconoscimento dei segnali tedeschi è stato aggiornato. Vedi il prossimo limite quando la mappa lo consente. Fonti e licenze sono disponibili in Info.
+
 YouSpeed trasforma lo smartphone in un assistente alla guida per ogni auto, qualunque sia la sua età. Tieni d'occhio i limiti, ascolta gli avvisi e registra i viaggi. Nessun sistema integrato nell'auto necessario.
 
 RICONOSCI I SEGNALI. RESTA ATTENTO ALLA STRADA.
@@ -15,7 +17,7 @@ MAPPE SENZA CONNESSIONE CONTINUA.
 Scarica le mappe prima di partire. Mappe e regole indicative comprendono Germania, Francia, Svizzera, Belgio e Paesi Bassi.
 
 LA TUA AUTO. LA TUA PRIVACY.
-Le funzioni di guida non richiedono un account. Nessun SDK pubblicitario o di tracciamento. Correggi i limiti con la voce sui dispositivi e nelle lingue supportati. Controlla le foto stradali prima di un caricamento facoltativo su Panoramax.
+Le funzioni di guida non richiedono un account. Nessun SDK pubblicitario o di tracciamento. Controlla le foto stradali prima di un caricamento facoltativo su Panoramax.
 
 Configura YouSpeed a veicolo fermo. Il riconoscimento può ignorare o interpretare male i segnali; la disponibilità dipende dal modello nazionale installato e dal dispositivo. Copertura e informazioni sulle sanzioni variano per paese. Segnali, regole e decisioni ufficiali restano vincolanti. YouSpeed non garantisce il limite applicabile o l’esito giuridico.
 

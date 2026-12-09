@@ -326,7 +326,7 @@ def _consistent_split_ways(details):
     return sum(a * b for a, b in zip(vectors[0], vectors[1])) >= math.cos(math.radians(30))
 
 
-def build_settlement_context(conn: sqlite3.Connection, input_pbf, country_code="DE", tolerance_m=2.0):
+def build_settlement_context(conn: sqlite3.Connection, input_pbf, country_code="DE", tolerance_m=2.0, *, location_index="flex_mem"):
     country_code = str(country_code).strip().upper()
     if not re.fullmatch(r"[A-Z]{2}", country_code):
         raise ValueError("settlement context requires a two-letter ISO country code")
@@ -335,7 +335,7 @@ def build_settlement_context(conn: sqlite3.Connection, input_pbf, country_code="
     conn.executescript(SCHEMA)
     extractor = Extractor(conn, tolerance_m, country_code)
     print(f"Extracting settlement evidence from original source: {input_pbf}", file=sys.stderr, flush=True)
-    extractor.apply_file(str(input_pbf), locations=True)
+    extractor.apply_file(str(input_pbf), locations=True, idx=location_index)
     print(f"Settlement source extracted: roads={extractor.way_count} valid_areas={len(extractor.area_geometries)} invalid_areas={extractor.invalid_areas} sign_observations={len(extractor.signs)}", file=sys.stderr, flush=True)
     conn.commit()
     sign_by_way = defaultdict(list)

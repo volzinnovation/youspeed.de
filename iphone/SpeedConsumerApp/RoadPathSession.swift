@@ -324,6 +324,8 @@ final class RoadPathSession: @unchecked Sendable {
     }
 
     func prepare(frame: RoadPathCameraFrame, frameId: String, scope: TSRApplicabilityScope,
+                 detectorTrace: RoadBoundaryTraceObserver? = nil,
+                 semanticScoreAdjustments: [Double]? = nil,
                  shouldPublish: () -> Bool = { true }) -> RoadPathPreparedFrame {
         evaluationLock.lock(); defer { evaluationLock.unlock() }
         lock.lock()
@@ -382,7 +384,7 @@ final class RoadPathSession: @unchecked Sendable {
             }
             let fresh = prediction.budgetExceeded ? RoadBoundaryFrame(boundaries:[],corridors:[],timestampSeconds:frame.capturedAtSeconds,budgetExceeded:true) :
                 detector.detect(grayscale:enhanced,width:frame.width,height:frame.height,timestampSeconds:frame.capturedAtSeconds,
-                    maximumOperations:maximumGeometryOperations,guidance:RoadBoundarySearchGuidance(horizonY:samplingVisual?.horizonY,polylines:guides),options:detectionOptions)
+                    maximumOperations:maximumGeometryOperations,guidance:RoadBoundarySearchGuidance(horizonY:samplingVisual?.horizonY,polylines:guides),options:detectionOptions,trace:detectorTrace)
             let detectedAt=nowUptime(); detectionMs=max(0,(detectedAt-predictedAt)*1000)
             freshBoundaries=fresh.boundaries; freshRejections=fresh.rejectionCounts; variant=fresh.detectionVariant
             geometry = temporal.complete(prediction:prediction,fresh:fresh,grayscale:frame.grayscale)
@@ -410,7 +412,8 @@ final class RoadPathSession: @unchecked Sendable {
                 jointSelection:jointSelection,egoContext:RoadBoundaryEgoContext(
                     calibration:motionProjection == nil ? nil : frame.calibration,
                     speedMetersPerSecond:motionProjection == nil ? nil : motionHint.speedMetersPerSecond,
-                    headingRateDegreesPerSecond:motionProjection == nil ? nil : motionHint.headingRateDegreesPerSecond))
+                    headingRateDegreesPerSecond:motionProjection == nil ? nil : motionHint.headingRateDegreesPerSecond),
+                semanticScoreAdjustments:semanticScoreAdjustments)
         }
         let ready = nowUptime(), geometryMs = max(0,(ready-detectorStart)*1000)
         let preparationMs = max(0,(ready-frame.startedAt)*1000)
@@ -461,7 +464,7 @@ final class RoadPathSession: @unchecked Sendable {
     }
 
     func evaluate(prepared: RoadPathPreparedFrame, diagnostic: TSRApplicabilityDiagnostic, tsrStartedAtUptime: Double? = nil,
-                  associateSigns: Bool = true) -> String? {
+                  associateSigns: Bool = true, recognitionInputMode: String = "full_frame") -> String? {
         evaluationLock.lock(); defer { evaluationLock.unlock() }
         let frame = prepared.frame, associationStarted = nowUptime()
         guard prepared.frameId == diagnostic.batch.frameId, prepared.scope == diagnostic.batch.scope else {
@@ -606,13 +609,11 @@ final class RoadPathSession: @unchecked Sendable {
            let object = try? JSONSerialization.jsonObject(with: encoded) {
             json["visualCalibration"] = object
         }
-        json["recognitionInputMode"] = associateSigns ? "full_frame" : "height_1024_rightmost_1024"
-        json["signCoordinateSpace"] = associateSigns ? "full_frame" : "detector_window"
-        if associateSigns {
-            json["tsrInputRegion"] = ["leftPixels": 0, "topPixels": 0,
-                "rightPixels": frame.rotationDegrees % 180 == 0 ? frame.rawWidth : frame.rawHeight,
-                "bottomPixels": frame.rotationDegrees % 180 == 0 ? frame.rawHeight : frame.rawWidth]
-        }
+        json["recognitionInputMode"] = recognitionInputMode
+        json["signCoordinateSpace"] = "full_frame"
+        json["tsrInputRegion"] = ["leftPixels": 0, "topPixels": 0,
+            "rightPixels": frame.rotationDegrees % 180 == 0 ? frame.rawWidth : frame.rawHeight,
+            "bottomPixels": frame.rotationDegrees % 180 == 0 ? frame.rawHeight : frame.rawWidth]
         json["temporalOperationCount"] = geometry.temporalOperationCount
         json["temporalResetReason"] = geometry.temporalResetReason
         json["imageWidth"] = frame.rotationDegrees % 180 == 0 ? frame.rawWidth : frame.rawHeight

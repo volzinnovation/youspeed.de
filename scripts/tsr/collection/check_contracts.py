@@ -55,7 +55,7 @@ def main():
         jsonschema.Draft202012Validator.check_schema(schema)
         schema_keywords(schema)
     payloads = []
-    for name in ["sighting", "manual"]:
+    for name in ["sighting", "manual", "capture-sighting"]:
         value = json.loads((PIN / f"fixtures/{name}-batch-v1.json").read_text())
         payloads.append(("batch", value))
         payloads.extend(("sighting", event) for event in value["events"])
@@ -63,6 +63,7 @@ def main():
         payloads.append((name, json.loads((PIN / f"fixtures/{name}-v1.json").read_text())))
     for name in ["crop-interest-v1", "crop-interest-daily-maximum-v1"]:
         payloads.append(("crop-interest", json.loads((PIN / f"fixtures/{name}.json").read_text())))
+    payloads.append(("crop", json.loads((PIN / "fixtures/capture-crop-v1.json").read_text())))
     for model, value in payloads: jsonschema.validate(value, schemas[model])
     backend = None
     if args.backend:
@@ -102,6 +103,14 @@ def main():
                     assert backend.canonical(value) == path.read_bytes(), path
                     if model == "batch":
                         for event in value["events"]: backend.Sighting.model_validate(event)
+            for name in [f"{platform}-phone-road-match-crop.json", f"{platform}-fractional-phone-road-match-crop.json"]:
+                path = out / name
+                if path.exists():
+                    value = json.loads(path.read_text())
+                    jsonschema.validate(value, schemas["crop"])
+                    if backend:
+                        backend.Crop.model_validate(value)
+                        assert backend.canonical(value) == path.read_bytes(), path
             crop_path = out / f"{platform}-crop.png"
             if crop_path.exists():
                 from PIL import Image

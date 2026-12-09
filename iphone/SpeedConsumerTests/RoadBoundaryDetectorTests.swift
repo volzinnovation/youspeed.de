@@ -4,6 +4,33 @@ import XCTest
 final class RoadBoundaryDetectorTests: XCTestCase {
     private let detector = RoadBoundaryDetector()
 
+    func testTracePreservesAllDetectionFieldsAndCancellationChecks() throws {
+        for kind in ["straight","curve","fork","clutter","edge"] {
+            for options in [RoadBoundaryDetectionOptions(),RoadBoundaryDetectionOptions(useSearchBands:true),
+                            RoadBoundaryDetectionOptions(groupFragments:true),RoadBoundaryDetectionOptions(useSearchBands:true,groupFragments:true)] {
+                let pixels=scene(kind)
+                var events: [[String:Any]] = []
+                let traced=detector.detect(grayscale:pixels,width:384,height:216,timestampSeconds:1,options:options,trace:{ events.append($0) })
+                XCTAssertEqual(traced,detector.detect(grayscale:pixels,width:384,height:216,timestampSeconds:1,options:options))
+                XCTAssertEqual(events.first?["stage"] as? String,"configuration")
+                XCTAssertEqual(events.last?["status"] as? String,"complete")
+                XCTAssertEqual(events.filter { $0["stage"] as? String == "row" }.count,24)
+                XCTAssertNoThrow(try JSONSerialization.data(withJSONObject:events))
+            }
+        }
+        let pixels=scene("straight")
+        var tracedCalls=0, plainCalls=0
+        var events: [[String:Any]] = []
+        let traced=detector.detect(grayscale:pixels,width:384,height:216,timestampSeconds:1,trace:{ events.append($0) },
+            shouldContinue:{ tracedCalls += 1; return tracedCalls < 100 })
+        let plain=detector.detect(grayscale:pixels,width:384,height:216,timestampSeconds:1,
+            shouldContinue:{ plainCalls += 1; return plainCalls < 100 })
+        XCTAssertEqual(traced,plain)
+        XCTAssertEqual(tracedCalls,plainCalls)
+        XCTAssertTrue(traced.boundaries.isEmpty)
+        XCTAssertEqual(events.last?["status"] as? String,"budget_or_cancelled")
+    }
+
     func testTopHat5MatchesUnsignedFloorSaturationAndBorderContract() throws {
         // Five-pixel horizontal opening: isolated peaks open to10; 1.5× gain rounds down.
         XCTAssertEqual(RoadBoundaryPreprocessor.topHat5(grayscale:[10,10,11,10,10],width:5,height:1),[10,10,12,10,10])
@@ -149,8 +176,11 @@ final class RoadBoundaryDetectorTests: XCTestCase {
         let paint = scene("straight",width:width,height:height)
         let lowContrast: [UInt8] = paint.map { $0 > 100 ? 47 : 32 }
         let blackLevel: [UInt8] = paint.map { $0 > 100 ? 30 : 0 }
-        let texture: [UInt8] = (0..<(width*height)).map { index in
-            UInt8(40+((index%width)*13+(index/width)*7)%15)
+        let texture: [UInt8] = (0..<(width*height)).map { (index: Int) -> UInt8 in
+            let column = index % width
+            let row = index / width
+            let variation = (column * 13 + row * 7) % 15
+            return UInt8(40 + variation)
         }
         let gradient: [UInt8] = (0..<(width*height)).map { index in UInt8(25+50*(index%width)/width) }
         let shadow: [UInt8] = (0..<(width*height)).map { index in

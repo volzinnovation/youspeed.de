@@ -9,6 +9,23 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
+internal object BundlePathSafety {
+    fun validateFileName(value: String) {
+        require(value.isNotEmpty() && value == value.trim() && value != "." && value != ".." &&
+            '/' !in value && '\\' !in value && value.none { it.isISOControl() }) { "Bundle paths require a local file name" }
+    }
+
+    // Country/shard IDs retain their logical identity; never accept dot segments.
+    fun validateRegion(value: String) = value.split('/').forEach(::validateFileName)
+
+    fun descendant(child: java.io.File, directory: java.io.File): java.io.File {
+        require(child.canonicalPath.startsWith(directory.canonicalPath + java.io.File.separator)) {
+            "Bundle path escapes its storage directory"
+        }
+        return child
+    }
+}
+
 data class BundleArtifact(
     val file: String,
     val bytes: Long,
@@ -31,6 +48,19 @@ data class BundleCoverage(
     val poly: BundleArtifact?,
 )
 
+data class PackedBundleBase(
+    val version: Int,
+    val roads: BundleArtifact,
+    val nodes: BundleArtifact? = null,
+)
+
+/** The native v4 generation-one reader is already implemented in the 1.5 dev
+ * app. Published packed manifests retain their immutable 1.6 capability gate;
+ * marketing versions must neither disable this reader nor claim future support. */
+internal object PackedBundleReaderCompatibility {
+    const val VERSION = "1.6"
+}
+
 data class V3BundleManifest(
     val format: String,
     val schemaVersion: Int,
@@ -45,14 +75,49 @@ data class V3BundleManifest(
     val deltaIndex: BundleArtifact?,
     val penaltyRules: BundleArtifact?,
     val coverage: BundleCoverage?,
+    val packedBase: PackedBundleBase? = null,
 ) {
+    fun validateLocalPaths() {
+        BundlePathSafety.validateRegion(region)
+        BundlePathSafety.validateFileName(bundleVersion)
+        val artifacts = listOfNotNull(db, deltaIndex, penaltyRules, coverage?.poly, packedBase?.roads, packedBase?.nodes) + dbParts.orEmpty()
+        artifacts.forEach { BundlePathSafety.validateFileName(it.file) }
+    }
+
     fun validateLaunchContract(currentAppVersion: String = BuildConfig.MAP_COMPATIBILITY_APP_VERSION) {
-        require(format == "youspeed.v3.bundle.manifest") { "Unexpected manifest format: $format" }
-        require(variant == "v3") { "Unexpected manifest variant: $variant" }
+        validateLocalPaths()
+        val packed = format == "youspeed.v4.bundle.manifest"
+        require(packed || format == "youspeed.v3.bundle.manifest") { "Unexpected manifest format: $format" }
+        require(variant == if (packed) "v4" else "v3") { "Unexpected manifest variant: $variant" }
         require(schemaVersion == 1) { "Unsupported manifest schema version: $schemaVersion" }
-        require(BundleAppVersion.isAtLeast(currentAppVersion, minAppVersion)) {
-            "Bundle requires app $minAppVersion; current app is $currentAppVersion"
+        require(BundleAppVersion.isAtLeast(currentAppVersion, currentAppVersion)) { "Invalid app version" }
+        val compatibilityVersion = if (packed) PackedBundleReaderCompatibility.VERSION else currentAppVersion
+        require(BundleAppVersion.isAtLeast(compatibilityVersion, minAppVersion)) {
+            "Bundle requires ${if (packed) "packed reader compatibility" else "app"} $minAppVersion; current compatibility is $compatibilityVersion"
         }
+        if (packed) {
+            require(BundleAppVersion.isAtLeast(minAppVersion, "1.6")) { "Packed bundles require reader compatibility 1.6 or later" }
+            val base = requireNotNull(packedBase) { "Packed base is missing" }
+            require(base.version == 1) { "Unsupported packed base version" }
+            require(deltaIndex == null) { "SQL deltas cannot mutate packed generations" }
+            if (!dbParts.isNullOrEmpty()) {
+                val names = dbParts.map { it.file }
+                require(names == names.distinct().sorted() && dbParts.all { it.bytes > 0 } &&
+                    dbParts.sumOf { it.bytes } == db.bytes && db.url.isNullOrBlank()
+                ) { "Packed context parts must reconstruct the complete context transport" }
+            }
+            val artifacts = listOfNotNull(db, base.roads, base.nodes) + dbParts.orEmpty()
+            require(artifacts.map { it.file }.distinct().size == artifacts.size) { "Packed artifact file names must be distinct" }
+            artifacts.forEach { artifact ->
+                require(artifact.file.isNotBlank() && artifact.file != "." && artifact.file != ".." &&
+                    '/' !in artifact.file && '\\' !in artifact.file) { "Packed artifacts require local file names" }
+                require(artifact.bytes > 0 && artifact.sha256.matches(Regex("[0-9a-fA-F]{64}"))) { "Invalid packed artifact identity" }
+                val compression=artifact.compression?.trim()?.lowercase().orEmpty()
+                require(compression in setOf("","none","gzip","zlib")) {"Unsupported packed transport compression"}
+                if(compression !in setOf("","none"))require((artifact.uncompressedBytes?:0)>0&&
+                    artifact.uncompressedSha256?.matches(Regex("[0-9a-fA-F]{64}"))==true) {"Packed installed identity is missing"}
+            }
+        } else require(packedBase == null) { "Packed artifacts require a v4 manifest" }
     }
 }
 
@@ -277,7 +342,11 @@ object ContractJson {
                     poly = coverage.optionalObject("poly")?.toBundleArtifact(),
                 )
             },
-        )
+            packedBase = root.optionalObject("packed_base")?.let { packed ->
+                PackedBundleBase(packed.requiredInt("version"), packed.requiredObject("roads").toBundleArtifact(),
+                    packed.optionalObject("nodes")?.toBundleArtifact())
+            },
+        ).also { it.validateLocalPaths() }
     }
 
     fun decodeDeltaIndex(raw: String): List<V3DeltaEntry> {
@@ -297,28 +366,17 @@ object ContractJson {
             root.requiredString("to_bundle_version"), root.requiredObject("patch").toBundleArtifact())
     }
 
-    fun encodeActiveBundleState(state: ActiveBundleState): String {
-        val escapedDbPath = state.dbPath.replace("\\", "\\\\").replace("\"", "\\\"")
-        val escapedManifestUrl = state.manifestUrl.replace("\\", "\\\\").replace("\"", "\\\"")
-        val escapedRegion = state.region.replace("\\", "\\\\").replace("\"", "\\\"")
-        val escapedDbFile = state.dbFileName.replace("\\", "\\\\").replace("\"", "\\\"")
-        val countryCodePart = state.countryCode?.let {
-            "\"country_code\":\"${it.replace("\\", "\\\\").replace("\"", "\\\"")}\","
-        }.orEmpty()
-        return buildString {
-            append("{")
-            append("\"region\":\"").append(escapedRegion).append("\",")
-            append(countryCodePart)
-            append("\"bundle_version\":\"").append(state.bundleVersion).append("\",")
-            append("\"db_file_name\":\"").append(escapedDbFile).append("\",")
-            append("\"db_path\":\"").append(escapedDbPath).append("\",")
-            append("\"db_sha256\":\"").append(state.dbSha256).append("\",")
-            append("\"db_bytes\":").append(state.dbBytes).append(",")
-            append("\"manifest_url\":\"").append(escapedManifestUrl).append("\",")
-            append("\"activated_at_utc\":\"").append(state.activatedAtUTC).append("\"")
-            append("}")
-        }
-    }
+    fun encodeActiveBundleState(state: ActiveBundleState): String = JsonObject(buildMap {
+        put("region", JsonPrimitive(state.region))
+        state.countryCode?.let { put("country_code", JsonPrimitive(it)) }
+        put("bundle_version", JsonPrimitive(state.bundleVersion))
+        put("db_file_name", JsonPrimitive(state.dbFileName))
+        put("db_path", JsonPrimitive(state.dbPath))
+        put("db_sha256", JsonPrimitive(state.dbSha256))
+        put("db_bytes", JsonPrimitive(state.dbBytes))
+        put("manifest_url", JsonPrimitive(state.manifestUrl))
+        put("activated_at_utc", JsonPrimitive(state.activatedAtUTC))
+    }).toString()
 
     fun decodeActiveBundleState(raw: String): ActiveBundleState {
         val root = json.parseToJsonElement(raw).jsonObject
@@ -332,7 +390,12 @@ object ContractJson {
             dbBytes = root.requiredLong("db_bytes"),
             manifestUrl = root.requiredString("manifest_url"),
             activatedAtUTC = root.requiredString("activated_at_utc"),
-        )
+        ).also {
+            BundlePathSafety.validateRegion(it.region)
+            BundlePathSafety.validateFileName(it.bundleVersion)
+            BundlePathSafety.validateFileName(it.dbFileName)
+            require(it.dbPath.none { char -> char.isISOControl() }) { "Invalid active bundle database path" }
+        }
     }
 
     fun resolveArtifactUrl(artifact: BundleArtifact, manifestUrl: String): String {
@@ -352,7 +415,7 @@ object ContractJson {
             compression = optionalString("compression"),
             uncompressedBytes = optionalLong("uncompressed_bytes"),
             uncompressedSha256 = optionalString("uncompressed_sha256"),
-        )
+        ).also { BundlePathSafety.validateFileName(it.file) }
     }
 
     private fun JsonObject.requiredArray(key: String): JsonArray =

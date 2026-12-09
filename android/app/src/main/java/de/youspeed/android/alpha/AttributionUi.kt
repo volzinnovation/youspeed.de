@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -118,7 +119,7 @@ private fun AttributionLink(label: String, url: String, tag: String) {
 }
 
 @Composable
-private fun AttributionNoticeSheet(path: String, onDismiss: () -> Unit) {
+internal fun AttributionNoticeSheet(path: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val text by produceState<Result<String>?>(null, path, context) {
         value = withContext(Dispatchers.IO) {

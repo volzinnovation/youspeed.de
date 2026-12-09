@@ -16,6 +16,18 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Restore and verify the French traffic-sign model
+        id: french-model
+        run: |
+          set -euo pipefail
+          asset='tsr/FR.panoramax-bootstrap.tsrmodelpack/classify_fr_road_signs_float16.tflite'
+          model="android/app/src/main/assets/$asset"
+          digest="$(git show "HEAD:$model" | sed -n 's/^oid sha256:\([0-9a-f]\{64\}\)$/\1/p')"
+          test -n "$digest"
+          git lfs pull --include="$model" --exclude=""
+          printf '%s  %s\n' "$digest" "$model" | sha256sum -c -
+          echo "asset=$asset" >> "$GITHUB_OUTPUT"
+          echo "sha256=$digest" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -47,12 +59,18 @@ jobs:
           YOUSPEED_ANDROID_RELEASE_STORE_PASSWORD: ${{ secrets.YOUSPEED_ANDROID_RELEASE_STORE_PASSWORD }}
           YOUSPEED_ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.YOUSPEED_ANDROID_RELEASE_KEY_ALIAS }}
           YOUSPEED_ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.YOUSPEED_ANDROID_RELEASE_KEY_PASSWORD }}
+          FRENCH_MODEL_ASSET: ${{ steps.french-model.outputs.asset }}
+          FRENCH_MODEL_SHA256: ${{ steps.french-model.outputs.sha256 }}
         run: |
           set -euo pipefail
           ./gradlew :app:testReleaseUnitTest :app:lintRelease :app:bundleRelease :app:assembleRelease
           mkdir -p app/build/play-signed
           cp app/build/outputs/bundle/release/app-release.aab app/build/play-signed/YouSpeed-Play.aab
           cp app/build/outputs/apk/release/app-release.apk app/build/play-signed/YouSpeed-release.apk
+          aab_model_sha256="$(unzip -p app/build/play-signed/YouSpeed-Play.aab "base/assets/$FRENCH_MODEL_ASSET" | sha256sum | cut -d ' ' -f 1)"
+          apk_model_sha256="$(unzip -p app/build/play-signed/YouSpeed-release.apk "assets/$FRENCH_MODEL_ASSET" | sha256sum | cut -d ' ' -f 1)"
+          test "$aab_model_sha256" = "$FRENCH_MODEL_SHA256"
+          test "$apk_model_sha256" = "$FRENCH_MODEL_SHA256"
           jarsigner -verify app/build/play-signed/YouSpeed-Play.aab > app/build/play-signed/signature-verification.txt
           grep -q 'jar verified' app/build/play-signed/signature-verification.txt
           python3 scripts/audit-release-artifact.py app/build/play-signed/YouSpeed-Play.aab --output app/build/play-signed/artifact-audit.json

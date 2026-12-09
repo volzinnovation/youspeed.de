@@ -9,12 +9,12 @@
       "status": "active",
       "runtime_status": "active",
       "asset_prefix": "de-",
-      "originals_path": "originals",
-      "png_path": "png",
+      "originals_path": "national/DE/originals",
+      "png_path": "national/DE/png",
       "catalog_path": "../prolix-de-class-catalog-v1.json",
-      "asset_manifest": "manifest.json",
-      "selection": "selection.json",
-      "display_eligible_assets": 111,
+      "asset_manifest": "national/DE/manifest.json",
+      "selection": "national/DE/selection.json",
+      "display_eligible_assets": 169,
       "notes": "Reviewed German set; catalog and model vocabulary remain separate contracts."
     },
     {

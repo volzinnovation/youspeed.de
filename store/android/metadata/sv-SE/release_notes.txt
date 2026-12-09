@@ -1,1 +1,5 @@
-Nytt i 1.4: OCR för tilläggstavlor, tydligare kamera- och inspelningsreglage, manuella vägfoton samt förbättrat urval och Panoramax-uppladdningar. Samordnade bildfunktioner på iPhone och Android. Skyltigenkänning och kartdata kan innehålla fel. Följ alltid vägmärken och trafikregler.
+• Lägre hastighetsgränser längs vägen visas i förväg för effektivare körning.
+• Appen tar hänsyn till tilläggstavlor. När en hastighetsgräns inte gäller visas märket med grå kant.
+• För körjournal på din enhet.
+• Bättre igenkänning av tyska vägmärken.
+• Många andra förbättringar.

@@ -1,1 +1,5 @@
-Neu in 1.4: OCR für Zusatzschilder, klarere Kamera- und Aufnahmesteuerung, manuelle Straßenfotos sowie verbesserte Auswahl und Panoramax-Uploads. iPhone und Android bieten abgestimmte Aufnahmefunktionen. Schilderkennung und Kartendaten können Fehler enthalten. Verkehrszeichen und Verkehrsregeln haben Vorrang.
+• Vorausliegende niedrigere Tempolimits für effizienteres Fahren werden eingeblendet
+• Zusatzschilder werden berücksichtigt. Gilt das Tempolimit gerade nicht, erscheint sein Rand grau.
+• Fahrtenbuch auf dem Gerät führen.
+• Verbesserte Erkennung deutscher Verkehrszeichen.
+• Zahlreiche weitere Verbesserungen.

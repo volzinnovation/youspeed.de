@@ -15,7 +15,10 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -58,9 +61,16 @@ class AttributionInstrumentedTest {
         waitFor("legal-button")
         compose.onNode(hasClickAction() and hasAnyAncestor(hasTestTag("legal-button")), useUnmergedTree = true).performClick()
         waitFor("legal-sheet")
-        compose.onNodeWithTag("attribution-button").performClick()
+        compose.onNodeWithTag("mapillary-attribution-link").assertDoesNotExist()
+        capture("info-credits")
+        device.openFullSourceCredits()
         waitFor("attribution-list")
         capture("info-sources")
+        scrollTo("credit-mapillary-eval")
+        compose.onNodeWithTag("credit-mapillary-eval").performClick()
+        scrollTo("source-mapillary-eval")
+        compose.onNodeWithTag("source-mapillary-eval").assertIsDisplayed().assertHasClickAction()
+        capture("info-mapillary-credit")
         val first = catalog.entries.first { it.category == "data" }
         scrollTo("credit-${first.id}")
         compose.onNodeWithTag("credit-${first.id}").performClick()
@@ -106,4 +116,17 @@ class AttributionInstrumentedTest {
         SystemClock.sleep(500)
         assertTrue(device.takeScreenshot(File(context.getExternalFilesDir(null), "$name.png")))
     }
+}
+
+
+internal fun UiDevice.openFullSourceCredits() {
+    val webView = requireNotNull(wait(Until.findObject(By.clazz("android.webkit.WebView")), 10_000))
+    repeat(8) {
+        findObject(By.res("attribution-button"))?.takeIf { it.visibleBounds.height() >= 20 }?.let {
+            it.click()
+            return
+        }
+        webView.scroll(Direction.DOWN, 0.65f)
+    }
+    error("Could not reach the full source credits in the legal crawl")
 }

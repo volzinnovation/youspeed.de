@@ -1,10 +1,34 @@
 package de.youspeed.android.alpha
 
 import java.io.File
+import java.time.Instant
 import org.junit.Assert.*
 import org.junit.Test
 
 class TrafficSignDisplayTests {
+    @Test fun briefSecondarySignWindowDoesNotRestartOnRepeatedOrAlternatingFrames() {
+        val window = SecondarySignDisplayWindow()
+        assertEquals(3_000L, window.observe("stop", 0))
+        assertEquals(4_000L, window.observe("give_way", 1_000))
+        assertEquals(3_000L, window.observe("stop", 2_000))
+        assertEquals(3_000L, window.observe("stop", 3_100))
+        assertEquals(9_100L, window.observe("stop", 6_100))
+        val policy = SecondarySignDisplayPolicy
+        for (identifier in listOf("bus:stop", "DE:315-50", "give_way", "stop", "priority:start", "no_parking")) {
+            assertEquals(identifier, SecondarySignDisplayPolicy.Presentation.BRIEF, policy.presentation(identifier))
+        }
+        for (identifier in listOf("DE:136-10", "DE:301")) {
+            assertEquals(identifier, SecondarySignDisplayPolicy.Presentation.PERSISTENT, policy.presentation(identifier))
+        }
+        for (identifier in listOf("arrow_through", "DE:222-10", "DE:310", "DE:311", "DE:278-70", "DE:274.2")) {
+            assertEquals(identifier, SecondarySignDisplayPolicy.Presentation.HIDDEN, policy.presentation(identifier))
+        }
+        assertEquals(SecondarySignDisplayPolicy.Presentation.PERSISTENT, policy.presentation("AB25", country = "FR"))
+        assertEquals(SecondarySignDisplayPolicy.Presentation.BRIEF, policy.presentation("AB3a", country = "FR"))
+        assertEquals(SecondarySignDisplayPolicy.Presentation.BRIEF, policy.presentation("C3", country = "FR"))
+        assertEquals(SecondarySignDisplayPolicy.Presentation.PERSISTENT, policy.presentation("B03", country = "NL"))
+    }
+
     @Test fun allFiveCountryManifestsUseActualVocabularyAndReviewedActions() {
         val root = listOf(File("../.."), File(".."), File(".")).first { File(it, "shared/tsr").isDirectory }
         val expected = mapOf(
@@ -18,8 +42,17 @@ class TrafficSignDisplayTests {
         )
         for (country in listOf("DE", "BE", "FR", "NL", "CH")) {
             val pack = TrafficSignModelPackJson.decode(File(root, "android/app/src/main/assets/tsr/$country.panoramax-bootstrap.tsrmodelpack/manifest.json").readText())
-            val national = TrafficSignDisplayCatalog.decode(File(root, "shared/tsr/prolix-${country.lowercase()}-class-catalog-v1.json").readText(), country)
-            assertEquals(national.classLabels, pack.classMapping.map { it.classId })
+            val model = File(root, "shared/tsr/prolix-${country.lowercase()}-class-catalog-v1.json").readText()
+            val mapping = File(root, "shared/tsr/sign-mappings/$country.json").readText()
+            val baseline = TrafficSignDisplayCatalog.decode(
+                TrafficSignDisplayCatalog.coreProjection(model, mapping, documentation = false), country,
+            )
+            val classifier = requireNotNull(pack.classifier)
+            val actualLabels = pack.classMapping.map { it.classId }
+            val national = if (classifier.componentId == TrafficSignClassifierGeometry.S1_COMPONENT_ID) {
+                baseline.withClassifier(classifier.sourceCheckpoint.sha256, actualLabels)
+            } else baseline
+            assertEquals(actualLabels, national.classLabels)
             for (mapping in pack.classMapping) {
                 val action = candidate(mapping.classId, mapping.semantic).toAction(country)
                 expected[country]?.get(mapping.classId)?.let { assertEquals("$country:${mapping.classId}", it, action.kind) }
@@ -28,9 +61,35 @@ class TrafficSignDisplayTests {
                 }
                 if (mapping.semantic.kind == TrafficSignSemanticKind.ZONE_END) assertEquals(mapping.semantic.value, action.valueKmh)
             }
-            assertNotNull(national.pictogram(if (country == "FR") "B31" else "no:end"))
+            val endClass = if (country == "FR") "B31" else "no:end"
+            assertNotNull(country, baseline.pictogram(endClass))
+            assertEquals(country, endClass in actualLabels, national.pictogram(endClass) != null)
             assertNull(national.pictogram("maxheight"))
             assertNull(national.pictogram("maxspeed:end"))
+        }
+    }
+
+    @Test fun bundledCoreMappingPreservesLiveMetadataAndProvidesBothGradeReferences() {
+        val root = listOf(File("../../shared/tsr"), File("../shared/tsr"), File("shared/tsr")).first(File::isDirectory)
+        for (country in listOf("BE", "CH", "DE", "FR", "NL")) {
+            val model = File(root, "prolix-${country.lowercase()}-class-catalog-v1.json").readText()
+            val mapping = File(root, "sign-mappings/$country.json").readText()
+            val previous = TrafficSignDisplayCatalog.decode(model, country)
+            val projected = TrafficSignDisplayCatalog.decode(
+                TrafficSignDisplayCatalog.coreProjection(model, mapping, documentation = false), country,
+            )
+            assertEquals(previous.checkpointSha256, projected.checkpointSha256)
+            assertEquals(previous.classLabels, projected.classLabels)
+            for (id in previous.classLabels) {
+                assertEquals("$country:$id", previous.pictogram(id), projected.pictogram(id))
+            }
+            if (country == "DE") {
+                val docs = TrafficSignDisplayCatalog.coreProjection(model, mapping, documentation = true)
+                assertTrue(docs.contains("national/DE/png/de-108-12.png"))
+                assertTrue(docs.contains("national/DE/png/de-110-12.png"))
+                assertNull(projected.pictogram("hazard:incline"))
+                assertNull(projected.pictogram("maxspeed:25"))
+            }
         }
     }
 
@@ -38,7 +97,7 @@ class TrafficSignDisplayTests {
         .map { File(it, TrafficSignDisplayCatalog.ASSET_PATH) }.first(File::isFile)
         .readText().let(TrafficSignDisplayCatalog::decode)
 
-    @Test fun latestOtherSignReplacesPreviousWhileEmptyFrameRetainsAndSpeedOrUnmappedClears() {
+    @Test fun latestOtherSignReplacesPreviousWhileEmptyAndNumericFramesRetain() {
         val yield = observe("give_way")
         val stop = observe("stop")
         val first = TrafficSignDisplayPolicy.next(null, yield, catalog)
@@ -46,25 +105,26 @@ class TrafficSignDisplayTests {
         assertEquals(first, TrafficSignDisplayPolicy.next(first, null, catalog))
         val second = TrafficSignDisplayPolicy.next(first, stop, catalog)
         assertEquals("stop", second?.classId)
-        assertNull(TrafficSignDisplayPolicy.next(second, observe("other"), catalog))
-        assertNull(TrafficSignDisplayPolicy.next(second, observe("maxspeed:30", TrafficSignSemantic(TrafficSignSemanticKind.MAXIMUM_SPEED, 30)), catalog))
-        assertNull(TrafficSignDisplayPolicy.next(second, observe("no:end"), catalog))
-        assertNull(TrafficSignDisplayPolicy.next(second, observe("motorway:end"), catalog))
+        assertEquals(second, TrafficSignDisplayPolicy.next(second, observe("other"), catalog))
+        assertEquals(second, TrafficSignDisplayPolicy.next(second, observe("arrow_through"), catalog))
+        assertEquals(second,TrafficSignDisplayPolicy.next(second, observe("maxspeed:30", TrafficSignSemantic(TrafficSignSemanticKind.MAXIMUM_SPEED, 30)), catalog))
+        assertEquals(second,TrafficSignDisplayPolicy.next(second, observe("no:end"), catalog))
+        assertEquals(second,TrafficSignDisplayPolicy.next(second, observe("motorway:end"), catalog))
         assertNull(catalog.pictogram("DE:310")) // Reference artwork cannot invent a classifier class.
         val pedestrianCrossing = requireNotNull(catalog.pictogram("pedestrian_crossing"))
         assertEquals("pedestrian_crossing", pedestrianCrossing.classId)
-        assertEquals("tsr/sign-pictograms/png/de-350.png", pedestrianCrossing.imagePath)
+        assertEquals("tsr/sign-pictograms/national/DE/png/de-350.png", pedestrianCrossing.imagePath)
         assertEquals("pedestrian_crossing", TrafficSignDisplayPolicy.next(second, observe("pedestrian_crossing"), catalog)?.classId)
         val school = requireNotNull(catalog.pictogram("hazard:school"))
         assertEquals("Kinder", school.labels["de"])
-        assertEquals("tsr/sign-pictograms/png/de-136-10.png", school.imagePath)
+        assertEquals("tsr/sign-pictograms/national/DE/png/de-136-10.png", school.imagePath)
         assertEquals("hazard:school", TrafficSignDisplayPolicy.next(second, observe("hazard:school"), catalog)?.classId)
         val bicycle = requireNotNull(catalog.pictogram("hazard:bicycle"))
-        assertEquals("tsr/sign-pictograms/png/de-138-10.png", bicycle.imagePath)
+        assertEquals("tsr/sign-pictograms/national/DE/png/de-138-10.png", bicycle.imagePath)
         val wildAnimals = requireNotNull(catalog.pictogram("hazard:wild_animals"))
-        assertEquals("tsr/sign-pictograms/png/de-142-10.png", wildAnimals.imagePath)
+        assertEquals("tsr/sign-pictograms/national/DE/png/de-142-10.png", wildAnimals.imagePath)
         val wind = requireNotNull(catalog.pictogram("hazard:wind"))
-        assertEquals("tsr/sign-pictograms/png/de-117-10.png", wind.imagePath)
+        assertEquals("tsr/sign-pictograms/national/DE/png/de-117-10.png", wind.imagePath)
         for (classId in listOf("hazard:bicycle", "hazard:wild_animals", "hazard:wind")) {
             assertNotNull(catalog.pictogram(classId))
             assertEquals(classId, TrafficSignDisplayPolicy.next(second, observe(classId), catalog)?.classId)
@@ -86,6 +146,23 @@ class TrafficSignDisplayTests {
         assertNull(TrafficSignDisplayPolicy.accepted(listOf(TrafficSignDetection(stop.copy(classifierRawScore = 2.0)))))
         assertNull(TrafficSignDisplayPolicy.accepted(listOf(TrafficSignDetection(stop.copy(rawScore = 2.0)))))
         assertThrows(IllegalArgumentException::class.java) { NormalizedTrafficSignBoundingBox(0.9, 0.2, 0.5, 0.2) }
+    }
+
+    @Test fun presentationPrefersValidSecondaryAndRetainsNumericAndEndFallbacks() {
+        val numeric = candidate("maxspeed:60", TrafficSignSemantic(TrafficSignSemanticKind.MAXIMUM_SPEED, 60, "km/h"))
+            .copy(rawScore = .99, classifierRawScore = .99)
+        val school = candidate("hazard:school").copy(rawScore = .94, classifierRawScore = .94)
+        val detections = listOf(TrafficSignDetection(numeric), TrafficSignDetection(school))
+        assertEquals(numeric, TrafficSignDisplayPolicy.accepted(detections))
+        val chosen = TrafficSignDisplayPolicy.accepted(detections, preferSecondary = true)
+        assertEquals(school, chosen)
+        assertEquals("hazard:school", TrafficSignDisplayPolicy.next(null,
+            TrafficSignDisplayObservation(requireNotNull(chosen), 1, "drive-test"), catalog)?.classId)
+        assertEquals(numeric, TrafficSignDisplayPolicy.accepted(listOf(TrafficSignDetection(numeric)), preferSecondary = true))
+        val end = candidate("maxspeed:end", TrafficSignSemantic(TrafficSignSemanticKind.MAXIMUM_SPEED_END))
+        assertEquals(end, TrafficSignDisplayPolicy.accepted(listOf(TrafficSignDetection(end)), preferSecondary = true))
+        assertEquals(numeric, TrafficSignDisplayPolicy.accepted(listOf(TrafficSignDetection(numeric),
+            TrafficSignDetection(school.copy(classifierRawScore = .89))), preferSecondary = true))
     }
 
     @Test fun explicitNumberedEndsAndCityAliasesNormalizeWithoutTurning281IntoSpeedEnd() {
@@ -122,6 +199,15 @@ class TrafficSignDisplayTests {
         assertEquals("stop", changed.lastTrafficSignPictogram?.classId)
         assertEquals("stop", state.withCurrentTrafficSignDisplayGeneration(4, 5).lastTrafficSignPictogram?.classId)
         assertEquals(5L, changed.trafficSignGeneration)
+    }
+
+    @Test fun appliedBoundaryInvalidationKeepsLateFramesFromRestoringOldSecondary() {
+        val gate=TrafficSignDisplayDeliveryGate()
+        val at=Instant.parse("2026-10-21T12:00:00Z")
+        assertTrue(gate.accept(observe("stop").copy(capturedAtUtc=at),1,"drive-test"))
+        gate.invalidate(at.plusSeconds(2))
+        assertFalse(gate.accept(observe("stop").copy(capturedAtUtc=at.plusSeconds(1)),1,"drive-test"))
+        assertTrue(gate.accept(observe("give_way").copy(capturedAtUtc=at.plusSeconds(3)),1,"drive-test"))
     }
 
     private fun observe(id: String, semantic: TrafficSignSemantic = TrafficSignSemantic(TrafficSignSemanticKind.UNKNOWN)) =

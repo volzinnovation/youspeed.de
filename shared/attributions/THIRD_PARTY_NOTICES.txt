@@ -38,6 +38,24 @@ Changes: Extract boundaries converted into the offline region catalog; source UR
 
 ================================================================================
 
+Baden-Württemberg reported roadworks (BEMaS)
+Verkehrsministerium Baden-Württemberg, BEMaS, via MobiData BW
+dl-de/by-2-0
+Source: https://mobidata-bw.de/dataset/baustelleninformationen-baden-wurttemberg
+Licence / legal basis: https://www.govdata.de/dl-de/by-2-0
+Changes: Reported roadworks normalized and spatially filtered by YouSpeed. Where independently source-verified, reversed coordinates are corrected. Publisher reports do not verify physical signs or change speed limits. Coverage is partial and may be delayed.
+
+================================================================================
+
+Mapillary traffic signs (Baden-Württemberg test bundle)
+Mapillary contributors via Mapillary
+Mapillary Terms of Use
+Source: https://www.mapillary.com/
+Licence / legal basis: https://www.mapillary.com/terms
+Changes: Detected traffic signs were clipped to the test bundle's evaluation area and matched to shared German pictograms for display. These records do not supply speed or settlement rules.
+
+================================================================================
+
 German traffic-sign image selection
 Wikimedia Commons image contributors; Wikipedia editors (reference page)
 Individual images: public domain as declared on their Commons pages
@@ -62,6 +80,24 @@ Public domain (Commons PD-GermanGov / PD-VzKat)
 Source: https://commons.wikimedia.org/w/index.php?curid=61869818&oldid=1165662360
 Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
 Changes: Existing iPhone SVG and Android VectorDrawable adaptation. Separate from the 111 shared TSR pictograms.
+
+================================================================================
+
+StreetShots D4 traffic-sign detector
+StreetShots contributors; Ultralytics YOLO26n
+Mixed-source lineage; see the pinned model definition and Ultralytics notices
+Source: https://huggingface.co/loffenauer/streetshots/tree/46738930baa38f0754515758047a09e6e28688ee/detector/d4
+Licence / legal basis: https://huggingface.co/loffenauer/streetshots/blob/46738930baa38f0754515758047a09e6e28688ee/detector/d4/definition.json
+Changes: Bundled in Germany as native Core ML and LiteRT exports. The pack records checkpoint, export and evaluation provenance.
+
+================================================================================
+
+StreetShots S1 German traffic-sign classifier
+StreetShots contributors; Torchvision MobileNetV3-Small; see the model card for training-data credits
+Mixed-source lineage; Torchvision BSD-3-Clause notice included offline
+Source: https://huggingface.co/loffenauer/streetshots/blob/46738930baa38f0754515758047a09e6e28688ee/classificator/s1/DE/README.md
+Licence / legal basis: https://huggingface.co/loffenauer/streetshots/blob/46738930baa38f0754515758047a09e6e28688ee/classificator/s1/DE/README.md#sources-and-attribution
+Changes: Bundled in Germany as native Core ML and LiteRT exports. The pack records checkpoint, training and evaluation provenance.
 
 ================================================================================
 
@@ -2254,7 +2290,529 @@ Nach den amtlichen Vorgaben von 1992 digital umgesetzt durch: Mediatus; Straßen
 Public domain · German official work; § 5(1) UrhG (Commons PD-GermanGov / PD-German road signs)
 Source: https://commons.wikimedia.org/w/index.php?curid=989006&oldid=1091385473
 Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
-Changes: Unmodified original SVG; Original SVG rasterized locally to fit 256 × 256 pixels, aspect ratio preserved, metadata stripped.
+Changes: Unmodified original SVG; rasterized locally with ImageMagick 7.1.2-31 to fit 256 × 256 pixels, aspect ratio preserved, metadata stripped. Regenerated on 2026-10-21 to correct missing white face and outline from the previous rendering; only the exterior remains transparent.
+
+================================================================================
+
+DE:101-15 · Zeichen 101-15 - Steinschlag, StVO 2017.svg
+Nach den amtlichen Vorgaben digital umgesetzt durch:  Mediatus; Straßenverkehrs-Ordnung, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-German road signs)
+Source: https://commons.wikimedia.org/w/index.php?curid=61810796&oldid=1189189506
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels with transparent exterior, aspect ratio preserved, metadata stripped.
+
+================================================================================
+
+DE:156-10 · Zeichen 156-10 - Bahnübergang mit dreistreifiger Bake, StVO 2013.svg
+digital interpretiert und umgesetzt durch  Mediatus; Verordnung zur Neufassung der Straßenverkehrs-Ordnung (StVO), Bundesgesetzblatt Teil I, 2013, Nr. 12 vom 12.03.2013
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-German road signs)
+Source: https://commons.wikimedia.org/w/index.php?curid=58524665&oldid=714313812
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels with transparent exterior, aspect ratio preserved, metadata stripped.
+
+================================================================================
+
+DE:223.1-50 · Zeichen 223.1-50 - Seitenstreifen befahren, 2 Fahrstreifen u. Seitenstreifen, StVO 2017.svg
+Nach den amtlichen Vorgaben digital umgesetzt durch:  Mediatus; Straßenverkehrs-Ordnung, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-German road signs)
+Source: https://commons.wikimedia.org/w/index.php?curid=61867042&oldid=906770502
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels with transparent exterior, aspect ratio preserved, metadata stripped.
+
+================================================================================
+
+DE:325.1 · Zeichen 325.1 - Beginn eines verkehrsberuhigten Bereichs, StVO 2009.svg
+vectorized by; Own work
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-German road signs)
+Source: https://commons.wikimedia.org/w/index.php?curid=997980&oldid=1188268302
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels with transparent exterior, aspect ratio preserved, metadata stripped.
+
+================================================================================
+
+DE:325.2 · Zeichen 325.2 - Ende eines verkehrsberuhigten Bereichs, StVO 2009.svg
+erstes Hochladen einer Datei durch:  Andreas 06 ; eine im Jahr 2017 nach dem Verkehrsblatt interpretierte und digital umgesetzte neue Datei entstand durch  Mediatus; Image taken from the  de:Straßenverkehrsordnung  (German Road Regulations) as published by the  de:Bundesministerium für Verkehr, Bau- und Wohnungswesen  (German  Federal Ministry of Traffic, Building and Housing )
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-German road signs)
+Source: https://commons.wikimedia.org/w/index.php?curid=998015&oldid=1080972552
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels with transparent exterior, aspect ratio preserved, metadata stripped.
+
+================================================================================
+
+DE:460-20 · Zeichen 460-20 - Bedarfsumleitung, rechtsweisend (900x600), StVO 1992.svg
+nach den Vorgaben 2017 korrekt interpretiert und digital umgesetzt durch  Mediatus; siehe oben!
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-German road signs)
+Source: https://commons.wikimedia.org/w/index.php?curid=62668297&oldid=714314630
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels with transparent exterior, aspect ratio preserved, metadata stripped.
+
+================================================================================
+
+DE:224 · Zeichen 224.svg
+San Andreas; San Andreas, authentische Farbvorgaben nach dem offiziellen digitalen RAL-Farbfächer durch  Mediatus
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-German road signs)
+Source: https://commons.wikimedia.org/w/index.php?curid=508281&oldid=777388865
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels with transparent exterior, aspect ratio preserved, metadata stripped.
+
+================================================================================
+
+DE:274-90 · Zeichen 274-90 - Zulässige Höchstgeschwindigkeit, StVO 2017.svg
+Nach den amtlichen Vorgaben digital umgesetzt durch:  Mediatus; Straßenverkehrs-Ordnung, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-German road signs)
+Source: https://commons.wikimedia.org/w/index.php?curid=110757925&oldid=906770490
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels with transparent exterior, aspect ratio preserved, metadata stripped.
+
+================================================================================
+
+DE:625-20 · Zeichen 625-20 - Richtungstafel in Kurven (Aufstellung links), 500x500; StVO 1992.svg
+Mediatus (vectorized according to official specifications; author recovered from pinned source-page wikitext); Bundesverkehrsministerium
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=65179832&oldid=939023114
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels with transparent exterior, aspect ratio preserved, metadata stripped.
+
+================================================================================
+
+DE:220-10 · Zeichen 220-10 - Einbahnstraße, linksweisend, StVO 2017.svg
+Nach den amtlichen Vorgaben digital umgesetzt durch: Mediatus; Straßenverkehrs-Ordnung, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=61865592&oldid=882156021
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:220-20 · Zeichen 220-20 - Einbahnstraße, rechtsweisend, StVO 2017.svg
+Nach den amtlichen Vorgaben digital umgesetzt durch: Mediatus; Straßenverkehrs-Ordnung, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=61865450&oldid=882156037
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:241-30 · Zeichen 241-30 - getrennter Rad- und Fußweg, StVO 1992.svg
+Bundesministerium für Verkehr, Bau- und Wohnungswesen; Image taken from the de:Straßenverkehrs-Ordnung (German Road Regulations) as published by the de:Bundesministerium für Verkehr, Bau- und Wohnungswesen (German Federal Ministry of Traffic, Building and Housing ) at Straßenverkehrs-Ordnung . 2006-07-29T03:03:21 file uploaded by Andreas 06 ( talk · contribs ) 2013-08-17T13:28:23 new version by Mediatus ( talk · contribs )
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=995775&oldid=913532557
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:241-31 · Zeichen 241-31 - getrennter Fuß- und Radweg, StVO 1992.svg
+interpretiert und digital umgezeichnet durch Mediatus; Straßenverkehrs-Ordnung 1992, Verkehrsblatt, DIN-Normen
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=47918507&oldid=956042684
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:262-5,5 · Zeichen 262-5,5 - Verbot für Fahrzeuge über angegebene tatsächliche Masse, StVO 2017.svg
+Nach den amtlichen Vorgaben digital umgesetzt durch: Mediatus; Straßenverkehrs-Ordnung, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=61891439&oldid=875524664
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:263-8 · Zeichen 263-8 - Verbot für Fahrzeuge über angegebene tatsächliche Achslast, StVO 2017.svg
+Nach den amtlichen Vorgaben digital umgesetzt durch: Mediatus; Straßenverkehrs-Ordnung, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=61891680&oldid=903915902
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:264-2 · Zeichen 264-2 - Verbot für Fahrzeuge über angegebene tatsächliche Breite, StVO 2017.svg
+vectorized by; Straßenverkehrs-Ordnung, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=61975707&oldid=1054023445
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:264-2,3 · Zeichen 264-2,3 - Verbot für Fahrzeuge über angegebene tatsächliche Breite, StVO 2017.svg
+vectorized by; Straßenverkehrs-Ordnung, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=62057361&oldid=906770521
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:265-3,8 · Zeichen 265-3,8 - Verbot für Fahrzeuge über angegebene tatsächliche Höhe, StVO 2017.svg
+vectorized by; Straßenverkehrs-Ordnung, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=61994373&oldid=1104141626
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:266-10 · Zeichen 266-10 - Verbot für Fahrzeuge über angegebene tatsächliche Länge, StVO 2017.svg
+vectorized by; Straßenverkehrs-Ordnung, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=61994011&oldid=1159360396
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:273-70 · Zeichen 273-70 - Verbot des Unterschreitens des angegebenen Mindestabstandes, StVO 2017.svg
+Nach den amtlichen Vorgaben digital umgesetzt durch: Mediatus; Straßenverkehrs-Ordnung, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=61891816&oldid=966306980
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:315-50 · Zeichen 315-50 - Parken halb auf Gehwegen in Fahrtrichtung links, StVO 1992.svg
+vectorized by; Straßenverkehrs-Ordnung, RAL-Farbtafel, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=48023898&oldid=937580235
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:315-51 · Zeichen 315-51 - Parken auf Gehwegen halb in Fahrtrichtung links, Anfang, StVO 2013.svg
+vectorized by; Straßenverkehrs-Ordnung, RAL-Farbtafel, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=74248000&oldid=1235230661
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:315-52 · Zeichen 315-52 - Parken auf Gehwegen halb in Fahrtrichtung links, Ende, StVO 2013.svg
+vectorized by; Straßenverkehrs-Ordnung, RAL-Farbtafel, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=74247771&oldid=906770351
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:315-53 · Zeichen 315-53 - Parken halb auf Gehwegen in Fahrtrichtung links (Mitte), StVO 1992.svg
+vectorized by; Straßenverkehrs-Ordnung, RAL-Farbtafel, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=80923703&oldid=1223328070
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:315-55 · Zeichen 315-55 - Parken halb auf Gehwegen in Fahrtrichtung rechts, StVO 2013.svg
+; Straßenverkehrs-Ordnung and Verkehrszeichenkatalog
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=1005201&oldid=666735236
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:315-56 · Zeichen 315-56 - Parken halb auf Gehwegen in Fahrtrichtung rechts (Anfang), StVO 1992.svg
+vectorized by; Straßenverkehrs-Ordnung, RAL-Farbtafel, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=74260683&oldid=1178284385
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:315-57 · Zeichen 315-57 - Parken halb auf Gehwegen in Fahrtrichtung rechts (Ende), StVO 1992.svg
+vectorized by; Straßenverkehrs-Ordnung, RAL-Farbtafel, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=74260920&oldid=1136129018
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:315-58 · Zeichen 315-58 - Parken halb auf Gehwegen in Fahrtrichtung rechts (Mitte).svg
+vectorized by; Straßenverkehrs-Ordnung, RAL-Farbtafel, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=80924004&oldid=906770002
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:315-60 · Zeichen 315-60 - Parken ganz auf Gehwegen in Fahrtrichtung links, StVO 1992.svg
+vectorized by; Straßenverkehrs-Ordnung, RAL-Farbtafel, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=48022603&oldid=1173407978
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:315-61 · Zeichen 315-61 - Parken auf Gehwegen ganz in Fahrtrichtung links, Anfang, StVO 2013.svg
+vectorized by; Straßenverkehrs-Ordnung, RAL-Farbtafel, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=74274356&oldid=1253549834
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:315-62 · Zeichen 315-62 - Parken auf Gehwegen ganz in Fahrtrichtung links, Ende, StVO 2013.svg
+vectorized by; Straßenverkehrs-Ordnung, RAL-Farbtafel, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=74274489&oldid=1253550047
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:315-63 · Zeichen 315-63 - Parken ganz auf Gehwegen in Fahrtrichtung links (Mitte), StVO 1992.svg
+vectorized by; Straßenverkehrs-Ordnung, RAL-Farbtafel, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=80924108&oldid=906769956
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:315-65 · Zeichen 315-65 - Parken ganz auf Gehwegen in Fahrtrichtung rechts, StVO 1992.svg
+vectorized by; Straßenverkehrs-Ordnung, RAL-Farbtafel, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=48022927&oldid=906769980
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:315-66 · Zeichen 315-66 - Parken ganz auf Gehwegen in Fahrtrichtung rechts (Anfang), StVO 1992.svg
+vectorized by; Straßenverkehrs-Ordnung, RAL-Farbtafel, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=74373112&oldid=1253550229
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:315-67 · Zeichen 315-67 - Parken ganz auf Gehwegen in Fahrtrichtung rechts (Ende), StVO 1992.svg
+vectorized by; Straßenverkehrs-Ordnung, RAL-Farbtafel, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=74372991&oldid=1253548500
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:315-68 · Zeichen 315-68 - Parken ganz auf Gehwegen in Fahrtrichtung rechts (Mitte), StVO 1992.svg
+vectorized by; Straßenverkehrs-Ordnung, RAL-Farbtafel, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=80924201&oldid=1174249289
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:315-70 · Zeichen 315-70 - Parken halb auf Gehwegen quer zur Fahrtrichtung links, StVO 1992.svg
+vectorized by; Straßenverkehrs-Ordnung, RAL-Farbtafel, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=48022766&oldid=906769971
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:315-71 · Zeichen 315-71 - Parken halb auf Gehwegen quer zur Fahrtrichtung links (Anfang), StVO 1992.svg
+vectorized by; Straßenverkehrs-Ordnung, RAL-Farbtafel, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=79841676&oldid=906769995
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:315-72 · Zeichen 315-72 - Parken halb auf Gehwegen quer zur Fahrtrichtung links (Ende), StVO 1992.svg
+vectorized by; Straßenverkehrs-Ordnung, RAL-Farbtafel, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=79841766&oldid=939271806
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:315-73 · Zeichen 315-73 - Parken halb auf Gehwegen quer zur Fahrtrichtung links (Mitte), StVO 1992.svg
+vectorized by; Straßenverkehrs-Ordnung, RAL-Farbtafel, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=80924303&oldid=1253027057
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:315-75 · Zeichen 315-75 - Parken halb auf Gehwegen quer zur Fahrtrichtung rechts, StVO 1992.svg
+vectorized by; Straßenverkehrs-Ordnung, RAL-Farbtafel, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=48022836&oldid=910958985
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:315-76 · Zeichen 315-76 - Parken halb auf Gehwegen quer zur Fahrtrichtung rechts (Anfang), StVO 1992.svg
+vectorized by; Straßenverkehrs-Ordnung, RAL-Farbtafel, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=79841870&oldid=906769958
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:315-77 · Zeichen 315-77 - Parken halb auf Gehwegen quer zur Fahrtrichtung rechts (Ende), StVO 1992.svg
+vectorized by; Straßenverkehrs-Ordnung, RAL-Farbtafel, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=79841901&oldid=1253549001
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:315-78 · Zeichen 315-78 - Parken halb auf Gehwegen quer zur Fahrtrichtung rechts (Mitte), StVO 1992.svg
+vectorized by; Straßenverkehrs-Ordnung, RAL-Farbtafel, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=80924387&oldid=978576442
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:315-81 · Zeichen 315-81 - Parken ganz auf Gehwegen quer zur Fahrtrichtung links (Anfang), StVO 1992.svg
+vectorized by; Straßenverkehrs-Ordnung, RAL-Farbtafel, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=79841974&oldid=898621611
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:315-82 · Zeichen 315-82 - Parken ganz auf Gehwegen quer zur Fahrtrichtung links (Ende), StVO 1992.svg
+vectorized by; Straßenverkehrs-Ordnung, RAL-Farbtafel, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=79842040&oldid=906769955
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:315-86 · Zeichen 315-86 - Parken ganz auf Gehwegen quer zur Fahrtrichtung rechts (Anfang), StVO 1992.svg
+vectorized by; Straßenverkehrs-Ordnung, RAL-Farbtafel, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=79814932&oldid=1029126112
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:315-87 · Zeichen 315-87 - Parken ganz auf Gehwegen quer zur Fahrtrichtung rechts (Ende), StVO 1992.svg
+vectorized by; Straßenverkehrs-Ordnung, RAL-Farbtafel, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=79826432&oldid=935384561
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:357-50 · Zeichen 357-50 - Durchlässige Sackgasse für Fußgänger und Radverkehr, StVO 2009.svg
+vectorized by; Straßenverkehrs-Ordnung, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=16540593&oldid=1185471583
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:357-51 · Zeichen 357-51 - Sackgasse; für Fußgänger durchlässige Sackgasse, StVO 2009.svg
+Germany's Federal Ministry of Transport; Images taken from the Straßenverkehrs-Ordnung (StVO) (German Road Regulations)
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=16540743&oldid=906769993
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:357-52 · Zeichen 357-52 - Sackgasse; für Radverkehr durchlässige Sackgasse, StVO 2009.svg
+vectorized by; Straßenverkehrs-Ordnung, DIN-Normen und Verkehrsblatt
+Public domain · German official-work rendition; § 5(1) UrhG (Commons PD-GermanGov / PD-VzKat)
+Source: https://commons.wikimedia.org/w/index.php?curid=62382467&oldid=1201661855
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; locally rasterized to fit 256 × 256 pixels, preserving aspect ratio and transparency, metadata stripped.
+
+================================================================================
+
+DE:101-11 · Zeichen 101-11 - Fußgängerüberweg, StVO 2017.svg
+Mediatus; https://www.bmv.de/SharedDocs/DE/Anlage/Gesetze/Gesetze-20/zwoelfte-allgemeine-vwv-zur-aenderung-vwv-stvo.pdf?__blob=publicationFile
+Public domain · German official-work rendition; § 5(1) UrhG
+Source: https://commons.wikimedia.org/wiki/Special:PermanentLink/1038341267
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; rasterized to fit 256 × 256 pixels, preserving transparency.
+
+================================================================================
+
+DE:101-10 · Zeichen 101-10 - Flugbetrieb, Aufstellung rechts, StVO 2017.svg
+Vectorization: Mediatus (Nach den amtlichen Vorgaben digital umgesetzt); Verkehrszeichenkatalog, DIN-Normen und Verkehrsblatt
+Public domain · German official work; § 5(1) UrhG (Commons PD-GermanGov / PD-German road signs)
+Source: https://commons.wikimedia.org/w/index.php?title=File%3AZeichen+101-10+-+Flugbetrieb%2C+Aufstellung+rechts%2C+StVO+2017.svg&oldid=880660730
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; original SVG rasterized locally to fit 256 × 256 pixels, aspect ratio preserved, metadata stripped.
+
+================================================================================
+
+DE:101-12 · Zeichen 101-12 - Viehtrieb, StVO 2017.svg
+Vectorization: Mediatus (Nach den amtlichen Vorgaben digital umgesetzt); Verkehrszeichenkatalog, DIN-Normen und Verkehrsblatt
+Public domain · German official work; § 5(1) UrhG (Commons PD-GermanGov / PD-German road signs)
+Source: https://commons.wikimedia.org/w/index.php?title=File%3AZeichen+101-12+-+Viehtrieb%2C+StVO+2017.svg&oldid=971297931
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; original SVG rasterized locally to fit 256 × 256 pixels, aspect ratio preserved, metadata stripped.
+
+================================================================================
+
+DE:101-13 · Zeichen 101-13 - Reiter, StVO 2017.svg
+Vectorization: Mediatus (Nach den amtlichen Vorgaben digital umgesetzt); Verkehrszeichenkatalog, DIN-Normen und Verkehrsblatt
+Public domain · German official work; § 5(1) UrhG (Commons PD-GermanGov / PD-German road signs)
+Source: https://commons.wikimedia.org/w/index.php?title=File%3AZeichen+101-13+-+Reiter%2C+StVO+2017.svg&oldid=897501904
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; original SVG rasterized locally to fit 256 × 256 pixels, aspect ratio preserved, metadata stripped.
+
+================================================================================
+
+DE:110-12 · Zeichen 110-12 - Steigung, StVO 2017.svg
+Vectorization: Mediatus (Nach den amtlichen Vorgaben digital umgesetzt); Verkehrszeichenkatalog, DIN-Normen und Verkehrsblatt
+Public domain · German official work; § 5(1) UrhG (Commons PD-GermanGov / PD-German road signs)
+Source: https://commons.wikimedia.org/w/index.php?title=File%3AZeichen+110-12+-+Steigung%2C+StVO+2017.svg&oldid=877113280
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; original SVG rasterized locally to fit 256 × 256 pixels, aspect ratio preserved, metadata stripped.
+
+================================================================================
+
+DE:365-65 · Zeichen 365-65 - Ladestation für Elektrofahrzeuge, StVO 2014.svg
+Vectorization: Mediatus (Nach den amtlichen Vorgaben digital umgesetzt); Verkehrszeichenkatalog, DIN-Normen und Verkehrsblatt
+Public domain · German official work; § 5(1) UrhG (Commons PD-GermanGov / PD-German road signs)
+Source: https://commons.wikimedia.org/w/index.php?title=File%3AZeichen+365-65+-+Ladestation+f%C3%BCr+Elektrofahrzeuge%2C+StVO+2014.svg&oldid=1187111491
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; original SVG rasterized locally to fit 256 × 256 pixels, aspect ratio preserved, metadata stripped.
+
+================================================================================
+
+DE:365-67 · Zeichen 365-67 - Wohnmobilplatz, StVO 2017.svg
+Vectorization: Mediatus (Nach den amtlichen Vorgaben digital umgesetzt); Verkehrszeichenkatalog, DIN-Normen und Verkehrsblatt
+Public domain · German official work; § 5(1) UrhG (Commons PD-GermanGov / PD-German road signs)
+Source: https://commons.wikimedia.org/w/index.php?title=File%3AZeichen+365-67+-+Wohnmobilplatz%2C+StVO+2017.svg&oldid=906770404
+Licence / legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
+Changes: Unmodified original SVG; original SVG rasterized locally to fit 256 × 256 pixels, aspect ratio preserved, metadata stripped.
 
 ================================================================================
 
@@ -2265,6 +2823,17 @@ GERMAN TRAFFIC-SIGN PICTOGRAMS
 Source: Wikimedia Commons originals selected from the German sign plate:
 https://de.wikipedia.org/wiki/Bildtafel_der_Verkehrszeichen_in_der_Bundesrepublik_Deutschland_seit_2017
 Reviewed and retrieved: 2026-09-10.
+Six additional BW inventory reference variants retrieved: 2026-10-21;
+DE:101-15, DE:156-10, DE:223.1-50, DE:325.1, DE:325.2 and DE:460-20.
+Their individual source revisions and hashes are retained in national/DE/manifest.json.
+42 exact German inventory variants added 2026-11-11 from the same Commons
+source. This includes sidewalk parking (DE:315), actual mass and dimensions
+(DE:262–266), minimum distance (DE:273), one-way arrows (DE:220), separated
+paths (DE:241) and permeable dead ends (DE:357).
+
+Six official examples added 2026-11-26: DE:101-10, DE:101-12, DE:101-13,
+DE:110-12, DE:365-65 and DE:365-67. The source pages, federal catalogue
+pages and SVG/PNG hashes are recorded in national/DE/manifest.json.
 
 Each selected image is declared Public domain by its Commons file description,
 under German copyright law, § 5(1) UrhG, as an official-work traffic-sign image.
@@ -2272,17 +2841,25 @@ Attribution is not required according to the selected files' Commons metadata.
 Legal basis: https://www.gesetze-im-internet.de/urhg/__5.html
 
 The individual file pages, permanent page revisions, original download URLs,
-artists and source credits are recorded in manifest.json. We retain these
+artists and source credits are recorded in national/DE/manifest.json. We retain these
 credits voluntarily. Principal digitization contributors include Mediatus,
 Andreas 06 and D0ktorz; consult the manifest for each image's exact credit.
 
 Original SVG files are unchanged. PNGs were rasterized from those SVGs, with
 Commons PNG renditions used for the two renderer exceptions recorded in the
 manifest, and fitted within 256 by 256 pixels, preserving proportions and transparency.
-Image metadata was stripped. Original and rendition hashes are in manifest.json.
+Image metadata was stripped. Original and rendition hashes are in national/DE/manifest.json.
 
 The licenses of the models, datasets, software and Wikipedia article text are
 separate from the image status stated here. No endorsement is implied.
+
+The Inspector reference schematic de-262.png represents an unknown weight
+limit. Its editable artwork is national/DE/sources/de-262.svg. It is outside the
+official mobile sign-artwork catalog.
+
+Survey’s synthetic 25 km/h illustration uses Mediatus’s official Zeichen 274-20
+face and digit 2 along with the digit 5 from Zeichen 274-5. The SVG and PNG live
+in national/DE and are identified and hashed in survey-class-artwork-v1.json.
 
 ================================================================================
 
@@ -2462,6 +3039,37 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+2026-11-09 additions for the expanded DE candidate vocabulary:
+- DE:224: https://commons.wikimedia.org/wiki/File:Zeichen_224.svg
+  SanAndreas; authentic RAL colours by Mediatus.
+- DE:274-90: https://commons.wikimedia.org/wiki/File:Zeichen_274-90_-_Zul%C3%A4ssige_H%C3%B6chstgeschwindigkeit,_StVO_2017.svg
+  Mediatus.
+Both are public-domain German official-work renditions (§ 5(1) UrhG).
+Original SVG bytes are unmodified; PNG conversion uses ImageMagick 7.1.2-31.
+Full source revision, upload, authorship and byte hashes are in national/DE/manifest.json.
+No generic supplementary-plate artwork is supplied: a specific plate would
+incorrectly imply content that this visual-family classifier cannot establish.
+
+2026-11-09 requested exact curve-board reference:
+- DE:625-20: https://commons.wikimedia.org/wiki/File:Zeichen_625-20_-_Richtungstafel_in_Kurven_(Aufstellung_links),_500x500;_StVO_1992.svg
+  Mediatus, vectorized after official Bundesverkehrsministerium specifications.
+  Public domain: PD-GermanGov / PD-VzKat, § 5(1) UrhG.
+  Unmodified SVG; transparent PNG conversion with ImageMagick 7.1.2-31.
+  Current official meaning: right-pointing curve direction board, 500 × 500 mm.
+  The historical filename describes left-side placement, not arrow direction.
+
+SYNSET SIGNSET GERMANY DISPLAY EXAMPLES
+
+The images named png/synset-*.png are adapted from Synset Signset Germany
+© 2024 Fraunhofer IOSB, Fraunhofer IPA and Karlsruhe Institute of Technology.
+Authors: Anne Sielemann, Lena Loercher, Max-Lion Schumacher, Stefan Wolf,
+Masoud Roschani, Jens Ziehn and Juergen Beyerer.
+Source: https://synset.de/datasets/synset-signset-ger/
+License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Included source IDs: 56, 60, 62, 64, 66, 89, 92, 157, 170, 180, 198, 199, 209.
+Individual image URLs are recorded in source-crosswalk-v1.json under synset.DE.
+Images were cropped to their visible bounds, resized and saved as transparent PNGs.
 
 
 ================================================================================
@@ -4987,6 +5595,41 @@ Python ai_edge_litert 1.3.0 recorded in the Android export report. The separatel
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
+
+
+================================================================================
+
+StreetShots S1 classifier: Torchvision copyright and BSD 3-Clause License
+
+BSD 3-Clause License
+
+Copyright (c) Soumith Chintala 2016,
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+* Neither the name of the copyright holder nor the names of its
+  contributors may be used to endorse or promote products derived from
+  this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
 ================================================================================

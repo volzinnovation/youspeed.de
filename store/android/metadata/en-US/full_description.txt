@@ -1,5 +1,7 @@
 Drive safely. Give your car a driving companion.
 
+New in 1.5: Keep an optional, private trip journal on your phone. Compact offline maps use less storage. German traffic-sign recognition has been updated. See upcoming speed limits where map data is available. Find data and licence details in Info.
+
 YouSpeed turns your smartphone into a driver assistance system for any car, whatever its age. Keep speed limits in view, hear alerts and record your drives. No built-in vehicle system required.
 
 SEE THE SIGNS. KEEP YOUR ATTENTION ON THE ROAD.
@@ -15,7 +17,7 @@ READY BEYOND MOBILE COVERAGE.
 Download maps before you go and use the speed display without an ongoing map connection. Maps and country advisory rules include Germany, France, Switzerland, Belgium and the Netherlands.
 
 MADE FOR YOUR CAR. BUILT AROUND YOUR PRIVACY.
-Core driving features need no account. No advertising or tracking SDKs. On supported devices and languages, correct speed limits by voice. Capture street photos and review them before choosing an optional Panoramax upload.
+Core driving features need no account. No advertising or tracking SDKs. Capture street photos and review them before choosing an optional Panoramax upload.
 
 Set up YouSpeed while parked. Camera recognition can miss or misinterpret signs; availability depends on the installed country model and device. Map coverage and penalty information vary by country. Traffic signs, traffic rules and official decisions remain authoritative. YouSpeed cannot guarantee the applicable speed limit or a legal outcome.
 

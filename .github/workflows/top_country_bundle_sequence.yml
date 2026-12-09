@@ -48,18 +48,210 @@ on:
         required: false
         default: ""
         type: string
+      packed_refresh:
+        description: "Build packed drafts. With full_refresh, rebuild fresh sources and pin them first."
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   actions: write
   contents: read
 
 concurrency:
-  group: top-country-delta-sequence
+  group: ${{ inputs.packed_refresh && format('packed-runtime-{0}', inputs.countries || 'all') || 'top-country-delta-sequence' }}
   cancel-in-progress: false
 
 jobs:
+  fresh-packed-plan:
+    if: ${{ inputs.full_refresh && inputs.packed_refresh }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      targets: ${{ steps.plan.outputs.targets }}
+      national_targets: ${{ steps.plan.outputs.national_targets }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        env:
+          TARGET_OVERRIDE: ${{ inputs.countries }}
+          VERSION_OVERRIDE: ${{ inputs.bundle_version }}
+        run: |
+          PYTHONPATH=scripts/map python3 - <<'PY'
+          import json
+          import os
+          from plan_full_bundle_refresh import resolve_version
+          from rebuild_packed_region import available_targets
+
+          available = available_targets()
+          requested = os.environ['TARGET_OVERRIDE'].strip()
+          targets = list(dict.fromkeys(value.strip() for value in requested.split(','))) if requested else available
+          if not targets or not set(targets) <= set(available):
+              raise ValueError('Select exact catalog region IDs')
+          targets.sort(key=lambda target: (target not in {'monaco', 'baden-wuerttemberg', 'germany', 'united-kingdom'}, target))
+          version = resolve_version(os.environ['VERSION_OVERRIDE'], os.environ['GITHUB_RUN_ID'],
+                                    os.environ['GITHUB_RUN_ATTEMPT']).lower()
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              print('targets=' + json.dumps(targets, separators=(',', ':')), file=output)
+              print('national_targets=' + json.dumps([target for target in targets if target in {'germany', 'united-kingdom'}]), file=output)
+              print('version=' + version, file=output)
+          print(f'{len(targets)} canonical regions for {version}')
+          PY
+
+  fresh-packed-region:
+    needs: fresh-packed-plan
+    if: ${{ inputs.full_refresh && inputs.packed_refresh }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        target: ${{ fromJson(needs.fresh-packed-plan.outputs.targets) }}
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PYTHONUNBUFFERED: "1"
+      TARGET: ${{ matrix.target }}
+      BUNDLE_VERSION: ${{ needs.fresh-packed-plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          docker image prune -af >/dev/null 2>&1 || true
+          df -h
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install build dependencies
+        run: python3 -m pip install -r scripts/map/requirements-sign-inventory.txt
+      - name: Rebuild and stage source and packed drafts
+        run: |
+          flags=()
+          if [[ "$TARGET" == germany || "$TARGET" == united-kingdom ]]; then
+            flags+=(--checkpoint-source mapdata/build/fresh-national-source)
+          fi
+          python3 scripts/map/rebuild_packed_region.py --target "$TARGET" --version "$BUNDLE_VERSION" \
+            --source-commit "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" "${flags[@]}"
+      - uses: actions/upload-artifact@v4
+        if: ${{ matrix.target == 'germany' || matrix.target == 'united-kingdom' }}
+        with:
+          name: fresh-national-source-${{ matrix.target }}
+          path: mapdata/build/fresh-national-source/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+          overwrite: true
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: fresh-packed-${{ matrix.target }}
+          path: mapdata/reports/full-refresh/${{ matrix.target }}/
+          if-no-files-found: warn
+          overwrite: true
+
+  fresh-packed-national-stage:
+    needs: [fresh-packed-plan, fresh-packed-region]
+    if: ${{ !cancelled() && inputs.full_refresh && inputs.packed_refresh && needs.fresh-packed-plan.outputs.national_targets != '[]' && needs.fresh-packed-plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJson(needs.fresh-packed-plan.outputs.national_targets) }}
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PYTHONUNBUFFERED: "1"
+      TARGET: ${{ matrix.target }}
+      BUNDLE_VERSION: ${{ needs.fresh-packed-plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          docker image prune -af >/dev/null 2>&1 || true
+          df -h
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install packed build dependencies
+        run: python3 -m pip install osmium==4.3.0
+      - uses: actions/download-artifact@v4
+        with:
+          name: fresh-national-source-${{ matrix.target }}
+          path: mapdata/build/fresh-national-source
+      - name: Verify checkpoint and stage source and packed drafts
+        run: |
+          python3 scripts/map/rebuild_packed_region.py --target "$TARGET" --version "$BUNDLE_VERSION" \
+            --source-commit "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" \
+            --resume-source mapdata/build/fresh-national-source
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: fresh-packed-${{ matrix.target }}
+          path: mapdata/reports/full-refresh/${{ matrix.target }}/
+          if-no-files-found: warn
+          overwrite: true
+
+  fresh-packed-sources:
+    needs: [fresh-packed-plan, fresh-packed-region, fresh-packed-national-stage]
+    if: ${{ !cancelled() && inputs.full_refresh && inputs.packed_refresh && needs.fresh-packed-region.result == 'success' && (needs.fresh-packed-national-stage.result == 'success' || needs.fresh-packed-national-stage.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fresh-packed-*
+          path: receipts
+      - name: Assemble pinned source plan
+        env:
+          TARGETS: ${{ needs.fresh-packed-plan.outputs.targets }}
+          BUNDLE_VERSION: ${{ needs.fresh-packed-plan.outputs.version }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          targets = json.loads(os.environ['TARGETS'])
+          version = os.environ['BUNDLE_VERSION']
+          bundles = []
+          for target in targets:
+              root = Path('receipts') / f'fresh-packed-{target}'
+              plan = json.loads((root / 'pinned-sources.json').read_text())
+              assert plan['version'] == version and not plan['failures']
+              for entry in plan['bundles']:
+                  label = entry['source_release_tag']
+                  result = json.loads((root / f'{label}-result.json').read_text())
+                  receipt = json.loads((root / f'{label}-github-verified.json').read_text())
+                  assert entry['region'] == target and entry['release_tag'] == receipt['release_tag'] == result['release_tag']
+                  assert receipt['all_asset_hashes_verified'] and not receipt['published']
+                  assert result['source_nodes']['source_pbf_sha256'] == entry['source_manifest_document']['source']['pbf_sha256']
+                  bundles.append(entry)
+          labels = {entry['source_release_tag'] for entry in bundles}
+          expected = set(targets) | ({'deu-v3-data-karlsruhe-latest'} if 'karlsruhe-regbez' in targets else set())
+          assert labels == expected and len(bundles) == len(expected)
+          filename = f'source-plan-{version}.json'
+          output = {'format': 'youspeed.v4.pinned-release-plan', 'schema_version': 1, 'repo': os.environ['GITHUB_REPOSITORY'],
+                    'version': version, 'bundles': sorted(bundles, key=lambda entry: entry['source_release_tag']), 'failures': []}
+          Path(filename).write_text(json.dumps(output, indent=2, sort_keys=True) + '\n')
+          print(f'{len(bundles)} verified source and packed generations')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fresh-packed-source-plan
+          path: source-plan-${{ needs.fresh-packed-plan.outputs.version }}.json
+          if-no-files-found: error
+
   dispatch:
-    if: ${{ !inputs.full_refresh }}
+    if: ${{ !inputs.full_refresh && !inputs.packed_refresh }}
     runs-on: ubuntu-latest
     timeout-minutes: 480
     env:
@@ -107,7 +299,7 @@ jobs:
           "${cmd[@]}"
 
   plan-refresh:
-    if: ${{ inputs.full_refresh }}
+    if: ${{ inputs.full_refresh && !inputs.packed_refresh }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -131,7 +323,7 @@ jobs:
 
   refresh-region:
     needs: plan-refresh
-    if: ${{ inputs.full_refresh }}
+    if: ${{ inputs.full_refresh && !inputs.packed_refresh }}
     runs-on: ubuntu-latest
     timeout-minutes: 360
     permissions:
@@ -162,7 +354,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install build dependencies
-        run: python3 -m pip install -r scripts/map/requirements-settlement.txt
+        run: python3 -m pip install -r scripts/map/requirements-sign-inventory.txt
       - name: Rebuild, validate and release full bundle
         run: |
           python3 scripts/map/rebuild_release_bundle.py \
@@ -176,5 +368,126 @@ jobs:
         with:
           name: bundle-refresh-${{ matrix.target }}-${{ github.sha }}
           path: mapdata/reports/full-refresh/${{ matrix.target }}/
+          if-no-files-found: warn
+          retention-days: 30
+
+  packed-plan:
+    if: ${{ inputs.packed_refresh && !inputs.full_refresh }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      targets: ${{ steps.plan.outputs.targets }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Select pinned packed source releases
+        id: plan
+        env:
+          TARGET_OVERRIDE: ${{ inputs.countries }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import re
+
+          plan = json.loads(Path("shared/packed-runtime/releases/source-plan-2026-10-27.json").read_text())
+          assert plan["format"] == "youspeed.v4.pinned-release-plan" and plan["schema_version"] == 1, "Unsupported pinned plan"
+          assert not plan["failures"] and len(plan["bundles"]) == 55, "Pinned source plan is incomplete"
+          entries = [entry for entry in plan["bundles"] if entry["region"] != "baden-wuerttemberg"]
+          targets = [entry["source_release_tag"] for entry in entries]
+          assert len(targets) == 54 and len(set(targets)) == len(targets), "Duplicate or missing packed targets"
+          assert all(re.fullmatch(r"[a-z0-9][a-z0-9._-]*", tag) for tag in targets), "Unsafe packed target"
+          assert all(isinstance(entry.get("source_manifest_document"), dict) for entry in entries), "Pinned manifest document missing"
+          override = os.environ.get("TARGET_OVERRIDE", "").strip()
+          if override:
+              selected = [value.strip() for value in override.split(",")]
+              assert all(selected) and len(set(selected)) == len(selected), "Use unique comma-separated source release tags"
+              assert set(selected) <= set(targets), "Unknown source release tag (full BW is built separately): " + ",".join(sorted(set(selected) - set(targets)))
+              targets = [tag for tag in targets if tag in selected]
+          assert targets, "No packed sources selected"
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write("targets=" + json.dumps(targets, separators=(",", ":")) + "\n")
+          print("Selected", len(targets), "pinned source releases; full BW is built separately")
+          PY
+
+  packed-build:
+    needs: packed-plan
+    if: ${{ inputs.packed_refresh && !inputs.full_refresh }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      contents: write
+    concurrency:
+      group: packed-bundle-${{ matrix.target }}
+      cancel-in-progress: false
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        target: ${{ fromJson(needs.packed-plan.outputs.targets) }}
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PYTHONUNBUFFERED: "1"
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          docker image prune -af >/dev/null 2>&1 || true
+          df -h
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install packed build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libzstd1
+          python3 -m pip install osmium==4.3.0
+      - name: Test packed release codecs, source fidelity and generic nodes
+        run: python3 -m unittest discover -s tests/map -p 'test_packed*.py' -v
+      - name: Build and verify pinned packed generation
+        run: |
+          set -euo pipefail
+          mkdir -p "mapdata/build/packed-rollout/$TARGET"
+          if [[ "$TARGET" == "deu-v3-data-karlsruhe-latest" ]]; then
+            python3 scripts/map/refresh_packed_alias.py \
+              --plan shared/packed-runtime/releases/source-plan-2026-10-27.json \
+              --workspace mapdata/build/packed-rollout \
+              --target "$TARGET" \
+              2>&1 | tee "mapdata/build/packed-rollout/$TARGET/build.log"
+          else
+            python3 scripts/map/build_packed_release.py \
+              --plan shared/packed-runtime/releases/source-plan-2026-10-27.json \
+              --workspace mapdata/build/packed-rollout \
+              --target "$TARGET" \
+              --published-source-only \
+              2>&1 | tee "mapdata/build/packed-rollout/$TARGET/build.log"
+          fi
+      - name: Stage verified draft release
+        run: |
+          set -euo pipefail
+          python3 scripts/map/publish_packed_release.py \
+            --result "mapdata/build/packed-rollout/$TARGET/result.json" \
+            --source-commit "$GITHUB_SHA" \
+            --repo "$GITHUB_REPOSITORY" \
+            2>&1 | tee -a "mapdata/build/packed-rollout/$TARGET/build.log"
+      - name: Retain small packed validation and draft receipts
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: packed-draft-${{ matrix.target }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            mapdata/build/packed-rollout/${{ matrix.target }}/result.json
+            mapdata/build/packed-rollout/${{ matrix.target }}/github-verified.json
+            mapdata/build/packed-rollout/${{ matrix.target }}/build.log
           if-no-files-found: warn
           retention-days: 30

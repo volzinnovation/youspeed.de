@@ -1,6 +1,39 @@
 import SwiftUI
 import UIKit
 
+enum AppVersionDisplay {
+    static var text: String {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"
+        return String(format: NSLocalizedString("app.version_build", comment: "App version and build number"), version, build)
+    }
+}
+
+struct BundleSyncProgressDetail: View {
+    let detail: String
+    let validationDeadline: Date?
+
+    var body: some View {
+        if let validationDeadline {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let remaining = validationDeadline.timeIntervalSince(context.date)
+                if remaining > 0 {
+                    let seconds = (remaining / 5).rounded(.up) * 5
+                    let duration = Duration.seconds(seconds).formatted(.units(allowed: [.minutes, .seconds], width: .abbreviated))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(detail)
+                        Text(String(format: NSLocalizedString("bundle.validation.remaining", comment: ""), duration))
+                    }
+                } else {
+                    Text("bundle.validation.longer")
+                }
+            }
+        } else {
+            Text(detail)
+        }
+    }
+}
+
 struct StartupView: View {
     @ObservedObject var viewModel: DriveSessionViewModel
 
@@ -13,6 +46,12 @@ struct StartupView: View {
                 Text("YouSpeed")
                     .font(.system(size: 42, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
+
+                Text(AppVersionDisplay.text)
+                    .font(.headline)
+                    .monospacedDigit()
+                    .foregroundStyle(.white.opacity(0.9))
+                    .accessibilityIdentifier("startup.appVersion")
 
                 Text("startup.loading_map_data")
                     .font(.system(size: 20, weight: .semibold, design: .rounded))
@@ -233,8 +272,12 @@ struct FirstUserWelcomeView: View {
                 }
                 if viewModel.isActiveBundleDownload(option) {
                     ProgressView(value: viewModel.activeBundleDownloadProgress(option))
-                    Text(viewModel.activeBundleDownloadBytesText(option)).font(.caption)
-                    Text(viewModel.syncProgressDetail).font(.caption).foregroundStyle(.secondary)
+                    if viewModel.syncProgressTotalBytes > 0 {
+                        Text(viewModel.activeBundleDownloadBytesText(option)).font(.caption)
+                    }
+                    BundleSyncProgressDetail(detail: viewModel.syncProgressDetail,
+                                             validationDeadline: viewModel.syncValidationDeadline)
+                        .font(.caption).foregroundStyle(.secondary)
                 } else {
                     RecordingSafeButton(LocalizedStringKey(viewModel.syncStatus == "sync_failed" ? "onboarding.map.retry" : "onboarding.map.download"), systemImage: "arrow.down.circle") {
                         viewModel.downloadSelectedBundle(option, firstLocationSetup: true)
@@ -270,6 +313,8 @@ struct FirstUserWelcomeView: View {
                 .buttonStyle(.borderedProminent).tint(.red)
             }
             Divider()
+            TripJournalSetupOption()
+            Divider()
             Toggle("settings.audio.voice_output", isOn: $viewModel.audioAlertsEnabled)
             Stepper(value: $viewModel.audioAlertThresholdKmh, in: 0...80) {
                 Text(String(format: NSLocalizedString("onboarding.driving.threshold", comment: ""), viewModel.audioAlertThresholdKmh))
@@ -302,7 +347,6 @@ struct FirstUserWelcomeView: View {
             }
             information("onboarding.sources.eye", icon: "eye")
             information("onboarding.sources.map", icon: "map")
-            information("onboarding.sources.voice", icon: "mic")
             information("onboarding.sources.camera", icon: "camera.viewfinder")
             Text("onboarding.sources.independent").font(.footnote).foregroundStyle(.secondary)
         }
@@ -316,7 +360,6 @@ struct FirstUserWelcomeView: View {
             information("onboarding.panoramax.review", icon: "photo.on.rectangle")
             information("onboarding.panoramax.selection", icon: "checkmark.circle")
             information("onboarding.panoramax.upload", icon: "arrow.up.circle")
-            screenshot("onboarding-photo-upload", caption: "onboarding.panoramax.account_screenshot")
             information("onboarding.panoramax.progress", icon: "arrow.clockwise")
             if !viewModel.onboardingHasPreciseLocation {
                 Text("onboarding.driving.permission").font(.footnote)
@@ -332,10 +375,13 @@ struct FirstUserWelcomeView: View {
 
     @ViewBuilder
     private func screenshot(_ name: String, caption: String) -> some View {
-        if let image = UIImage(named: name) {
+        let language = Bundle.main.preferredLocalizations.first ?? "en"
+        let localizedName = "\(name)-\(language)"
+        let localizedImage = UIImage(named: localizedName)
+        if let image = localizedImage ?? UIImage(named: name) {
             VStack(alignment: .leading, spacing: 10) {
                 RecordingSafeButton {
-                    enlargedScreenshot = OnboardingScreenshotSelection(name: name, caption: caption)
+                    enlargedScreenshot = OnboardingScreenshotSelection(name: localizedImage == nil ? name : localizedName, caption: caption)
                 } label: {
                     Image(uiImage: image)
                         .resizable().scaledToFit()
@@ -472,6 +518,10 @@ struct StartupLogReviewView: View {
                 ScrollView {
                     VStack(spacing: 20) {
                         Text("YouSpeed").font(.largeTitle.bold())
+                        Text(AppVersionDisplay.text)
+                            .font(.headline)
+                            .monospacedDigit()
+                            .accessibilityIdentifier("startup.appVersion")
                         switch viewModel.startupLogReviewState {
                         case .checking, .clearing:
                             ProgressView().tint(.red)

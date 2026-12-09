@@ -768,6 +768,10 @@ struct TrafficSignRestriction: Codable, Equatable, Hashable, Sendable {
     var isValid: Bool {
         !normalizedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
+
+    static func cargoPlate(in restrictions: [Self]) -> String? {
+        restrictions.first { $0.kind == .vehicle && ["DE:1052-30", "DE:1052-31"].contains($0.countrySignCode ?? "") }?.countrySignCode
+    }
 }
 
 struct TrafficSignDetection: Equatable, Sendable {
@@ -816,6 +820,17 @@ struct TrafficSignDetection: Equatable, Sendable {
         self.assemblyId = assemblyId
         self.conditionState = conditionState
         self.restrictions = restrictions
+    }
+
+    func addingCargoPlate(_ suffix: Int32) -> Self {
+        let restriction = TrafficSignRestriction(kind: .vehicle, normalizedValue: suffix == 31 ? "hazmat:water" : "hazmat",
+            rawText: nil, countrySignCode: "DE:1052-\(suffix)")
+        return Self(rawClassId: rawClassId, rawLabel: rawLabel, semantic: semantic, rawScore: rawScore,
+            calibratedConfidence: calibratedConfidence, detectorRawScore: detectorRawScore,
+            detectorCalibratedConfidence: detectorCalibratedConfidence, classifierRawScore: classifierRawScore,
+            classifierCalibratedConfidence: classifierCalibratedConfidence, boundingBox: boundingBox,
+            classThreshold: classThreshold, assemblyId: assemblyId,
+            conditionState: conditionState == .none ? .resolved : conditionState, restrictions: restrictions + [restriction])
     }
 }
 
@@ -1574,6 +1589,9 @@ struct TrafficSignFusionEngine: Sendable {
                     && detection.isQualifiedObservation(runtimeOutput: runtimeOutput, unknownThreshold: thresholds.unknown)
             }
             .sorted { lhs, rhs in
+                let lhsNumeric = lhs.semantic.value != nil && [.maximumSpeed, .zoneStart, .temporary].contains(lhs.semantic.kind)
+                let rhsNumeric = rhs.semantic.value != nil && [.maximumSpeed, .zoneStart, .temporary].contains(rhs.semantic.kind)
+                if lhsNumeric != rhsNumeric { return lhsNumeric }
                 let lhsScore = effectiveScore(for: lhs) ?? -.infinity
                 let rhsScore = effectiveScore(for: rhs) ?? -.infinity
                 if lhsScore != rhsScore { return lhsScore > rhsScore }
@@ -1674,8 +1692,8 @@ struct TrafficSignFusionEngine: Sendable {
                 trackID: track.id,
                 evidenceFrames: evidenceFrames,
                 assemblyId: fusedAssemblyID,
-                conditionState: TrafficSignConditionState.none,
-                restrictions: []
+                conditionState: detection.conditionState,
+                restrictions: detection.restrictions
             ),
             roadContext: roadContext,
             latencyMs: latencyMs,
@@ -1718,26 +1736,7 @@ struct TrafficSignFusionEngine: Sendable {
         )
     }
 
-    private static func livePrimaryOnlyDetection(
-        _ detection: TrafficSignDetection
-    ) -> TrafficSignDetection {
-        TrafficSignDetection(
-            rawClassId: detection.rawClassId,
-            rawLabel: detection.rawLabel,
-            semantic: detection.semantic,
-            rawScore: detection.rawScore,
-            calibratedConfidence: detection.calibratedConfidence,
-            detectorRawScore: detection.detectorRawScore,
-            detectorCalibratedConfidence: detection.detectorCalibratedConfidence,
-            classifierRawScore: detection.classifierRawScore,
-            classifierCalibratedConfidence: detection.classifierCalibratedConfidence,
-            boundingBox: detection.boundingBox,
-            classThreshold: detection.classThreshold,
-            assemblyId: detection.assemblyId,
-            conditionState: .none,
-            restrictions: []
-        )
-    }
+    private static func livePrimaryOnlyDetection(_ detection: TrafficSignDetection) -> TrafficSignDetection { detection }
 
     private func effectiveScore(for detection: TrafficSignDetection) -> Double? {
         switch runtimeOutput {

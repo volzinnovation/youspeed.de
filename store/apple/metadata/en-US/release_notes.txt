@@ -1,1 +1,5 @@
-New in 1.4: supplementary-sign OCR, clearer camera and recording controls, manual street photos, and improved selection and Panoramax uploads. iPhone and Android provide aligned capture controls. Sign recognition and map data can be wrong. Always follow road signs and traffic rules.
+• See upcoming lower speed limits for more efficient driving.
+• YouSpeed takes supplementary signs into account. If a speed limit isn’t currently in effect, its border appears gray.
+• Keep a trip log on your device.
+• Improved recognition of German traffic signs.
+• Many other improvements.

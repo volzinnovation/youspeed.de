@@ -1,11 +1,13 @@
 package de.youspeed.android.alpha
 
 import android.graphics.Bitmap
+import android.os.SystemClock
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -55,9 +57,20 @@ class OnboardingInstrumentedTest {
         compose.onNodeWithTag("onboarding-map-download-button").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(1, downloadCount); syncing.value = true }
         compose.onNodeWithTag("onboarding-next-button").assertIsNotEnabled()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        compose.runOnIdle {
+            ui.value = ui.value.copy(
+                syncProgressDetail = context.getString(R.string.bundle_validating),
+                syncValidationDeadlineMs = SystemClock.elapsedRealtime() + 30_000,
+            )
+        }
+        val estimatePrefix = context.getString(R.string.bundle_validation_remaining).substringBefore("%1\$s").trim()
+        compose.onNodeWithText(estimatePrefix, substring = true).assertExists()
+        compose.runOnIdle { ui.value = ui.value.copy(syncValidationDeadlineMs = SystemClock.elapsedRealtime() - 1) }
+        compose.onNodeWithText(context.getString(R.string.bundle_validation_longer)).assertExists()
         compose.runOnIdle {
             syncing.value = false
-            ui.value = ui.value.copy(syncStatus = "failed", lastError = "Download interrupted")
+            ui.value = ui.value.copy(syncStatus = "failed", syncValidationDeadlineMs = null, lastError = "Download interrupted")
         }
         compose.onNodeWithTag("onboarding-next-button").assertIsNotEnabled()
         compose.onNodeWithTag("onboarding-map-download-button").performScrollTo().performClick()
@@ -106,6 +119,30 @@ class OnboardingInstrumentedTest {
         compose.onNodeWithTag("onboarding-next-button").assertIsEnabled()
     }
 
+    @Test fun optionalJournalSetupPreservesUnsetUntilTheUserChoosesAndDoesNotRequireSaving() {
+        val base=InstrumentationRegistry.getInstrumentation().targetContext
+        val root=File(base.cacheDir,"journal-setup-${java.util.UUID.randomUUID()}").apply {mkdirs()}
+        val preference="journal-setup-${java.util.UUID.randomUUID()}"
+        val context=object:android.content.ContextWrapper(base) {
+            override fun getFilesDir()=root
+            override fun getSharedPreferences(name:String,mode:Int)=base.getSharedPreferences(preference,mode)
+        }
+        val journal=TripJournal(context,false)
+        try {
+            ui.value=ConsumerUiState(onboardingStep=1,preciseLocationGranted=true,panoramaxCaptureEnabled=false);mapReady.value=true
+            render(journal)
+            compose.onNodeWithTag("onboarding-trip-journal-toggle").performScrollTo().assertIsOff()
+            compose.onNodeWithTag("onboarding-next-button").assertIsEnabled().performClick()
+            compose.runOnIdle {assertEquals(1,nextCount);assertEquals(false,journal.configured);assertEquals(false,journal.enabled)}
+            compose.onNodeWithTag("onboarding-trip-journal-toggle").performScrollTo().performClick().assertIsOn()
+            compose.runOnIdle {assertEquals(true,journal.enabled);assertTrue(journal.snapshot().first.isEmpty());assertEquals(false,ui.value.panoramaxCaptureEnabled);assertEquals(false,ui.value.trafficSignRecognitionEnabled)}
+            compose.onNodeWithTag("onboarding-trip-journal-toggle").performClick().assertIsOff()
+            compose.runOnIdle {assertEquals(true,journal.configured);assertEquals(false,journal.enabled)}
+            val pictures=File(base.filesDir,"journal-setup-validation").apply {mkdirs()}
+            compose.onRoot().captureToImage().asAndroidBitmap().let {bitmap->File(pictures,"optional-journal-setup.png").outputStream().use {bitmap.compress(Bitmap.CompressFormat.PNG,100,it)}}
+        } finally {journal.close();base.deleteSharedPreferences(preference);root.deleteRecursively()}
+    }
+
     @Test fun everyStepRendersWithReachableNavigation() {
         ui.value = ConsumerUiState(preciseLocationGranted = true)
         mapReady.value = true
@@ -114,6 +151,12 @@ class OnboardingInstrumentedTest {
         for (step in 0..4) {
             compose.runOnIdle { ui.value = ui.value.copy(onboardingStep = step) }
             compose.onNodeWithTag("onboarding-next-button").assertIsEnabled()
+            when (step) {
+                3 -> compose.onNodeWithText(context.getString(R.string.onboarding_source_camera_body))
+                    .performScrollTo().assertIsDisplayed()
+                4 -> compose.onNodeWithText(context.getString(R.string.onboarding_panoramax_review_body))
+                    .performScrollTo().assertIsDisplayed()
+            }
             compose.waitForIdle()
             val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
             val output = File(context.getExternalFilesDir(null), "onboarding-step-$step.png")
@@ -137,7 +180,7 @@ class OnboardingInstrumentedTest {
         compose.onNodeWithTag("onboarding-next-button").assertIsEnabled()
     }
 
-    private fun render() {
+    private fun render(journal:TripJournal?=null) {
         compose.setContent {
             MaterialTheme {
                 Surface(color = Color.Black) {
@@ -156,6 +199,7 @@ class OnboardingInstrumentedTest {
                         onRecognitionEnabled = { ui.value = ui.value.copy(trafficSignRecognitionEnabled = it) },
                         onIndependentRecognitionEnabled = { ui.value = ui.value.copy(trafficSignRecognitionIndependentEnabled = it) },
                         onPanoramaxEnabled = { ui.value = ui.value.copy(panoramaxCaptureEnabled = it) },
+                        journalOption = {if(journal!=null) TripJournalSetupOption(journal)},
                     )
                 }
             }

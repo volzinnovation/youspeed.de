@@ -1,5 +1,7 @@
 Conduce con cuidado. Un compañero para tu coche.
 
+Novedades de la versión 1.5. Lleva un diario de trayectos privado y opcional en el móvil. Los mapas sin conexión ocupan menos espacio. Se ha actualizado el reconocimiento de señales alemanas. Consulta el próximo límite cuando esté disponible en el mapa y las fuentes y licencias en Información.
+
 YouSpeed convierte tu smartphone en un asistente de conducción para cualquier coche, sea cual sea su edad. Consulta los límites, escucha avisos y graba tus trayectos. No necesitas un sistema integrado en el vehículo.
 
 RECONOCE SEÑALES. PRESTA ATENCIÓN A LA CARRETERA.
@@ -15,7 +17,7 @@ MAPAS SIN CONEXIÓN CONTINUA.
 Descarga mapas antes de salir. Los mapas y las reglas orientativas incluyen Alemania, Francia, Suiza, Bélgica y los Países Bajos.
 
 TU COCHE. TU PRIVACIDAD.
-Las funciones de conducción no requieren cuenta. Sin SDK de publicidad ni seguimiento. Corrige límites por voz en dispositivos e idiomas compatibles. Revisa tus fotos de calles antes de elegir una subida opcional a Panoramax.
+Las funciones de conducción no requieren cuenta. Sin SDK de publicidad ni seguimiento. Revisa tus fotos de calles antes de elegir una subida opcional a Panoramax.
 
 Configura YouSpeed con el vehículo estacionado. El reconocimiento puede omitir o interpretar mal las señales; su disponibilidad depende del modelo nacional instalado y del dispositivo. La cobertura y la información sobre sanciones varían según el país. Las señales, las normas y las decisiones oficiales prevalecen. YouSpeed no garantiza el límite aplicable ni un resultado jurídico.
 

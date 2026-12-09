@@ -17,6 +17,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import java.io.File
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.util.Locale
 import java.util.UUID
@@ -159,6 +160,10 @@ class ManualOrientationInstrumentedTest {
                 it.setTrafficSignRecognitionEnabled(true)
                 it.setTrafficSignRecognitionIndependentEnabled(true)
                 it.startDriving()
+            }
+            test.stopSystemLocationUpdates()
+            test.injectFix(speedMetersPerSecond = 0f)
+            test.act {
                 it.onPanoramaxPhotoOutputReadyChanged(true)
                 it.onTrafficSignCameraRuntimeStateChanged(TrafficSignCameraRuntimeState.ACTIVE, "Standalone camera")
             }
@@ -353,12 +358,16 @@ class ManualOrientationInstrumentedTest {
         val bundleRoot: File,
     ) {
         private val instrumentation = InstrumentationRegistry.getInstrumentation()
+        private val daylightClock = Clock.offset(
+            Clock.systemUTC(), Duration.between(Instant.now(), Instant.parse("2026-06-15T12:00:00Z")),
+        )
+        private var lastInjectedFixTime = 0L
         val host = RecordingHost()
         private var controller: ConsumerSessionController? = null
 
         fun initialize() {
             instrumentation.runOnMainSync {
-                controller = ConsumerSessionController(context, bundleRoot, preferences, Clock.systemUTC(), null)
+                controller = ConsumerSessionController(context, bundleRoot, preferences, daylightClock, null)
                 requireNotNull(controller).bindHost(host)
             }
             val deadline = SystemClock.uptimeMillis() + 60_000
@@ -443,16 +452,17 @@ class ManualOrientationInstrumentedTest {
             manager.removeUpdates(field("coarseLocationListener") as LocationListener)
         }
 
-        fun injectFix() {
+        fun injectFix(speedMetersPerSecond: Float = 8f) = act { publishFix(it, speedMetersPerSecond) }
+
+        private fun publishFix(controller: ConsumerSessionController, speedMetersPerSecond: Float = 8f) {
+            lastInjectedFixTime = maxOf(daylightClock.millis(), lastInjectedFixTime + 1)
             val location = Location(LocationManager.GPS_PROVIDER).apply {
                 latitude = 52.06000; longitude = 13.00392
-                accuracy = 5f; speed = 8f; bearing = 90f
-                time = System.currentTimeMillis(); elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+                accuracy = 5f; speed = speedMetersPerSecond; bearing = 90f
+                time = lastInjectedFixTime; elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
             }
-            act { controller ->
-                ConsumerSessionController::class.java.getDeclaredMethod("consumeLocation", Location::class.java)
-                    .apply { isAccessible = true }.invoke(controller, location)
-            }
+            ConsumerSessionController::class.java.getDeclaredMethod("consumeLocation", Location::class.java)
+                .apply { isAccessible = true }.invoke(controller, location)
         }
 
         fun state(): ConsumerUiState {
@@ -469,6 +479,7 @@ class ManualOrientationInstrumentedTest {
                     it.setPanoramaxCaptureEnabled(true)
                     it.startDriving()
                     stopSystemLocationUpdates()
+                    publishFix(it, speedMetersPerSecond = 0f)
                     it.toggleDriveRecorder()
                     it.onPanoramaxPhotoOutputReadyChanged(true)
                     it.onTrafficSignCameraRuntimeStateChanged(TrafficSignCameraRuntimeState.ACTIVE, "Test camera active")

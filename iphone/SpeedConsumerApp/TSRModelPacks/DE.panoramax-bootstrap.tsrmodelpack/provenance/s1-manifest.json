@@ -1,0 +1,98 @@
+{
+  "build": "s1",
+  "country": "DE",
+  "status": "evaluated_candidate",
+  "input_side": 96,
+  "classes": 117,
+  "files": {
+    "README.md": {
+      "bytes": 8782,
+      "sha256": "7f5c73c48c645fc32ebf33d107334824c3a5ab4a0347f0efc0b2a552b8c08921"
+    },
+    "THIRD_PARTY_NOTICES.txt": {
+      "bytes": 1517,
+      "sha256": "6502f676851cfe25f8af75531dfb32375b7325b73c37e7b43741fa422893e71d"
+    },
+    "artifacts/s1-de96.pth": {
+      "bytes": 6685843,
+      "sha256": "abedeca8cda8dab0b40887e74b8fc08e9c311be672edaf83002178bbf7e931de"
+    },
+    "artifacts/s1-de96.tflite": {
+      "bytes": 6555344,
+      "sha256": "1130fae2dd11f68d23201f333f842dc8603a602fbf9f89a591a9fa791be4a756"
+    },
+    "artifacts/s1-de96.torchscript.pt": {
+      "bytes": 6862783,
+      "sha256": "5ed25a350282a488fd9c6326f00cdea82d7c2d5f2d464935f042e9893ab191a9"
+    },
+    "evaluation/android-emulator.json": {
+      "bytes": 18916,
+      "sha256": "337a76d0e71f5bec90443a3caea4a500a7ace4d6099452271f5efe820a3d82a6"
+    },
+    "evaluation/android-fullhd.png": {
+      "bytes": 83257,
+      "sha256": "03236bb2f4fd5f8a1bfcf2f899bd3df467b03cf73608cfc833dcfa817ee8230e"
+    },
+    "evaluation/benchmark.json": {
+      "bytes": 11584,
+      "sha256": "213fa1255a2886d50f65710d4ebd1111729f22f8640e32898b08ce683cd5b869"
+    },
+    "evaluation/cuda-benchmark.json": {
+      "bytes": 9469,
+      "sha256": "3e5cd136f08a3c7dae02265e7ec34ce851e7e53f66d4e1676633af6e18a9d607"
+    },
+    "evaluation/native-box-sizes.csv": {
+      "bytes": 379,
+      "sha256": "a9c4d185e52f4a6cf05f5c245a061fd9fdc61e8f3512c2715e66be41bbe4630d"
+    },
+    "evaluation/native-parity.json": {
+      "bytes": 647,
+      "sha256": "e784c3cfae18fcdd112cd5100974d6777431f1eaaa35750d9148457cb54f5593"
+    },
+    "evaluation/per-class.csv": {
+      "bytes": 35764,
+      "sha256": "4e159401160dd33222c620badf23d7afae2a948427a9d0e4a634a3ea74c808e4"
+    },
+    "evaluation/scores.csv": {
+      "bytes": 107506,
+      "sha256": "9d5622725931b82ec74ae0dd170beb3d7f9af626bce08446b258b937f35e6077"
+    },
+    "provenance/classes.json": {
+      "bytes": 2196,
+      "sha256": "bd39daf9719ba3e3f5c6a7821cbc2912ae4a0bd59d291ef488fc1e913c770dd0"
+    },
+    "recipe/benchmark_android.cpp": {
+      "bytes": 3342,
+      "sha256": "78a71e17b9c82ae5819b789e042f082ac3a66d8bc4b1be74c70683472288a4d2"
+    },
+    "recipe/benchmark_s1.py": {
+      "bytes": 13255,
+      "sha256": "1ea81e508fde0625f942aab6a68ac2268cac4aad8fb6295a4b711e00e599c980"
+    },
+    "recipe/benchmark_s1_cuda.py": {
+      "bytes": 4137,
+      "sha256": "9e0ccff06abf7d0be087cfb51205dc8c0540d99d7f2509db4362546b540c081a"
+    },
+    "recipe/export_s1_litert.py": {
+      "bytes": 6355,
+      "sha256": "654c7625c2c74ad778c50b14ef3f86a2a918896a6ecdea158ba1df36b55623cd"
+    },
+    "recipe/history.json": {
+      "bytes": 4008,
+      "sha256": "a1f9e537d776772a8f78593818d56fb1724dcf1852394d37fcc435fd47362ef3"
+    },
+    "recipe/report_s1_edge.py": {
+      "bytes": 3304,
+      "sha256": "ebf3aa21221039879926ab51e6fefa5dd5ea2a18007f298d4b81de7906678916"
+    },
+    "recipe/run.json": {
+      "bytes": 4906,
+      "sha256": "6fb7d1d5177babdae995a53e9cc5a27a2d5d495f542e0b34d2c068c4087c9ae1"
+    },
+    "recipe/train_s1.py": {
+      "bytes": 10441,
+      "sha256": "a613c4701d0be567a1e6a4dec863fa2008ca5338bb0e035102fc8c9b28c62ecd"
+    }
+  },
+  "benchmark_panel_sha256": "50a15cd907345f35ba8046d94de1524451bca5ce9e4d43e994d28aa4a6e74d94"
+}

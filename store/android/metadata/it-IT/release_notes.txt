@@ -1,1 +1,5 @@
-Novità della versione 1.4: OCR dei pannelli integrativi, comandi di fotocamera e registrazione più chiari, foto manuali e selezione e caricamenti Panoramax migliorati. Funzioni di acquisizione allineate su iPhone e Android. Riconoscimento e mappe possono contenere errori. Rispetta sempre segnali e norme stradali.
+• Visualizza in anticipo i limiti di velocità più bassi per guidare in modo più efficiente.
+• L’app tiene conto dei pannelli integrativi. Se un limite non è in vigore, il bordo del segnale è grigio.
+• Tieni un diario dei viaggi sul dispositivo.
+• Migliore riconoscimento dei segnali stradali tedeschi.
+• Molti altri miglioramenti.

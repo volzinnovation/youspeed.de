@@ -40,7 +40,7 @@ class AndroidTrafficSignPerformanceInstrumentedTest {
         for (allowPrecisionLoss in listOf(false, true)) {
             val mode = if (allowPrecisionLoss) "reducedPrecision" else "fullPrecision"
             AndroidLiteRtTrafficSignInferenceEngine(pack, gpuPrecisionLossAllowed = allowPrecisionLoss).use { engine ->
-                val startup = AndroidTrafficSignStartupProbe.run(instrumentation.targetContext, engine, pack.modelPack)
+                val startup = AndroidTrafficSignReferenceProbe.run(instrumentation.context, engine, pack.modelPack)
                 val emulator = Build.FINGERPRINT.startsWith("generic") || Build.MODEL.contains("sdk_gphone")
                 assumeTrue("Emulator lacks a supported GPU delegate; benchmark needs a physical GPU",
                     !emulator || startup.executionBackend == "gpu")

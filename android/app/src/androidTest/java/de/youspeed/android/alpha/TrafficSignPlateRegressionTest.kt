@@ -26,9 +26,6 @@ class TrafficSignPlateRegressionTest {
         val assets = instrumentation.context.assets
         val rows = JSONArray(assets.open("tsr-ocr-32/manifest.json").bufferedReader().use { it.readText() })
         assertEquals(32, rows.length())
-        val warm = CountDownLatch(1)
-        AndroidTrafficSignSupplementaryOCR.warmUp(context) { warm.countDown() }
-        assertTrue(warm.await(30, TimeUnit.SECONDS))
         val baselineClient = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         val results = JSONArray()
         var failure: String? = null

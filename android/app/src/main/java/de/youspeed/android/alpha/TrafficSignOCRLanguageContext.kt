@@ -11,8 +11,6 @@ internal object TrafficSignOCRLanguageContext {
     private val prepared = LinkedHashMap<String, String>()
     private val identifier by lazy { LanguageIdentification.getClient() }
 
-    fun warmUp() { runCatching { Tasks.await(identifier.identifyPossibleLanguages("Synthetic language warmup"), 1, TimeUnit.SECONDS) } }
-
     fun configure(countryCode: String?) { country = countryCode?.uppercase(Locale.ROOT) }
 
     fun languages(countryCode: String?): List<String> = when (countryCode?.uppercase(Locale.ROOT)) {

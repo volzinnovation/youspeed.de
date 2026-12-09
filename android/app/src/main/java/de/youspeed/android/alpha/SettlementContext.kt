@@ -28,6 +28,13 @@ internal data class SettlementSegment(
 internal object SettlementContextPolicy {
     private data class Projection(val distanceM: Double, val heading: Double)
 
+    /** Matched residential roads establish locality, independently of their numeric limit. */
+    fun residential(context: SettlementContext, highway: String?): SettlementContext {
+        if (highway?.trim()?.lowercase() != "residential" || context.source == "conflict" ||
+            (context.confidence == "high" && context.source in setOf("zone_traffic", "maxspeed_type", "source_maxspeed", "traffic_sign"))) return context
+        return SettlementContext(true, "highway_residential", "high")
+    }
+
     fun reliableHeading(heading: Double?, speed: Double?, accuracy: Double?): Double? = heading?.takeIf {
         it.isFinite() && it >= 0.0 && it < 360.0 &&
             speed != null && speed.isFinite() && speed >= 8.0 &&
@@ -96,7 +103,7 @@ internal object SettlementContextPolicy {
 }
 
 /** Queries only the selected way; no bundle-wide scans occur while driving. */
-internal class SettlementContextResolver(private val db: SQLiteDatabase) {
+internal class SettlementContextResolver(private val db: RuntimeSqlDatabase) {
     private fun tableExists(name: String): Boolean = db.rawQuery(
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", arrayOf(name),
     ).use { it.moveToFirst() }
@@ -104,6 +111,8 @@ internal class SettlementContextResolver(private val db: SQLiteDatabase) {
         "SELECT value FROM metadata WHERE key='settlement_context_version'", null,
     ).use { if (it.moveToFirst()) it.getString(0) ?: "" else null } else null
     private val hasSegments = tableExists("settlement_segment")
+    /** Versioned segment lookup never consumes the legacy residential-polygon fallback. */
+    val requiresResidentialAreaFallback: Boolean get() = version == null
     private val wayColumns = if (tableExists("ways")) db.rawQuery("PRAGMA table_info(ways)", null).use { cursor ->
         buildSet { while (cursor.moveToNext()) add(cursor.getString(1)) }
     } else emptySet()

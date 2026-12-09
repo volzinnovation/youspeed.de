@@ -6,19 +6,22 @@ from pathlib import Path
 import jsonschema
 import pytest
 
-from scripts.tsr.mapping_review import COUNTRIES, ROOT, run, semantic, reconcile_catalog
+from scripts.tsr.mapping_review import COUNTRIES, ROOT, classifier_labels, run, semantic, reconcile_catalog
 
 
-@pytest.mark.parametrize('country,count', [('DE',134), ('BE',143), ('FR',256), ('NL',160), ('CH',127)])
+@pytest.mark.parametrize('country,count', [('DE',117), ('BE',143), ('FR',256), ('NL',160), ('CH',127)])
 def test_every_actual_classifier_output_is_mapped_identically_on_both_platforms(country, count):
     ios = ROOT / f'iphone/SpeedConsumerApp/TSRModelPacks/{country}.panoramax-bootstrap.tsrmodelpack'
     android = ROOT / f'android/app/src/main/assets/tsr/{country}.panoramax-bootstrap.tsrmodelpack'
-    labels = json.loads((ios / f'classify_{country.lower()}_road_signs.mlmodelc/metadata.json').read_text())[0]['classLabels']
     catalog = json.loads((ROOT / f'shared/tsr/prolix-{country.lower()}-class-catalog-v1.json').read_text())
     a, b = [json.loads((p / 'manifest.json').read_text()) for p in (ios, android)]
+    labels = classifier_labels(ios, a)
     assert a['class_mapping'] == b['class_mapping']
     assert len(labels) == count
-    assert catalog['class_labels'] == labels
+    if country == 'DE':
+        assert set(labels) <= set(catalog['class_labels'])
+    else:
+        assert catalog['class_labels'] == labels
     assert [m['class_id'] for m in a['class_mapping']] == labels
     assert set(labels) <= {s['class_id'] for s in catalog['signs']}
     assert len(catalog['signs']) == len({s['class_id'] for s in catalog['signs']})
@@ -95,9 +98,11 @@ def test_french_unreviewed_entry_still_gets_its_corrected_meaning():
 
 
 def test_actual_model_gaps_are_not_filled_with_fictional_labels():
-    for country in ['DE','NL','CH']:
+    for country in ['NL','CH']:
         catalog = json.loads((ROOT / f'shared/tsr/prolix-{country.lower()}-class-catalog-v1.json').read_text())
         assert not {'city:start','city:end'} & set(catalog['class_labels'])
+    german = json.loads((ROOT / 'shared/tsr/prolix-de-class-catalog-v1.json').read_text())
+    assert german['class_labels'][134:136] == ['city:start', 'city:end']
     catalog = json.loads((ROOT / 'shared/tsr/prolix-ch-class-catalog-v1.json').read_text())
     sign = next(s for s in catalog['signs'] if s['class_id']=='zone:no_parking:end')
     assert not sign['display_eligible']  # The upstream ASTRA example is actually a 30-zone end.

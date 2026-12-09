@@ -4,6 +4,7 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.zip.ZipFile
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
@@ -95,7 +96,7 @@ class AndroidTrafficSignRuntimeTests {
     fun nationalCatalogsUseTheirOwnClassifierVocabulary() {
         val sharedRoot = listOf(File("../../shared"), File("../shared"), File("shared"))
             .first(File::isDirectory)
-        mapOf("DE" to 134, "FR" to 256, "NL" to 160, "BE" to 143).forEach { (country, expectedClassCount) ->
+        mapOf("DE" to 142, "FR" to 256, "NL" to 160, "BE" to 143).forEach { (country, expectedClassCount) ->
             val file = File(sharedRoot, TrafficSignDisplayCatalog.assetPath(country))
             val catalog = TrafficSignDisplayCatalog.decode(file.readText(), expectedCountryCode = country)
             assertEquals(expectedClassCount, catalog.classLabels.size)
@@ -112,11 +113,11 @@ class AndroidTrafficSignRuntimeTests {
         assertEquals(TrafficSignArtifactFormat.TFLITE, detector.format)
         assertEquals(listOf(1, 1024, 1024, 3), detector.inputShape)
         assertEquals("yolo_raw_xywh_class_scores_v1", detector.outputSchema)
-        assertEquals("c77fd4303e3528720ef4e7e9e109959a1e74814191c9dcc124fdc0a80ba48686", detector.sha256)
+        assertEquals("9bf554f86b0e8e695430905e97bfd7eabdb713941d94c5ea1dcaaab7cb692041", detector.sha256)
         assertEquals(TrafficSignArtifactFormat.TFLITE, classifier.format)
-        assertEquals(listOf(1, 224, 224, 3), classifier.inputShape)
+        assertEquals(listOf(1, 96, 96, 3), classifier.inputShape)
         assertEquals("classification_probabilities_v1", classifier.outputSchema)
-        assertEquals("28d2ce40455d0f9cac2f7c61a51b5a5f95f17fa57fc5706a56f64fa9f8bd7df0", classifier.sha256)
+        assertEquals("1130fae2dd11f68d23201f333f842dc8603a602fbf9f89a591a9fa791be4a756", classifier.sha256)
         assertTrue(File(root, detector.path).isFile)
         assertTrue(File(root, classifier.path).isFile)
         assertEquals(detector.sha256, sha256(File(root, detector.path)))
@@ -185,25 +186,23 @@ class AndroidTrafficSignRuntimeTests {
     }
 
     @Test
-    fun classifierIndicesMatchAllPinnedModelClassesWithoutInventingCityEntry() {
-        val catalog = displayCatalog()
-        assertEquals("maxspeed:30", catalog.classId(65))
-        assertEquals("maxspeed:70", catalog.classId(70))
-        assertEquals("zone:30", catalog.classId(129))
-        assertEquals("zone:30:end", catalog.classId(130))
-        assertEquals("arrow:red", catalog.classId(0))
-        assertEquals("maxspeed:end", catalog.classId(72))
-        assertEquals("no:end", catalog.classId(78))
-
+    fun classifierIndicesMatchAllStreetShotsOutputs() {
         val root = assetPackRoot()
-        assertEquals("sign", embeddedModelNames(File(root, "yolo11n_panoramax_float16.tflite"))["0"])
-        assertEquals("plate", embeddedModelNames(File(root, "yolo11n_panoramax_float16.tflite"))["1"])
-        assertEquals("face", embeddedModelNames(File(root, "yolo11n_panoramax_float16.tflite"))["2"])
-        val names = embeddedModelNames(File(root, "classify_de_road_signs_float16.tflite"))
-        assertEquals((0 until 134).map { names.getValue(it.toString()) }, catalog.classLabels)
-        assertTrue(catalog.classLabels.none { it.contains("310") || it.contains("city") || it.contains("town") })
-        assertEquals("maxspeed:30", embeddedModelNames(File(root, "classify_de_road_signs_float16.tflite"))["65"])
-        assertEquals("zone:30", embeddedModelNames(File(root, "classify_de_road_signs_float16.tflite"))["129"])
+        val pack = TrafficSignModelPackJson.decode(File(root, "manifest.json").readText())
+        val classifier = requireNotNull(pack.classifier)
+        val labels = Json.parseToJsonElement(File(root, "provenance/s1-classes.json").readText())
+            .jsonArray.map { it.jsonPrimitive.content }
+        val catalog = displayCatalog().withClassifier(classifier.sourceCheckpoint.sha256, pack.classMapping.map { it.classId })
+        assertEquals(117, labels.size)
+        assertEquals(labels, catalog.classLabels)
+        assertEquals("city:start", catalog.classId(110))
+        assertEquals("city:end", catalog.classId(111))
+        assertEquals("bus:stop", catalog.classId(112))
+        assertEquals("supplementary:plate", catalog.classId(113))
+        assertEquals(null, catalog.pictogram("parking:disabled"))
+        assertEquals("sign", embeddedModelNames(File(root, "d4.tflite"))["0"])
+        assertEquals("plate", embeddedModelNames(File(root, "d4.tflite"))["1"])
+        assertEquals("face", embeddedModelNames(File(root, "d4.tflite"))["2"])
     }
 
     private fun displayCatalog(): TrafficSignDisplayCatalog {

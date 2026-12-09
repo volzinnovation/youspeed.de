@@ -558,6 +558,9 @@ def _bundle_commands(
             str(db_path),
             "--input-pbf",
             str(pbf_path),
+            "--country-code",
+            target.iso2,
+            "--build-upcoming-path",
             "--corridor-mode",
             "none",
         ],
@@ -588,7 +591,7 @@ def _bundle_commands(
     ]
 
     if build_settlement_context:
-        commands[1].extend(["--build-settlement-context", "--country-code", target.iso2])
+        commands[1].append("--build-settlement-context")
         commands[-1].extend(["--min-app-version", "1.1.1" if target.iso2 == "FR" else "1.1"])
 
     if target.iso2 in {"FR", "CH"}:
@@ -610,6 +613,17 @@ def _bundle_commands(
                 release_tag,
             ]
         )
+    from traffic_sign_inventory import is_bw_region
+    if target.iso2 == "DE" and is_bw_region(target.region_id):
+        snapshot = raw_dir / "mobidata-bw-signs.geojson"
+        build = commands[1]
+        build[build.index("--corridor-mode") + 1] = "paired"
+        build.extend(["--traffic-sign-geojson", str(snapshot), "--build-traffic-sign-runtime",
+                      "--build-way-links", "--way-links-schema", "detailed"])
+        if "--build-settlement-context" not in build:
+            build.append("--build-settlement-context")
+        commands.insert(0, ["python3", str(repo_root / "scripts/map/traffic_sign_inventory.py"),
+                            "download", "--output", str(snapshot)])
     return commands
 
 

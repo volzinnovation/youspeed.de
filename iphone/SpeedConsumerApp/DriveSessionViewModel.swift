@@ -208,6 +208,8 @@ enum AppScreenshotState: String {
     case warnLevel2 = "warn-level-2"
     case warnLevel3 = "warn-level-3"
     case cameraLimitActive = "camera-limit-active"
+    case mobidataSigns = "mobidata-signs"
+    case osmInventorySigns = "osm-inventory-signs"
     case pedestrianZone = "pedestrian-zone"
     case autobahnUnlimitedAbove130 = "autobahn-unlimited-above-130"
 
@@ -248,6 +250,8 @@ enum AppScreenshotState: String {
         switch self {
         case .trafficSignPictogram:
             return AppScreenshotState.warnLevel0.fixture
+        case .mobidataSigns, .osmInventorySigns:
+            return AppScreenshotState.cameraLimitActive.fixture
         case .countryPenalty:
             let input = CountryPenaltyScreenshotInput.current()
             let place: (String, String, Double, Double)
@@ -537,7 +541,110 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     let signCollectionFoundation = SignCollectionFoundation()
     private let panoramaxSignFilter = SignCaptureFilter()
     @Published var panoramaxRecognizedSignsOnly = UserDefaults.standard.bool(forKey: "youspeed.panoramax.recognized_signs_only") {
-        didSet { UserDefaults.standard.set(panoramaxRecognizedSignsOnly, forKey: "youspeed.panoramax.recognized_signs_only"); panoramaxSignFilter.reset(); applyPanoramaxConfiguration() }
+        didSet {
+            guard panoramaxRecognizedSignsOnly != oldValue else { return }
+            UserDefaults.standard.set(panoramaxRecognizedSignsOnly, forKey: "youspeed.panoramax.recognized_signs_only")
+            if panoramaxRecognizedSignsOnly { panoramaxInventorySignsOnly = false }
+            panoramaxSignFilter.reset(); applyPanoramaxConfiguration()
+        }
+    }
+    @Published var panoramaxInventorySignsOnly = UserDefaults.standard.bool(forKey: "youspeed.panoramax.inventory_signs_only") {
+        didSet {
+            guard panoramaxInventorySignsOnly != oldValue else { return }
+            UserDefaults.standard.set(panoramaxInventorySignsOnly, forKey: "youspeed.panoramax.inventory_signs_only")
+            if panoramaxInventorySignsOnly { panoramaxRecognizedSignsOnly = false }
+            applyPanoramaxConfiguration()
+        }
+    }
+    private let inventorySignEncounters = InventorySignEncounterRuntime(journal: InventorySignJournal(evidenceSink: { payload, at in
+        TripJournal.shared.signEvent(payload, at: at)
+    }))
+    @Published private(set) var inventorySecondarySign: InventoryTrafficSign?
+    private var inventorySecondaryDisplay = InventorySecondaryDisplaySelection()
+    private var lastInventoryEndEncounterID: String?
+    private var inventorySecondaryExpiryTask: Task<Void, Never>?
+    private var cameraSecondaryDisplayWindow = SecondarySignDisplayWindow()
+    private var cameraSecondaryDeadline: ContinuousClock.Instant?
+    private var cameraSecondaryExpiryTask: Task<Void, Never>?
+    @Published private var cameraSecondaryExpired = false
+    private var lastInventoryDisplayDiagnostic: String?
+    private var secondaryUIPresentationTracker=SignUIPresentationTracker()
+    private var primaryUIPresentationTracker=SignUIPresentationTracker()
+    private(set) var secondaryDisplayChangeReason="initial"
+    var secondaryUIPresentationDescriptor: SignUIPresentationDescriptor? {
+        guard trafficSignPictogramEnabled else { return nil }
+        if let sign=inventorySecondarySign {
+            return .init(surface:"secondary",itemID:sign.signID,sourceID:sign.sourceID,identityKind:"inventory_sign",
+                signID:sign.signID,signCode:sign.code,triggerAt:inventorySecondaryDisplay.triggeredAt,
+                bundleSHA256:activeBundleDBSHA256,bundleVersion:activeBundleVersion)
+        }
+        if let sign=trafficSignPictogramForDisplay {
+            return .init(surface:"secondary",itemID:sign.classID,sourceID:"camera",identityKind:"classifier_class",
+                signCode:sign.signCode,classID:sign.classID,bundleSHA256:activeBundleDBSHA256,bundleVersion:activeBundleVersion)
+        }
+        return nil
+    }
+    var primarySpeedUIPresentationDescriptor: SignUIPresentationDescriptor? {
+        guard !isInSpeedCaptureMode else { return nil }
+        if trafficSignEndOverlayVisible, let sign=trafficSignEndPictogram {
+            return .init(surface:"primary_speed",itemID:sign.classID,sourceID:"camera",
+                identityKind:"end_overlay",signCode:sign.signCode,classID:sign.classID,
+                bundleSHA256:activeBundleDBSHA256,bundleVersion:activeBundleVersion)
+        }
+        if let pending=trafficSignPendingSpeedKmh {
+            return .init(surface:"primary_speed",itemID:String(pending),sourceID:"camera_candidate",
+                identityKind:"pending_limit",value:String(pending),bundleSHA256:activeBundleDBSHA256,bundleVersion:activeBundleVersion)
+        }
+        let value:String
+        switch effectiveSpeedLimitState.value {
+        case .numeric(let speed): value=String(speed)
+        case .walk: value="walk"
+        case .unlimited: value="unlimited"
+        case .unknown: value="unknown"
+        }
+        let provenance=effectiveSpeedLimitState.source == .bundle ? currentBundleSpeedProvenance : nil
+        let source=effectiveSpeedLimitState.source.rawValue
+        let itemID="\(value):\(provenance?.kind.rawValue ?? source):\(provenance?.signID ?? "")"
+        return .init(surface:"primary_speed",itemID:itemID,sourceID:source,identityKind:"effective_limit",
+            value:value,provenance:provenance,bundleSHA256:activeBundleDBSHA256,bundleVersion:activeBundleVersion)
+    }
+    func recordDashboardUIPresentation(visible: Bool, screenMounted: Bool, applicationActive: Bool,
+                                        reason: String, at: Date = Date()) {
+        let events=secondaryUIPresentationTracker.update(secondaryUIPresentationDescriptor,visible:visible,
+            screenMounted:screenMounted,applicationActive:applicationActive,at:at,reason:reason)
+            + primaryUIPresentationTracker.update(primarySpeedUIPresentationDescriptor,visible:visible,
+            screenMounted:screenMounted,applicationActive:applicationActive,at:at,reason:reason)
+        guard debugLoggingEnabled else { return }
+        for event in events {
+            if let data=try? JSONSerialization.data(withJSONObject:event.fields,options:[.sortedKeys]),
+               let json=String(data:data,encoding:.utf8) { appendTSRLog("ui_presentation_v1=\(json)",timestamp:at) }
+        }
+    }
+    private var inventoryBoundaryPassageTracker = InventoryBoundaryPassageTracker()
+    private var inventoryBundleIdentity: String?
+    private var lastInventoryCancellationID: String?
+    private var inventoryEstablishedCityContext: Bool?
+    private var cameraTownLocality = CameraTownLocalityLatch()
+    private var inventoryTownBoundaryWayID: String?
+    private var inventoryEndResetScope: (way:String,direction:Int)?
+    private var inventoryTownOrigin: BundleSpeedProvenance?
+    private var inventoryEndOrigin: BundleSpeedProvenance?
+    var inventorySignLogURL: URL? {
+        let url=inventorySignEncounters.journal.url
+        return FileManager.default.fileExists(atPath:url.path) ? url : nil
+    }
+    var trafficSignPictogramForDisplay: TrafficSignPresentationCatalog.Sign? {
+        guard trafficSignPictogramEnabled else { return nil }
+        if let inventorySecondarySign {
+            return trafficSignPresentationCatalog?.sign(forInventory: inventorySecondarySign)
+        }
+        return cameraSecondaryExpired ? nil : trafficSignPictogram
+    }
+    var inventorySecondaryValueText: String? {
+        guard let sign = inventorySecondarySign, let valueText = sign.parameterText else { return nil }
+        let provider = MobiDataSignSourcePresentation.isMobiData(sourceID: sign.sourceID) ? "MobiData BW"
+            : sign.sourceID == "osm-traffic-sign" ? "OSM" : nil
+        return provider.map { valueText + " · " + $0 } ?? valueText
     }
     lazy var signCollection = SignCollectionCoordinator(foundation: signCollectionFoundation)
     #if DEBUG
@@ -583,6 +690,10 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     @Published var syncStatus: String = "not_synced"
     @Published var syncProgressStage: String = "idle"
     @Published var syncProgressDetail: String = ""
+    private var validationDeadline: Date?
+    var syncValidationDeadline: Date? {
+        syncProgressStage == BundleSyncProgress.Stage.validating.rawValue ? validationDeadline : nil
+    }
     @Published var syncProgressCompletedBytes: Int64 = 0
     @Published var syncProgressTotalBytes: Int64 = 0
     @Published var syncProgressBytesPerSecond: Double = 0
@@ -610,6 +721,9 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     @Published private(set) var onboardingLocationAuthorization: CLAuthorizationStatus = .notDetermined
     @Published private(set) var onboardingHasPreciseLocation = false
     deinit {
+        upcomingSpeedLimitExpiryTask?.cancel()
+        inventorySecondaryExpiryTask?.cancel()
+        cameraSecondaryExpiryTask?.cancel()
         penaltyCountryExpiryTask?.cancel()
         bundleMetadataTask?.cancel()
         bundleMetadataIndexTask?.cancel()
@@ -620,9 +734,11 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     @Published var activeDBPath: String = ""
     @Published var currentSpeedKmh: Double = 0
     @Published private(set) var drivingControlsAllowed = true
+    @Published private(set) var phoneIsFlat = false
     @Published private(set) var drivingControlHasSignal = false
     @Published private(set) var cameraTSRDaylightAllowed = false
     private var daylightTransitionGeneration = 0
+    private var lastLoggedCameraDaylightReason: String?
     private var speedControlsAllowed = true
     private var drivingControlAngleDegrees: Double?
     private var drivingControlObservedAt: Date?
@@ -630,6 +746,24 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     private let drivingControlPostureMotion = DrivingControlPostureMotion()
     @Published private(set) var stationarySpeedObservedAt: Date?
     @Published private(set) var isVisionDismissalListening = false
+    @Published private(set) var upcomingSpeedLimit: UpcomingSpeedLimitCandidate?
+    @Published private(set) var inactiveSpeedLimitPreview: ConditionalSpeedPreview?
+    @Published private(set) var activeConditionalRestrictionText: String?
+    var upcomingSpeedLimitForDisplay: UpcomingSpeedLimitCandidate? {
+        guard !isInSpeedCaptureMode, trafficSignPendingSpeedKmh == nil, !trafficSignEndOverlayVisible else { return nil }
+#if DEBUG
+        if isScreenshotMode, ProcessInfo.processInfo.environment["YOUSPEED_SCREENSHOT_UPCOMING"] == "1" {
+            return .init(signID: "screenshot-upcoming", sourceID: "synthetic-fixture",
+                snapshotSHA256: "fixture", ruleID: "fixture", originWayID: "fixture", direction: 1,
+                stationM: 220, speedKmh: 20, distanceM: 120)
+        }
+#endif
+        return upcomingSpeedLimit
+    }
+    private var upcomingSpeedLimitTracker = UpcomingSpeedLimitTracker()
+    private var upcomingSpeedLimitGeneration: UInt64 = 0
+    private var upcomingSpeedLimitExpiryTask: Task<Void, Never>?
+    private var upcomingSpeedLimitDiagnostic: String?
     @Published var speedLimitKmh: Int?
     @Published var speedLimitDisplayText: String?
     @Published var limitWayID: String?
@@ -849,19 +983,23 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
                 forKey: Self.trafficSignRecognitionIndependentEnabledDefaultsKey
             )
             reconcileAutomaticCapture(allowTerminalRetry: true)
+            appendCaptureConfigurationDiagnostic(reason: "independent_recognition_selection")
         }
     }
     @Published var trafficSignPictogramEnabled: Bool {
         didSet {
             UserDefaults.standard.set(trafficSignPictogramEnabled, forKey: "youspeed.drive_recorder.tsr_pictogram_enabled")
-            if !trafficSignPictogramEnabled { resetTrafficSignPictogram(resetSupplementaryText: false) }
+            secondaryDisplayChangeReason=trafficSignPictogramEnabled ? "display_enabled" : "display_disabled"
+            if !trafficSignPictogramEnabled { resetTrafficSignPictogram(resetSupplementaryText: false,preserveDisplay:true) }
         }
     }
     @Published private(set) var trafficSignPictogram: TrafficSignPresentationCatalog.Sign?
     @Published private(set) var trafficSignSupplementaryText: TrafficSignSupplementaryOCRAnnotation?
     @Published private(set) var retainedTrafficSignSupplementaryText: TrafficSignSupplementaryOCRAnnotation?
     /// Visual recognition may precede OCR; this never enters the speed resolver.
-    @Published private(set) var trafficSignPendingSpeedKmh: Int?
+    @Published private(set) var trafficSignPendingSpeedKmh: Int? {
+        didSet { refreshUpcomingSpeedLimit() }
+    }
     private var trafficSignSupplementaryExpiryTask: Task<Void, Never>?
     private var supplementaryTrafficSignSpeechGate = TrafficSignSecondarySpeechGate()
     private var lastSpokenTrafficSignSpeed: Int?
@@ -873,19 +1011,23 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
            let text = ProcessInfo.processInfo.environment["YOUSPEED_SCREENSHOT_SUPPLEMENTARY_TEXT"] {
             return TrafficSignOCRTextFormatting.display(text).split(whereSeparator: \.isWhitespace).joined(separator: " ")
         }
+        if !isInSpeedCaptureMode, let activeConditionalRestrictionText { return activeConditionalRestrictionText }
         guard !isInSpeedCaptureMode, let observation = retainedTrafficSignSupplementaryText,
               let speed = observation.primarySpeedKmh, speed > 0, speed == speedLimitKmh else { return nil }
         return observation.text
     }
 
     var trafficSignPictogramSupplementaryText: String? {
+        if inventorySecondarySign != nil { return inventorySecondaryValueText }
         guard !isInSpeedCaptureMode, trafficSignPictogramEnabled,
               let observation = retainedTrafficSignSupplementaryText,
               observation.primarySpeedKmh == nil,
               observation.primaryClassID == trafficSignPictogram?.classID else { return nil }
         return observation.text
     }
-    @Published private(set) var trafficSignEndOverlayVisible = false
+    @Published private(set) var trafficSignEndOverlayVisible = false {
+        didSet { refreshUpcomingSpeedLimit() }
+    }
     @Published private(set) var trafficSignEndPictogram: TrafficSignPresentationCatalog.Sign?
     private var trafficSignPresentationCatalog = TrafficSignPresentationCatalog.bundled()
     private var trafficSignDisplayState = TrafficSignDisplayState()
@@ -914,6 +1056,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
             guard panoramaxCaptureEnabled != oldValue else { return }
             UserDefaults.standard.set(panoramaxCaptureEnabled, forKey: Self.panoramaxCaptureEnabledDefaultsKey)
             reconcileAutomaticCapture(allowTerminalRetry: true)
+            appendCaptureConfigurationDiagnostic(reason: "photo_capture_selection")
         }
     }
     @Published private(set) var screenOrientation = ScreenOrientation.load()
@@ -921,9 +1064,11 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     @Published private(set) var driveInteractionPending = false
     @Published var driveInteractionError: String?
     private let driveInteractionGate = DriveInteractionGate()
+    private var driveInteractionIntentAt: Date?
 
     func performDriveInteraction(_ action: @escaping () -> Void) {
         guard drivingControlsAllowed else { return }
+        let intentAt = Date()
         driveInteractionGate.perform(
             needsFinalization: driveCaptureCoordinator?.needsDashcamFinalization ?? false,
             finalize: { [weak self] completion in
@@ -941,6 +1086,8 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
                     dashcamRecordingEnabled = false
                     syncDriveRecorderState()
                 }
+                self.driveInteractionIntentAt = intentAt
+                defer { self.driveInteractionIntentAt = nil }
                 action()
             }
         )
@@ -960,6 +1107,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
             trafficSignDebugGenerationSessionContextMismatch = false
             trafficSignFrameContextIsCurrent = false
             latestTrafficSignDetectionContext = nil
+            latestCollectionPhoneRoadMatch = nil
             trafficSignFrameState.update(nil)
             updateTrafficSignWriteGate()
             // Already confirmed limits and pictograms retain their ordinary
@@ -1053,7 +1201,9 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
             }
         }
     }
-    @Published private(set) var speedCaptureMode: SpeedCaptureMode = .idle
+    @Published private(set) var speedCaptureMode: SpeedCaptureMode = .idle {
+        didSet { refreshUpcomingSpeedLimit() }
+    }
     @Published private(set) var tunnelModeState: TunnelModeTracker.State = .inactive
     @Published private(set) var isUnlimitedSpeedLimitActive: Bool = false
     @Published private(set) var appScreenshotState: AppScreenshotState?
@@ -1197,6 +1347,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     private var speedCaptureRecognitionRequest: SFSpeechAudioBufferRecognitionRequest?
     private var speedCaptureRecognitionTask: SFSpeechRecognitionTask?
     private var speedCaptureAudioEngine: AVAudioEngine?
+    private var speedCaptureOwnsAudioSession = false
     private var speedCaptureStartListeningTask: Task<Void, Never>?
     private var trafficSignEndOverlayTask: Task<Void, Never>?
     private var trafficSignEndOverlayGeneration = 0
@@ -1216,6 +1367,39 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     private var testReferenceClock: Date?
     private var speedReferenceTickTask: Task<Void, Never>?
     private var speedReferenceLastLocation: CLLocation?
+    private var conditionalClockContext: (rule: ConditionalSpeedRules.Reevaluation, way: String, path: String, generation: UInt64)?
+    private var conditionalBundleEvaluation: ConditionalSpeedRules.Result?
+    private var conditionalCameraPreview: (scope: String, value: ConditionalSpeedPreview)?
+    private var conditionalClockMinute: Int?
+    private var conditionalOCRAuthorityGate = ConditionalOCRInterpretation.AuthorityGate()
+    private struct LiveConditionalCamera {
+        let originAt: Date
+        let originElapsed: Double
+        let originDistance: Double
+        let speed: Int
+        let context: TrafficSignDetectionContext
+        let scope: String
+        let referenceGeneration: Int
+        var tracker = ConditionalOCRInterpretation.LiveTracker()
+        var record: ConditionalOCRInterpretation.Record?
+        var plain = false
+        var authorityEligible = false
+        var plainEligible = false
+        var knownPlate = false
+        var vehiclePlate: String?
+        var frames = Set<String>()
+        var lastVerdict: ConditionalOCRInterpretation.Verdict?
+        var reason = "pixel_verification_pending"
+        var lastOCRStatus = "not_returned"
+        var bundleLinkDiagnostic: String?
+        var offered = false
+        var superseded = false
+        var freshAfterVoice: Date?
+    }
+    private var conditionalOCRLive = [String: LiveConditionalCamera]()
+    private var conditionalOCRLiveAliases = [String: String]()
+    private var conditionalOCRLiveScope = ""
+
     private var lastKnownSpeedLimitKmh: Int?
     private var lastKnownBundleSpeedLimitKmh: Int?
     private var lastKnownBundleSpeedLimitAt: Date?
@@ -1236,6 +1420,35 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     private let trafficSignProcessingGate = TrafficSignWriteGate()
     private var currentTrafficSignSourceSignature: TrafficSignRuntimeSourceSignature?
     private var currentBundledSpeedLimitKmh: Int?
+    @Published private(set) var currentBundleSpeedProvenance: BundleSpeedProvenance?
+    var speedLimitSourceLabel: String {
+        if trafficSignPendingSpeedKmh != nil, !isInSpeedCaptureMode {
+            return NSLocalizedString("speed.source.camera_pending",comment: "")
+        }
+        return NSLocalizedString(SpeedLimitSourcePresentation.localizationKey(state: effectiveSpeedLimitState,
+            provenance: currentBundleSpeedProvenance), comment: "")
+    }
+    var trafficSignCaptureActivity: TSRCaptureActivity {
+        TSRCaptureActivity.resolve(selected: trafficSignRecognitionEnabled, daylightAllowed: cameraTSRDaylightAllowed,
+            locationKnown: currentLatitude != nil && currentLongitude != nil,
+            applicationActive: trafficSignApplicationIsActive, driving: isDriving,
+            modelReady: trafficSignRuntime != nil, recognitionActive: driveRecorderTrafficSignRecognitionActive,
+            independent: trafficSignRecognitionIndependentEnabled,
+            driveRecording: driveCaptureCoordinator?.sessionPurpose == .driveRecording
+                && driveCaptureCoordinator?.state == .recording)
+    }
+    var trafficSignCaptureActivityText: String {
+        NSLocalizedString(trafficSignCaptureActivity.localizationKey, comment: "")
+    }
+    var photoCameraActive: Bool {
+        driveCaptureCoordinator?.state == .recording && driveCaptureCoordinator?.isPhotoOutputAvailable == true
+    }
+    var photoCaptureStatusText: String {
+        let key=driveRecorderPanoramaxActive ? "capture.photos.active"
+            : photoCameraActive ? "capture.photo_camera.ready"
+            : panoramaxCaptureEnabled ? "capture.photos.selected" : "capture.photos.off"
+        return NSLocalizedString(key,comment: "")
+    }
     private var activeBundleDBSHA256: String?
     private var currentLocalCorrectionSpeedKmh: Int?
     private var currentLocalCorrectionValue: String?
@@ -1244,6 +1457,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     private var currentBundledUnlimitedSpeedLimitActive = false
     private var currentBaseUnlimitedSpeedLimitActive = false
     private var currentTrafficSignTravelDirection: TrafficSignTravelDirection = .unknown
+    private var latestCollectionPhoneRoadMatch: SignCollectionPhoneRoadMatch?
     private var latestTrafficSignMapFix: TSRMapFix?
     private var latestTrafficSignDetectionContext: TrafficSignDetectionContext?
     private var limitStreetBaseName: String?
@@ -2216,7 +2430,6 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         let endpointCount = manifestEndpoints.count
         Self.logger.notice("sync endpoints configured count=\(endpointCount, privacy: .public)")
         super.init()
-        TrafficSignSupplementaryOCR.warmUp()
         #if DEBUG
         if ProcessInfo.processInfo.environment["LANE_FULL_WORKLOAD_RUN_ID"] != nil { Self.testActiveInstance = self }
         #endif
@@ -2240,7 +2453,11 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         laneDetectionRuntime.onActivityChange = { [weak self] enabled in
             self?.driveCaptureCoordinator?.setLaneAnalysisEnabled(enabled)
         }
+        if panoramaxInventorySignsOnly { panoramaxRecognizedSignsOnly = false }
         applyPanoramaxConfiguration()
+        driveCaptureCoordinator?.onInventoryCaptureResult = { [weak self] ids, saved, captureID in
+            self?.inventorySignEncounters.captureFinished(ids, saved: saved, captureID: captureID, now: Date())
+        }
         driveCaptureCoordinator?.onChange = { [weak self] in
             self?.syncDriveRecorderState()
         }
@@ -2432,7 +2649,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     }
 
     var replacesSettingsWithDrivingPhotoButton: Bool {
-        DrivingPhotoPolicy.replacesSettings(speedKmh: currentSpeedKmh, hasSignal: drivingControlHasSignal)
+        DrivingPhotoPolicy.replacesSettings(speedKmh: currentSpeedKmh, hasSignal: drivingControlHasSignal, phoneIsFlat: phoneIsFlat)
     }
 
     func canCaptureDrivingPhoto(at now: Date = Date()) -> Bool {
@@ -2573,14 +2790,20 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     /// The camera queue never reaches into this MainActor-owned view model.
     func setTrafficSignApplicationActive(_ isActive: Bool) {
         if trafficSignApplicationIsActive != isActive { trafficSignBundleContextTracker.reset() }
+        if trafficSignApplicationIsActive != isActive { invalidateUpcomingSpeedLimit(reason: "lifecycle_changed") }
         trafficSignApplicationIsActive = isActive
+        if isActive && !isScreenshotMode {
+            Task { [weak self] in await self?.refreshSelectedBundleAfterForeground() }
+        }
         if isActive && !isScreenshotMode {
             drivingControlPostureMotion.start { [weak self] angle in
                 self?.updateDrivingControlPosture(angleDegrees: angle)
             }
         } else {
             drivingControlPostureMotion.stop()
-            if !isScreenshotMode { updateDrivingControlPosture(angleDegrees: nil) }
+            // A permission/share sheet can make the scene inactive while the
+            // phone remains flat. Keep its confirmed posture until live intake
+            // resumes instead of dismissing the underlying navigation.
         }
         if !isActive {
             retainedTrafficSignSupplementaryText = nil
@@ -2597,11 +2820,45 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         reconcileAutomaticCapture(allowTerminalRetry: isActive)
     }
 
+    /// Reconcile the persisted selection before retaining a background session's
+    /// SQLite connection. Routing still resolves border/coverage choices on GPS.
+    private func refreshSelectedBundleAfterForeground() async {
+        guard startupDataState == .ready, !isScreenshotMode else { return }
+        let generation = trafficSignContextGeneration
+        do {
+            guard let route = try await bundleManager.selectedLocalBundleRoute(),
+                  trafficSignApplicationIsActive, generation == trafficSignContextGeneration,
+                  route.dbPath != activeDBPath || route.bundleVersion != activeBundleVersion || route.dbSHA256 != activeBundleDBSHA256 else { return }
+            // A different regional selection must not override a currently
+            // routed foreign-country map merely because the app foregrounded.
+            if let activeMapCountryCode, let selectedCountry = normalizedCountryCode(route.countryCode),
+               activeMapCountryCode != selectedCountry { return }
+            mapLookupWorker.cancel()
+            invalidateTrafficSignOverrideForBaseSourceMutation()
+            speedReference.boundary("bundle_changed")
+            conditionalOCRLive.removeAll(); conditionalOCRLiveAliases.removeAll()
+            speedLimitServicePool.removeAll()
+            activeDBPath = route.dbPath; activeBundleVersion = route.bundleVersion; activeBundleDBSHA256 = route.dbSHA256
+            speedLimitService = makeSpeedLimitService(dbPath: route.dbPath)
+            await applyCountryContextForActiveBundle()
+            appendTSRLog("active_bundle_reconciled version=\(route.bundleVersion) sha256=\(route.dbSHA256 ?? "unverified")",timestamp:Date())
+        } catch { Self.logger.error("active bundle refresh failed: \(error.localizedDescription,privacy:.public)") }
+    }
+
     /// Re-evaluate with wall-clock time, even without a new GPS fix (e.g. at sunset).
     private func refreshCameraDaylight(now: Date = Date()) {
         guard !isScreenshotMode else { return }
         let allowed = SolarDaylight.permitsCameraTSR(latitude: currentLatitude, longitude: currentLongitude, at: now)
-        guard allowed != cameraTSRDaylightAllowed else { return }
+        let reason=allowed ? "daylight" : currentLatitude == nil || currentLongitude == nil ? "unknown_location" : "night"
+        let reasonChanged=lastLoggedCameraDaylightReason != reason
+        if reasonChanged {
+            lastLoggedCameraDaylightReason=reason
+            appendTSRLog("camera_daylight allowed=\(allowed) reason=\(reason)", timestamp: now)
+        }
+        guard allowed != cameraTSRDaylightAllowed else {
+            if reasonChanged { appendCaptureConfigurationDiagnostic(reason: "daylight_evaluated") }
+            return
+        }
         cameraTSRDaylightAllowed = allowed
         daylightTransitionGeneration += 1
         trafficSignOverridePolicy.clear()
@@ -2615,7 +2872,6 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
                 value: limitWayID == nil ? nil : SpeedReferenceValue(bundle.value))
             publishEffectiveSpeedLimitState(currentBaseEffectiveSpeedLimitState())
         }
-        appendTSRLog("camera_daylight allowed=\(allowed) reason=\(allowed ? "daylight" : "night_or_unknown_location")", timestamp: now)
     }
 
     private var trafficSignProcessingIsEnabled: Bool {
@@ -2642,6 +2898,13 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
             "schemaVersion": 1,
             "photosSelected": panoramaxCaptureEnabled, "photosEnabled": driveRecorderPanoramaxActive,
             "dashcamEnabled": driveRecorderDashcamActive, "recognitionEnabled": trafficSignProcessingIsEnabled,
+            "recognitionSelected": trafficSignRecognitionEnabled,
+            "independentRecognitionSelected": trafficSignRecognitionIndependentEnabled,
+            "recognitionRunning": driveRecorderTrafficSignRecognitionActive,
+            "recognitionActivity": trafficSignCaptureActivity.rawValue,
+            "daylightAllowed": cameraTSRDaylightAllowed,
+            "photoCameraActive": photoCameraActive,
+            "photoOutputAvailable": driveCaptureCoordinator?.isPhotoOutputAvailable == true,
             "applicationActive": trafficSignApplicationIsActive, "driving": isDriving,
             "showDetectedLanes": showDetectedLanes,
             "laneOverlaySource": "independent_preview",
@@ -2683,7 +2946,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     private func handleTrafficSignRecognitionSettingChange() {
         cancelVisionDismissalVoice()
         trafficSignBundleContextTracker.reset()
-        resetTrafficSignPictogram()
+        resetTrafficSignPictogram(preserveDisplay: true)
         trafficSignRecorderGeneration &+= 1
         trafficSignContextGeneration &+= 1
         trafficSignFeedbackGate.reset()
@@ -2695,6 +2958,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         publishEffectiveSpeedLimitState(currentBaseEffectiveSpeedLimitState())
         refreshTrafficSignFrameSnapshot()
         reconcileAutomaticCapture(allowTerminalRetry: true)
+        appendCaptureConfigurationDiagnostic(reason: "recognition_selection_or_gate")
     }
 
     private func reconcileAutomaticCapture(allowTerminalRetry: Bool = false) {
@@ -2768,8 +3032,16 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     private func applySpeedReferenceBoundary(for passage: TrafficSignPassageEvent) {
         if passage.isUnconditional {
             switch passage.action {
-            case .cityEntry: speedReference.boundary("city_entry")
-            case .cityExit: speedReference.boundary("city_exit")
+            case .cityEntry:
+                cameraTownLocality.observe(insideCity: true, at: passage.activationTimestampUTC,
+                    countryCode: passage.countryCode ?? activeMapCountryCode)
+                lastLookupInsideCity = true; lastLookupCitySource = CameraTownLocalityLatch.source
+                speedReference.boundary("city_entry")
+            case .cityExit:
+                cameraTownLocality.observe(insideCity: false, at: passage.activationTimestampUTC,
+                    countryCode: passage.countryCode ?? activeMapCountryCode)
+                lastLookupInsideCity = false; lastLookupCitySource = CameraTownLocalityLatch.source
+                speedReference.boundary("city_exit")
             case .maximumSpeedEnd, .allRestrictionsEnd, .zoneEnd, .pedestrianZoneEnd, .motorwayExit, .motorroadExit:
                 speedReference.boundary("applicable_end")
             default: break
@@ -2824,6 +3096,84 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         return TrafficSignCoordinate(latitude: latitude, longitude: longitude)
     }
 
+    private func invalidateUpcomingSpeedLimit(reason: String, newDrive: Bool = false) {
+        upcomingSpeedLimitGeneration &+= 1
+        upcomingSpeedLimitExpiryTask?.cancel()
+        upcomingSpeedLimitExpiryTask = nil
+        if newDrive { upcomingSpeedLimitTracker.reset() }
+        else { upcomingSpeedLimitTracker.invalidate(reason: reason) }
+        upcomingSpeedLimit = nil
+        inactiveSpeedLimitPreview = nil
+        activeConditionalRestrictionText = nil
+    }
+
+    private func refreshUpcomingSpeedLimit(now: Date = Date()) {
+        let obscured = !isDriving || !trafficSignApplicationIsActive || mapLookupWorker.isPaused || isInSpeedCaptureMode
+            || trafficSignPendingSpeedKmh != nil || trafficSignEndOverlayVisible || speedReference.machine?.pendingContext == true
+        let camera = conditionalCameraPreview.flatMap { $0.scope == conditionalOCRAuthorityScope ? $0.value : nil }
+        let evaluation = conditionalClockContext.flatMap { context in
+            context.path == activeDBPath && context.way == limitWayID && context.generation == trafficSignContextGeneration
+                && latestTrafficSignDetectionContext?.matchedWayStable == true ? conditionalBundleEvaluation : nil
+        }
+        let bundle = evaluation?.inactivePreview
+        let active = !obscured && effectiveSpeedLimitState.source == .bundle
+            && evaluation?.unresolved == false && evaluation?.kmh == effectiveSpeedLimitState.value.speedKmh
+            && evaluation?.unlimited == (effectiveSpeedLimitState.value == .unlimited)
+            ? evaluation?.activeRestrictionText.map(ConditionalSpeedRules.localizedRestrictionText) : nil
+        let inactive = !obscured && !effectiveSpeedLimitState.source.isStale
+            ? [camera, bundle].compactMap { $0 }.first { $0.speedKmh != effectiveSpeedLimitState.value.speedKmh }
+            : nil
+        if inactiveSpeedLimitPreview != inactive || activeConditionalRestrictionText != active {
+            inactiveSpeedLimitPreview = inactive
+            activeConditionalRestrictionText = active
+            let fields: [String: Any] = ["schemaVersion": 1, "way": limitWayID ?? "none",
+                "source": effectiveSpeedLimitState.source.rawValue,
+                "selectedKmh": effectiveSpeedLimitState.value.speedKmh as Any? ?? NSNull(),
+                "activeText": active as Any? ?? NSNull(),
+                "inactiveText": inactive?.localizedRestrictionText as Any? ?? NSNull(), "obscured": obscured]
+            if let data = try? JSONSerialization.data(withJSONObject: fields, options: .sortedKeys),
+               let json = String(data: data, encoding: .utf8) {
+                appendTSRLog("conditional_speed_presentation_v1=\(json)", timestamp: now)
+            }
+        }
+        let selected = upcomingSpeedLimitTracker.selection(currentKmh: effectiveSpeedLimitState.value.speedKmh,
+            unlimited: effectiveSpeedLimitState.value == .unlimited,
+            currentIsStale: effectiveSpeedLimitState.source.isStale,
+            obscured: obscured, now: now)
+        if upcomingSpeedLimit != selected { upcomingSpeedLimit = selected }
+        let snapshot = upcomingSpeedLimitTracker.snapshot
+        let signature = "\(selected?.identity ?? "none")|\(upcomingSpeedLimitTracker.reason)"
+        if signature != upcomingSpeedLimitDiagnostic {
+            upcomingSpeedLimitDiagnostic = signature
+            appendTSRLog("upcoming_speed_limit reason=\(upcomingSpeedLimitTracker.reason) sign=\(selected?.signID ?? "none") direction=\(selected?.direction ?? 0) station_m=\(selected?.stationM ?? -1) distance_m=\(selected?.distanceM ?? -1) horizon_m=\(snapshot?.lookaheadDistanceM ?? 300) current=\(effectiveSpeedLimitState.value.speedKmh ?? -1) source=\(effectiveSpeedLimitState.source.rawValue) bundle=\(activeBundleDBSHA256 ?? activeBundleVersion) scope=\(snapshot?.relationGroupIDs.map(String.init).joined(separator: ",") ?? "none") path=\(snapshot?.path.map { $0.wayID + ":" + String($0.direction) }.joined(separator: ">") ?? "none") topology=\(snapshot?.topologyAvailable == true) query_ms=\(snapshot?.queryTimeMs ?? 0)", timestamp: now)
+        }
+    }
+
+    private func consumeUpcomingSpeedLimit(_ snapshot: UpcomingSpeedLimitSnapshot?, location: CLLocation,
+                                          requiresCertifiedContinuation: Bool = false) {
+        let now = Date()
+        let bundleIdentity = activeBundleDBSHA256 ?? (activeDBPath + "|" + activeBundleVersion)
+        if requiresCertifiedContinuation && !upcomingSpeedLimitTracker.certifiesContinuation(snapshot, bundle: bundleIdentity) {
+            upcomingSpeedLimitExpiryTask?.cancel()
+            upcomingSpeedLimitTracker.invalidate(reason: "unstable_match")
+            upcomingSpeedLimit = nil
+            return
+        }
+        upcomingSpeedLimitTracker.consume(snapshot, bundle: bundleIdentity,
+            at: location.timestamp, now: now)
+        upcomingSpeedLimitExpiryTask?.cancel()
+        guard let at = upcomingSpeedLimitTracker.fixTimestamp else { upcomingSpeedLimit = nil; return }
+        let generation = upcomingSpeedLimitGeneration
+        let delay = max(0, 3 - now.timeIntervalSince(at))
+        upcomingSpeedLimitExpiryTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            guard !Task.isCancelled, let self, self.upcomingSpeedLimitGeneration == generation,
+                  self.upcomingSpeedLimitTracker.fixTimestamp == at else { return }
+            self.upcomingSpeedLimitTracker.invalidate(reason: "stale_fix")
+            self.refreshUpcomingSpeedLimit()
+        }
+    }
+
     private func publishEffectiveSpeedLimitState(_ state: EffectiveSpeedLimitState, producerEvent: TrafficSignRecognitionEvent? = nil) {
         let presentedState: EffectiveSpeedLimitState
         if state.source == .camera || state.isUserCorrection || state.hasCameraEvidenceMarker {
@@ -2863,7 +3213,8 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
                     passageTrackID: nil,
                     resolverTrackID: passage?.physicalTrackID,
                     resolverEnclosing: trafficSignEffectiveLimitResolver.hasActiveEnclosingSpeedRule
-                ), let receipt = speedReference.camera(id: offer.evidenceID, value: value, enclosing: offer.enclosing) {
+                ), !blocksUnverifiedOCRParent(offer.trackID),
+                   let receipt = speedReference.camera(id: offer.evidenceID, value: value, enclosing: offer.enclosing) {
                     var fields = receipt.diagnosticFields
                     fields["provenance"] = offer.provenance
                     fields["presentationReason"] = presentedState.presentationReason
@@ -2909,7 +3260,42 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
             speedLimitDisplayText = nil
             isUnlimitedSpeedLimitActive = false
         }
+        refreshUpcomingSpeedLimit()
         updateVisionDismissalVoiceWindow()
+    }
+
+    private func conditionalBundleApplicability(_ rule:ConditionalSpeedRules.Reevaluation,selected:SpeedReferenceValue?,
+                                                at:Date, evaluation: ConditionalSpeedRules.Result) -> [String:Any] {
+        let ast = rule.rulesJSON.data(using:.utf8).flatMap { try? JSONSerialization.jsonObject(with:$0) } ?? [:]
+        return ["status":selected == nil ? "unresolved":"applicable",
+            "context_revision":speedReference.machine?.applicabilityRevision ?? 0,
+            "conditions":["producer":"osm_bundle_conditional","rule_set":ast,
+                "wetness_handling":"normal_reference_with_conditional_preview",
+                "evaluation_reason":evaluation.reason,"conditional_unresolved":evaluation.unresolved,
+                "evaluated_at":at.timeIntervalSince1970,"selected_limit":selected?.json ?? [:],
+                "independent_base_kmh":rule.baseKmh as Any? ?? NSNull(),"independent_base_unlimited":rule.baseUnlimited]]
+    }
+    private func reevaluateConditionalClock(at now: Date = Date()) {
+        let minute = Int(floor(now.timeIntervalSince1970 / 60))
+        guard conditionalClockMinute != minute else { return }
+        conditionalClockMinute = minute
+        guard isDriving, let context = conditionalClockContext,
+              context.path == activeDBPath, context.way == limitWayID,
+              context.generation == trafficSignContextGeneration else {
+            conditionalClockContext = nil
+            conditionalBundleEvaluation = nil
+            return
+        }
+        let result = context.rule.evaluate(at: now)
+        conditionalBundleEvaluation = result
+        currentBundledSpeedLimitKmh = result.kmh
+        currentBundledUnlimitedSpeedLimitActive = result.unlimited
+        // Re-publish only the bundle producer. Camera/driver observation origins,
+        // route matching and GPS freshness are never advanced by a clock tick.
+        let value = EffectiveSpeedLimitState.base(localValue: nil, bundledSpeedKmh: result.kmh, bundledUnlimited: result.unlimited).value
+        speedReference.bundle(id:"\(activeBundleVersion):\(context.way)",value:SpeedReferenceValue(value),
+            applicability:conditionalBundleApplicability(context.rule,selected:SpeedReferenceValue(value),at:now,evaluation:result))
+        appendTSRLog("conditional_speed_clock way=\(context.way) unresolved=\(result.unresolved) reason=\(result.reason)", timestamp: now)
     }
 
     private func publishLegacyTrafficSignOverride(from state: EffectiveSpeedLimitState) {
@@ -3300,7 +3686,8 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
             // These files never enter the Panoramax queue.
             diagnosticCaptureEnabled: debugLoggingEnabled && driveRecorderState == .recording
                 && driveRecorderDashcamActive
-                && driveRecorderTrafficSignRecognitionActive
+                && driveRecorderTrafficSignRecognitionActive,
+            collectionPhoneRoadMatch: trafficSignFrameContextIsCurrent ? latestCollectionPhoneRoadMatch : nil
         ))
     }
 
@@ -3318,11 +3705,13 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     /// under the previous OSM/local snapshot immediately. The next completed
     /// map match publishes a fresh coherent context.
     private func invalidateTrafficSignInferenceContext() {
+        invalidateUpcomingSpeedLimit(reason: "context_invalidated")
         resetTrafficSignPictogram(resetSpeechGate: false, preserveDisplay: true)
         trafficSignContextGeneration &+= 1
         trafficSignDebugGenerationSessionContextMismatch = false
         trafficSignFrameContextIsCurrent = false
         latestTrafficSignDetectionContext = nil
+        latestCollectionPhoneRoadMatch = nil
         trafficSignFrameState.update(nil)
         updateTrafficSignWriteGate()
     }
@@ -3371,6 +3760,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         trafficSignContextGeneration &+= 1
         trafficSignFrameContextIsCurrent = false
         latestTrafficSignDetectionContext = nil
+        latestCollectionPhoneRoadMatch = nil
         trafficSignFrameState.update(nil)
         trafficSignOverridePolicy.clear()
         trafficSignTraversalTracker.reset()
@@ -3394,9 +3784,272 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         )
     }
 
+    private func consumeInventorySigns(_ result: SpeedLimitResult, location: CLLocation, speedKmh: Double,
+                                       lookupCompletedAt: Date = Date()) {
+        let bundle = activeBundleDBSHA256 ?? activeBundleVersion
+        if inventoryBundleIdentity != bundle {
+            inventorySignEncounters.finish(now: Date())
+            inventoryBoundaryPassageTracker.reset()
+            lastInventoryCancellationID = nil
+            inventoryEstablishedCityContext = nil
+            inventoryTownBoundaryWayID = nil
+            inventoryEndResetScope = nil
+            inventoryTownOrigin = nil
+            inventoryEndOrigin = nil
+            inventorySecondaryDisplay.reset()
+            secondaryDisplayChangeReason="bundle_changed"
+            inventorySecondarySign = nil
+            lastInventoryDisplayDiagnostic = nil
+            inventoryBundleIdentity = bundle
+            lastInventoryEndEncounterID = nil
+        }
+        let lookup = result.inventorySigns
+        let fresh = location.timestamp <= Date().addingTimeInterval(1)
+            && Date().timeIntervalSince(location.timestamp) <= 3
+        if fresh, inventoryEstablishedCityContext == nil, let inside=lookup?.activeRule?.insideCity {
+            inventoryEstablishedCityContext=inside
+            inventoryTownBoundaryWayID=lookup?.wayID
+            if let rule=lookup?.activeRule, rule.isBoundary {
+                inventoryTownOrigin=rule.provenance(wayID:lookup?.wayID)
+            }
+        }
+        let positionUsable=fresh && location.horizontalAccuracy.isFinite && (0...25).contains(location.horizontalAccuracy)
+        let crossedBoundaries = inventoryBoundaryPassageTracker.consume(fresh ? lookup : nil, bundle:bundle, at:location.timestamp,
+            latitude:positionUsable ? location.coordinate.latitude : nil,longitude:positionUsable ? location.coordinate.longitude : nil)
+        let cancellation = fresh ? lookup?.activeRule.flatMap { $0.isCancellation ? $0 : nil } : nil
+        if let cancellation, let way=lookup?.wayID {
+            inventoryEndResetScope=(way,cancellation.direction)
+            inventoryEndOrigin=cancellation.provenance(wayID:way)
+        }
+        let cancellationID = cancellation.map { "\(bundle):\($0.signID):\($0.direction)" }
+        let newCancellation = cancellationID != nil && cancellationID != lastInventoryCancellationID ? cancellation : nil
+        lastInventoryCancellationID = cancellationID
+        if let boundary = crossedBoundaries.last ?? newCancellation,
+           !boundary.isBoundary || cameraTownLocality.supersedeByPhysicalBoundary(at: location.timestamp) {
+            // Advance the full boundary epoch before any local correction can be re-offered.
+            let immediateOffer: InventorySignRoadOffer
+            if lookup?.activeRule != nil {
+                immediateOffer = .init(speedKmh:result.speedLimitKmh,unlimited:result.isUnlimitedSpeedLimit == true)
+            } else {
+                immediateOffer = InventorySignRoadOffer.resolve(boundary,country:activeMapCountryCode ?? "DE",
+                    highway:result.highway,settlementInsideCity:inventoryEstablishedCityContext ?? result.insideCity)
+            }
+            currentBundledSpeedLimitKmh = immediateOffer.speedKmh
+            currentBundledUnlimitedSpeedLimitActive = immediateOffer.unlimited
+            currentBaseUnlimitedSpeedLimitActive = immediateOffer.unlimited
+            lastKnownLimitPresentation.reset()
+            if boundary.isBoundary {
+                inventoryEstablishedCityContext=boundary.insideCity
+                inventoryTownBoundaryWayID=lookup?.wayID
+                inventoryEndResetScope=nil
+                inventoryTownOrigin=boundary.provenance(wayID:lookup?.wayID)
+                inventoryEndOrigin=nil
+                lastLookupInsideCity = boundary.insideCity
+                lastLookupCitySource = "settlement:inventory:high"
+                invalidateTrafficSignStateForBundledCityContextTransition(
+                    boundary.insideCity == true ? .enteredCity : .exitedCity, timestamp: location.timestamp)
+            } else if boundary.isCancellation {
+                if let way=lookup?.wayID { inventoryEndResetScope=(way,boundary.direction) }
+                inventoryEndOrigin=boundary.provenance(wayID:lookup?.wayID)
+                let freshBase=EffectiveSpeedLimitState.base(localValue:nil,
+                    bundledSpeedKmh:currentBundledSpeedLimitKmh,bundledUnlimited:currentBaseUnlimitedSpeedLimitActive)
+                let end=trafficSignEffectiveLimitResolver.applyInventoryEnd(
+                    action:boundary.code == "DE:282" ? .allRestrictionsEnd : .maximumSpeedEnd(boundary.expectedEndSpeedKmh),
+                    base:freshBase)
+                if end.applied {
+                    // Match the existing unconditional camera-end path's local
+                    // correction handling, while retaining the typed enclosure.
+                    clearActiveLocalSpeedCorrection()
+                    speedReference.boundary("applicable_end")
+                    trafficSignOverridePolicy.clear()
+                    invalidateTrafficSignInferenceContext()
+                    publishEffectiveSpeedLimitState(end.effectiveState)
+                    let sign = lookup?.signs.first { $0.signID == boundary.signID }
+                        .flatMap { trafficSignPresentationCatalog?.sign(forInventory: $0) }
+                        ?? trafficSignPresentationCatalog?.endSign(for: boundary.code)
+                    if let sign { showTrafficSignEndOverlay(sign) }
+                    trafficSignDisplayState.invalidate(at: location.timestamp)
+                    trafficSignPictogram = trafficSignDisplayState.sign
+                    inventorySecondaryDisplay.replacedByCamera(at: location.timestamp)
+                }
+            }
+            appendTSRLog("inventory_boundary sign_id=\(boundary.signID) direction=\(boundary.direction)", timestamp:location.timestamp)
+        }
+        inventorySignEncounters.update(lookup, bundle:bundle, at:location.timestamp, now:Date(),
+            cameraEnabled:trafficSignRecognitionEnabled,
+            cameraAvailable:driveRecorderTrafficSignRecognitionActive && trafficSignRuntime != nil,
+            classes:trafficSignPresentationCatalog?.classLabels ?? [],
+            latitude:location.coordinate.latitude,longitude:location.coordinate.longitude,accuracy:location.horizontalAccuracy,
+            bundleSHA256:activeBundleDBSHA256,bundleVersion:activeBundleVersion,
+            heading:location.course.isFinite && (0..<360).contains(location.course) ? location.course : nil,
+            headingAccuracy:location.courseAccuracy.isFinite && location.courseAccuracy >= 0 ? location.courseAccuracy : nil)
+        if inventorySecondaryDisplay.invalidateMapillary(heading: location.course, now: Date(), at: location.timestamp) {
+            secondaryDisplayChangeReason = "mapillary_heading_or_last_seen"
+            inventorySecondarySign = inventorySecondaryDisplay.sign
+            scheduleInventorySecondaryExpiry()
+        }
+        // A usable geofence fix admits a new card. Loss of GPS or leaving the
+        // geofence ends live evidence, while the last admitted card remains.
+        if positionUsable, let lookup {
+            let endEncounter = inventorySignEncounters.visible.first { sign in
+                sign.isSpeedEnd && sign.signID != lookup.activeRule?.signID
+                    && !lookup.boundaries.contains { $0.signID == sign.signID }
+            }
+            if let endEncounter, endEncounter.signID != lastInventoryEndEncounterID,
+               let pictogram = trafficSignPresentationCatalog?.sign(forInventory: endEncounter) {
+                showTrafficSignEndOverlay(pictogram)
+            }
+            lastInventoryEndEncounterID = endEncounter?.signID
+            let previousTriggerAt = inventorySecondaryDisplay.triggeredAt
+            if let held=inventorySecondarySign,
+               let live=lookup.signs.first(where: { $0.signID == held.signID }),
+               live.secondaryFaceStatus(heading:location.course,
+                    headingAccuracy:location.courseAccuracy) == "known_opposite_face",
+               inventorySecondaryDisplay.invalidateOppositeFace(signID:live.signID,at:location.timestamp) {
+                secondaryDisplayChangeReason="known_opposite_face"
+            }
+            if inventorySecondaryDisplay.consume(inventorySignEncounters.visible, at:location.timestamp) {
+                secondaryDisplayChangeReason="inventory_trigger"
+                trafficSignDisplayState.invalidate(at: location.timestamp)
+                trafficSignPictogram = trafficSignDisplayState.sign
+            }
+            inventorySecondarySign = inventorySecondaryDisplay.sign
+            if inventorySecondaryDisplay.triggeredAt != previousTriggerAt {
+                scheduleInventorySecondaryExpiry()
+            }
+        }
+        logInventoryDisplaySelection(lookup:lookup, location:location,
+            queryMs:result.queryTimeMs, lookupCompletedAt:lookupCompletedAt)
+        if panoramaxInventorySignsOnly, fresh {
+            let ids = inventorySignEncounters.pendingCaptureIDs
+            if !ids.isEmpty, driveCaptureCoordinator?.ingestInventorySigns(ids, location:location,
+                speedMetersPerSecond:speedKmh/3.6) == true { inventorySignEncounters.captureRequested(ids) }
+        }
+    }
+
+    private func scheduleInventorySecondaryExpiry() {
+        inventorySecondaryExpiryTask?.cancel()
+        inventorySecondaryExpiryTask = nil
+        guard let sign = inventorySecondaryDisplay.sign, let triggeredAt = inventorySecondaryDisplay.triggeredAt else { return }
+        var delay: TimeInterval?
+        if SecondarySignDisplayPolicy.inventoryPresentation(sign) == .brief { delay = 3 }
+        if sign.sourceID == "mapillary-eval", let expires = sign.mapillaryDisplayExpiresAt {
+            let remaining = max(0, expires.addingTimeInterval(0.001).timeIntervalSinceNow)
+            delay = min(delay ?? remaining, remaining)
+        }
+        guard let delay else { return }
+        let signID = sign.signID
+        inventorySecondaryExpiryTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled, let self,
+                  self.inventorySecondaryDisplay.expire(signID: signID, triggeredAt: triggeredAt) else { return }
+            self.secondaryDisplayChangeReason = "secondary_timeout"
+            self.inventorySecondarySign = nil
+        }
+    }
+
+    private func updateCameraSecondaryExpiry(for sign: TrafficSignPresentationCatalog.Sign) -> Bool {
+        let clock = ContinuousClock()
+        let now = clock.now
+        let presentation = SecondarySignDisplayPolicy.presentation(sign.classID, signCode: sign.signCode,
+            country: trafficSignPresentationCatalog?.country ?? "DE")
+        let deadline = presentation == .brief ? cameraSecondaryDisplayWindow.observe(sign.classID, at: now) : nil
+        if let deadline, deadline <= now { return false }
+        guard deadline != cameraSecondaryDeadline else { return true }
+        cameraSecondaryDeadline = deadline
+        cameraSecondaryExpiryTask?.cancel()
+        cameraSecondaryExpiryTask = nil
+        if cameraSecondaryExpired { cameraSecondaryExpired = false }
+        guard let deadline else { return true }
+        cameraSecondaryExpiryTask = Task { @MainActor [weak self] in
+            try? await clock.sleep(until: deadline)
+            guard !Task.isCancelled, let self else { return }
+            self.secondaryDisplayChangeReason = "secondary_timeout"
+            self.cameraSecondaryExpired = true
+        }
+        return true
+    }
+
+    private func logInventoryDisplaySelection(lookup: InventorySignLookup?, location: CLLocation,
+                                             queryMs: Double, lookupCompletedAt: Date) {
+        guard debugLoggingEnabled else { return }
+        let selected=inventorySecondarySign
+        let renderMode = !trafficSignPictogramEnabled ? "disabled"
+            : selected == nil ? "none" : trafficSignPictogramForDisplay == nil ? "text" : "pictogram"
+        let faceRejected=lookup?.signs.filter { $0.secondaryFaceStatus(heading:location.course,headingAccuracy:location.courseAccuracy) == "known_opposite_face" }.count ?? 0
+        let faceUnknown=lookup?.signs.filter { $0.secondaryFaceStatus(heading:location.course,headingAccuracy:location.courseAccuracy) == "face_unknown" }.count ?? 0
+        let signature="\(selected?.signID ?? "none")|\(lookup?.signs.count ?? 0)|\(inventorySignEncounters.visible.count)|\(faceRejected)|\(faceUnknown)|\(renderMode)|\(trafficSignApplicationIsActive)"
+        guard signature != lastInventoryDisplayDiagnostic else { return }
+        lastInventoryDisplayDiagnostic=signature
+        let published=Date()
+        let fields:[String:Any] = ["schema_version":1,
+            "selected_sign_id":selected?.signID as Any? ?? NSNull(),
+            "selected_code":selected?.code as Any? ?? NSNull(),
+            "source_id":selected?.sourceID as Any? ?? NSNull(),
+            "nearby_count":lookup?.signs.count ?? 0,"eligible_count":inventorySignEncounters.visible.count,
+            "face_rejected_count":faceRejected,"face_unknown_count":faceUnknown,
+            "secondary_eligible_count":inventorySignEncounters.visible.filter { $0.kind != "speed_limit" }.count,
+            "held_outside_geofence":selected != nil && lookup?.signs.contains(where: { $0.signID == selected?.signID }) != true,
+            "render_mode":renderMode,"application_active":trafficSignApplicationIsActive,
+            "trigger_fix_at":inventorySecondaryDisplay.triggeredAt?.timeIntervalSince1970 as Any? ?? NSNull(),
+            "current_fix_at":location.timestamp.timeIntervalSince1970,
+            "lookup_completed_at":lookupCompletedAt.timeIntervalSince1970,"ui_published_at":published.timeIntervalSince1970,
+            "fix_age_ms":published.timeIntervalSince(location.timestamp)*1000,"query_ms":queryMs,
+            "selection_only":true,"paint_observed":false]
+        if let data=try? JSONSerialization.data(withJSONObject:fields,options:[.sortedKeys]),
+           let json=String(data:data,encoding:.utf8) { appendTSRLog("inventory_display_selection=\(json)") }
+    }
+
+    private func applyInventoryCityLatch(_ result: inout SpeedLimitResult) {
+        guard let inventory=result.inventorySigns else { return }
+        let currentWay=inventory.wayID ?? result.wayID
+        let endMask=inventoryEndResetScope.map { scope in
+            currentWay == scope.way && (inventory.direction == nil || inventory.direction == scope.direction)
+        } == true
+        guard let inside=inventoryEstablishedCityContext else {
+            if endMask, inventory.activeRule == nil {
+                let end=InventoryTrafficRule(ruleID:"end-context",signID:"end-context",code:"DE:278",direction:1,
+                    stationM:0,startM:0,endM:0,speedKmh:nil,insideCity:result.insideCity)
+                let offer=InventorySignRoadOffer.resolve(end,country:activeMapCountryCode ?? "DE",
+                    highway:result.highway,settlementInsideCity:result.insideCity)
+                result.speedLimitKmh=offer.speedKmh
+                result.isUnlimitedSpeedLimit=offer.unlimited ? true : nil
+                result.speedSource="INVENTORY_RESET_CONTEXT"
+                result.bundleSpeedProvenance=(inventoryEndOrigin ?? .init(kind:.inventoryResetContext))
+                    .retainingOrigin(as:.inventoryResetContext,wayID:currentWay)
+            }
+            return
+        }
+        result.insideCity=inside
+        result.citySource="settlement:inventory:high"
+        let active=inventory.activeRule
+        let oldContextRule = active?.insideCity != nil && active?.insideCity != inside
+        let explicitFreshWay = currentWay != nil && currentWay != inventoryTownBoundaryWayID
+            && (result.speedSource == "EXPLICIT_TAG" || result.speedSource == "EXPLICIT_UNLIMITED_TAG")
+        if oldContextRule || (active == nil && (!explicitFreshWay || endMask)) {
+            let contextRule=InventoryTrafficRule(ruleID:"town-context",signID:"town-context",code:"DE:310",direction:1,
+                stationM:0,startM:0,endM:0,speedKmh:nil,insideCity:inside)
+            let offer=InventorySignRoadOffer.resolve(contextRule,country:activeMapCountryCode ?? "DE",
+                highway:result.highway,settlementInsideCity:inside)
+            result.speedLimitKmh=offer.speedKmh
+            result.isUnlimitedSpeedLimit=offer.unlimited ? true : nil
+            result.speedSource="INVENTORY_TOWN_CONTEXT"
+            let origin=endMask ? inventoryEndOrigin ?? inventoryTownOrigin : inventoryTownOrigin
+            result.bundleSpeedProvenance=(origin ?? .init(kind:.inventoryTownContext))
+                .retainingOrigin(as:endMask ? .inventoryResetContext : .inventoryTownContext,wayID:currentWay)
+        }
+    }
+
     private func applyBundledSettlementContext(
         insideCity: Bool?, source: String?, timestamp: Date, coordinate: TrafficSignCoordinate?
     ) {
+        if let inside = cameraTownLocality.insideCity {
+            // Camera locality is already a passed-boundary fact. A map refresh
+            // must not replay a contrary town transition or clear its authority.
+            lastLookupInsideCity = inside
+            lastLookupCitySource = CameraTownLocalityLatch.source
+            return
+        }
         let transition = trafficSignBundleContextTracker.observeTransition(
             insideCity: insideCity, citySource: source, timestamp: timestamp, coordinate: coordinate
         )
@@ -3436,6 +4089,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         activeMapCountryCode = nil
         localObservationStreetNames = [:]
         currentBundledSpeedLimitKmh = nil
+        currentBundleSpeedProvenance = nil
         currentBundledUnlimitedSpeedLimitActive = false
         currentBaseUnlimitedSpeedLimitActive = false
         lastKnownBundleSpeedLimitKmh = nil
@@ -3479,6 +4133,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         guard bundleVersion != activeBundleVersion
                 || dbPath != activeDBPath
                 || normalizedSHA != activeSHA else { return }
+        speedLimitServicePool.resetMapAmendmentPassages()
         invalidateTrafficSignOverrideForBaseSourceMutation()
     }
 
@@ -3502,13 +4157,15 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     }
 
     var canDisregardVision: Bool {
-        trafficSignEffectiveLimitResolver.activePassage != nil || trafficSignOverridePolicy.activeOverride != nil ||
+        guard UserCorrectionAvailability.enabled else { return false }
+        return trafficSignEffectiveLimitResolver.activePassage != nil || trafficSignOverridePolicy.activeOverride != nil ||
             speedReference.output?.source == "camera"
     }
 
     func disregardVision() { disregardVision(recordCollectionCorrection: true) }
 
     private func disregardVision(recordCollectionCorrection: Bool) {
+        guard UserCorrectionAvailability.enabled else { return }
         if recordCollectionCorrection {
             let attempt = SignCollectionJSON.uuid()
             signCollection.freezeCorrection(attempt: attempt, presentation: trafficSignEffectiveLimitResolver.activePassage?.physicalTrackID ?? trafficSignOverridePolicy.activeOverride?.trackId)
@@ -3527,6 +4184,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         trafficSignRecognitionActiveOverride = nil
         trafficSignRecognitionLastEvent = nil
         trafficSignPassageUpdate = .idle
+        secondaryDisplayChangeReason="camera_dismissed"
         resetTrafficSignPictogram()
         speedReference.dismissCamera()
         publishEffectiveSpeedLimitState(base)
@@ -3536,6 +4194,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     /// Permission dialogs are prepared only with a fresh, verified standstill.
     /// A detected sign never opens an authorization dialog while driving.
     func prepareVisionDismissalVoicePermissionsIfNeeded(isStationary: Bool) {
+        guard UserCorrectionAvailability.enabled else { return }
         visionDismissalPermissionStationary = isStationary
         guard isStationary, trafficSignApplicationIsActive, trafficSignRecognitionEnabled,
               appScreenshotState == nil, visionDismissalPermissionTask == nil else { return }
@@ -3567,6 +4226,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     }
 
     private func updateVisionDismissalVoiceWindow() {
+        guard UserCorrectionAvailability.enabled else { return }
         guard let identity = currentVisionDismissalEvidenceID else {
             cancelVisionDismissalVoice()
             return
@@ -3673,7 +4333,368 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     /// Accepts one immutable frame result. A generation-matched confirmed live
     /// frame may update presentation immediately; only a finalized passage
     /// reaches persistence and the durable camera assertion.
+    private var conditionalOCRAuthorityScope: String { "\(trafficSignRecorderGeneration):\(trafficSignContextGeneration)" }
+
+    private var conditionalOCRNow: Date {
+#if DEBUG
+        return testReferenceClock ?? Date()
+#else
+        return Date()
+#endif
+    }
+    private func liveConditionalEntryID(_ id: String?) -> String? { id.map { conditionalOCRLiveAliases[$0] ?? $0 } }
+    private func bundleLinksConditionalCamera(_ entry: LiveConditionalCamera, at: Date) -> Bool {
+        guard let bundle = conditionalClockContext, bundle.path == activeDBPath,
+              liveConditionalScopeIsCurrent(entry), let current = latestTrafficSignDetectionContext,
+              bundle.generation == trafficSignContextGeneration, bundle.way == limitWayID,
+              bundle.way == current.wayId, bundle.way == entry.context.wayId else { return false }
+        return bundle.rule.containsConditionalLimit(entry.speed, at: at)
+    }
+    private func blocksUnverifiedOCRParent(_ id: String?) -> Bool {
+        guard let id else { return false }
+        if let key = liveConditionalEntryID(id), let entry = conditionalOCRLive[key],
+           bundleLinksConditionalCamera(entry, at: conditionalOCRNow) { return true }
+        if let key = liveConditionalEntryID(id), let entry = conditionalOCRLive[key], !entry.knownPlate, entry.plain, entry.plainEligible, !entry.superseded,
+           liveConditionalScopeIsCurrent(entry), conditionalOCRNow.timeIntervalSince(entry.originAt) < 300,
+           speedReference.traveledMeters-entry.originDistance < 5000 { return false }
+        return conditionalOCRAuthorityGate.blocks(id, scope: conditionalOCRAuthorityScope)
+    }
+    private func liveConditionalScopeIsCurrent(_ entry: LiveConditionalCamera) -> Bool {
+        guard entry.scope == conditionalOCRAuthorityScope, entry.referenceGeneration == speedReference.output?.generation,
+              let now = latestTrafficSignDetectionContext, now.isValid, now.matchedWayStable,
+              now.sourceSignature.bundleSHA256 == entry.context.sourceSignature.bundleSHA256,
+              now.sourceSignature.localCorrectionRevision == entry.context.sourceSignature.localCorrectionRevision,
+              now.traversalEpoch == entry.context.traversalEpoch else { return false }
+        if now.wayId == entry.context.wayId {
+            return now.travelDirection == .unknown || entry.context.travelDirection == .unknown
+                || now.travelDirection == entry.context.travelDirection
+        }
+        if let road = entry.context.roadIdentity, road == now.roadIdentity { return true }
+        let originalRelations = Set(entry.context.routeRelationMemberships.compactMap(\.sourceRelationID))
+        return !originalRelations.intersection(now.routeRelationMemberships.compactMap(\.sourceRelationID)).isEmpty
+    }
+    /// Actual pixel evidence is interpreted before either immediate or passage
+    /// authority. Cached presentation timestamps never become new observations.
+    private func withholdUnverifiedOCRParent(from emission: TrafficSignRuntimeEmission) {
+        let event = emission.event
+        guard event.source == .liveFrame else { return }
+        let eventIDs = Set([event.candidate?.trackId, event.applicabilityDecision?.trackId].compactMap { $0 })
+        let proposed = emission.ocrAttemptAnnotation ?? emission.ocrAnnotation
+        let actual = proposed.flatMap { annotation in
+            eventIDs.contains(annotation.physicalSignID)
+                && annotation.primaryClassID == event.candidate?.rawClassId
+                && annotation.primarySpeedKmh == event.candidate?.value
+                && annotation.frameID == event.frameId
+                && annotation.sourceObservedAt == event.frameTimestampUtc
+                && (0...3).contains(conditionalOCRNow.timeIntervalSince(annotation.sourceObservedAt))
+                && annotation.primaryBoundingBox == event.candidate?.boundingBox ? annotation : nil
+        }
+        let ids = eventIDs
+        let speed = event.candidate?.value
+        let classID = event.candidate?.rawClassId ?? ""
+        guard let speed, classID == "maxspeed:\(speed)", !ids.isEmpty else { return }
+        let vehiclePlate = TrafficSignRestriction.cargoPlate(in: event.candidate?.restrictions ?? [])
+        let positivePlate = vehiclePlate != nil || event.candidate?.conditionState != TrafficSignConditionState.none
+            || event.candidate?.restrictions.isEmpty == false
+            || actual?.assemblyEvidence?.scan.components.isEmpty == false
+            || actual?.rawText?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+        for id in ids { _ = conditionalOCRAuthorityGate.observe(parentID:id,primaryClassID:classID,speedKmh:speed,
+            rawText:actual?.rawText,scope:conditionalOCRAuthorityScope,knownPlate:positivePlate) }
+        if conditionalOCRLiveScope != conditionalOCRAuthorityScope {
+            conditionalOCRLive.removeAll(); conditionalOCRLiveAliases.removeAll(); conditionalOCRLiveScope = conditionalOCRAuthorityScope
+        }
+        let key = actual?.physicalSignID ?? event.applicabilityDecision?.trackId ?? event.candidate!.trackId!
+        for id in ids { conditionalOCRLiveAliases[id] = key }
+        speedReference.tick()
+        if conditionalOCRLive[key] == nil, let context = event.roadContext, context.isValid,
+           context.matchedWayStable, context.sourceSignature.hasVerifiedBundleLineage {
+            if conditionalOCRLive.count >= 128 { conditionalOCRLive.removeAll(); conditionalOCRLiveAliases.removeAll() }
+            let age = max(0,conditionalOCRNow.timeIntervalSince(event.frameTimestampUtc))
+            conditionalOCRLive[key] = LiveConditionalCamera(originAt:event.frameTimestampUtc,
+                originElapsed:max(0,speedReference.elapsedSeconds-age),originDistance:speedReference.traveledMeters,
+                speed:speed,context:context,scope:conditionalOCRAuthorityScope,
+                referenceGeneration:speedReference.output?.generation ?? 0)
+            speedReference.preserveObservedCameraOrigin(id:key,elapsed:conditionalOCRLive[key]!.originElapsed,distance:conditionalOCRLive[key]!.originDistance)
+        }
+        if var entry = conditionalOCRLive[key], entry.speed == speed {
+            entry.lastOCRStatus = actual?.readStatus.rawValue ?? emission.ocrPhase.rawValue
+            entry.plainEligible = event.state == .confirmed && (event.candidate?.evidenceFrames ?? 0) >= 2
+                && event.permitsApplicability("immediate")
+                && (TSRApplicabilityConfiguration.defaultMode == "shadow" || event.applicabilityDecision.map {
+                    $0.scope.generation == trafficSignRecorderGeneration && $0.scope.contextGeneration == trafficSignContextGeneration
+                } == true)
+            entry.authorityEligible = entry.plainEligible
+                && event.applicabilityDecision.map { decision in
+                    decision.classification == "LIKELY_EGO_CORRIDOR" && decision.immediateEligible
+                        && decision.frameId == event.frameId && ids.contains(decision.trackId)
+                        && decision.scope.sessionId == event.driveSessionId
+                        && decision.scope.bundleId == event.roadContext?.sourceSignature.bundleSHA256
+                        && decision.scope.traversalEpoch == event.roadContext?.traversalEpoch
+                        && decision.scope.generation == trafficSignRecorderGeneration
+                        && decision.scope.contextGeneration == trafficSignContextGeneration
+                } == true
+            if positivePlate {
+                entry.knownPlate = true; entry.plain = false
+            }
+            if entry.vehiclePlate == nil, let vehiclePlate {
+                entry.vehiclePlate = vehiclePlate
+                appendTSRLog("event=vehicle_speed_sign_suppressed track=\(key) plate=\(vehiclePlate) speed=\(speed)", timestamp: event.frameTimestampUtc)
+            }
+            if entry.vehiclePlate != nil || speedReference.voice != nil {
+                entry.tracker = .init(); entry.record = nil; entry.plain = false
+                entry.freshAfterVoice = conditionalOCRNow; entry.lastVerdict = nil
+            } else if let actual, ids.contains(actual.physicalSignID), actual.frameID == event.frameId,
+                      actual.sourceObservedAt == event.frameTimestampUtc,
+                      entry.freshAfterVoice.map({ actual.sourceObservedAt > $0 }) ?? true,
+                      !entry.frames.contains(actual.frameID) {
+                entry.frames.insert(actual.frameID)
+                if actual.assemblyEvidence?.scan.components.isEmpty == false { entry.knownPlate = true }
+                let assessment = ConditionalOCRInterpretation.assess(actual)
+                if entry.authorityEligible || (entry.plainEligible && assessment == .plain) {
+                    let result = entry.tracker.consume(actual,originAt:entry.originAt,originDistanceM:entry.originDistance,
+                        country:countryPackSelection.activeCountry ?? activeMapCountryCode ?? "",scopeID:entry.scope,
+                        generation:emission.contextGeneration,pipelineID:actual.engine+":"+actual.modelVersion,modelHash:event.artifactSha256)
+                    entry.record = result.record; entry.plain = result.plain && !entry.knownPlate
+                    if entry.knownPlate { entry.tracker.observeKnownPlate() }
+                    entry.reason = result.reason
+                    if result.verification != .verified { entry.lastVerdict = nil }
+                } else {
+                    // Even a blocked/unread real frame invalidates that parent's
+                    // older proof. Later bare callbacks cannot resurrect it.
+                    entry.tracker = .init(); entry.record = nil; entry.plain = false
+                    entry.reason = entry.knownPlate ? "applicability_not_verified" : "auxiliary_unverified_nonblocking"; entry.lastVerdict = nil
+                }
+            }
+            conditionalOCRLive[key] = entry
+        }
+        // A rejected parent may have owned a prior immediate preview or a
+        // durable numeric claim. Withdraw only that parent, preserving independent
+        // enclosing/map claims through the existing applicability-revision API.
+        for id in ids where blocksUnverifiedOCRParent(id) {
+            if trafficSignOverridePolicy.activeOverride?.trackId == id { trafficSignOverridePolicy.clear(); trafficSignRecognitionActiveOverride = nil }
+            if trafficSignEffectiveLimitResolver.activePassage?.physicalTrackID == id { _ = trafficSignEffectiveLimitResolver.clear(base: currentBaseEffectiveSpeedLimitState()) }
+            if speedReference.cameraEvidenceIDs.contains(id), conditionalOCRLive[key]?.record?.verification != .verified {
+                _ = speedReference.reevaluateObservedCamera(parentID:id,value:nil,
+                    observedElapsedSeconds:conditionalOCRLive[key]?.originElapsed ?? speedReference.elapsedSeconds,
+                    observedDistanceMeters:conditionalOCRLive[key]?.originDistance ?? speedReference.traveledMeters)
+                if speedReference.voice == nil {
+                    stopSpeechImmediately(); lastAnnouncedSpeechText = nil; lastSpokenTrafficSignSpeed = nil
+                }
+            }
+        }
+        reevaluateLiveCameraConditions(at:conditionalOCRNow)
+        publishEffectiveSpeedLimitState(currentBaseEffectiveSpeedLimitState())
+    }
+
+    private func reevaluateLiveCameraConditions(at now: Date) {
+        var preview: ConditionalSpeedPreview?
+        defer { conditionalCameraPreview = preview.map { (conditionalOCRAuthorityScope, $0) } }
+        guard !conditionalOCRLive.isEmpty else { return }
+        if speedReference.voice != nil {
+            for key in conditionalOCRLive.keys {
+                conditionalOCRLive[key]?.tracker = .init(); conditionalOCRLive[key]?.record = nil
+                conditionalOCRLive[key]?.plain = false; conditionalOCRLive[key]?.freshAfterVoice = now
+                conditionalOCRLive[key]?.lastVerdict = nil
+            }
+            return
+        }
+        let ordered = conditionalOCRLive.keys.sorted { conditionalOCRLive[$0]!.originAt > conditionalOCRLive[$1]!.originAt }
+        for key in ordered {
+            guard var entry = conditionalOCRLive[key] else { continue }
+            if bundleLinksConditionalCamera(entry, at: now) {
+                // The way rule owns time/wet applicability, including the independent
+                // fallback. A camera number alone must not override that selection.
+                entry.knownPlate = true; entry.plain = false; entry.lastVerdict = .unresolved
+                let fields: [String: Any] = ["schemaVersion": 1, "track": key, "way": limitWayID ?? "none",
+                    "recognizedKmh": entry.speed, "selectedKmh": conditionalBundleEvaluation?.kmh as Any? ?? NSNull(),
+                    "selectedUnlimited": conditionalBundleEvaluation?.unlimited ?? false,
+                    "activeText": conditionalBundleEvaluation?.activeRestrictionText as Any? ?? NSNull(),
+                    "ocrStatus": entry.lastOCRStatus, "ocrVerification": entry.record?.verification.rawValue ?? "none"]
+                if let data = try? JSONSerialization.data(withJSONObject: fields, options: .sortedKeys),
+                   let json = String(data: data, encoding: .utf8), entry.bundleLinkDiagnostic != json {
+                    appendTSRLog("conditional_camera_bundle_link_v1=\(json)", timestamp: now)
+                    entry.bundleLinkDiagnostic = json
+                }
+                for id in conditionalOCRLiveAliases.keys where liveConditionalEntryID(id) == key {
+                    if trafficSignOverridePolicy.activeOverride?.trackId == id { trafficSignOverridePolicy.clear(); trafficSignRecognitionActiveOverride = nil }
+                    if trafficSignEffectiveLimitResolver.activePassage?.physicalTrackID == id { _ = trafficSignEffectiveLimitResolver.clear(base: currentBaseEffectiveSpeedLimitState()) }
+                    if speedReference.cameraEvidenceIDs.contains(id) {
+                        _ = speedReference.reevaluateObservedCamera(parentID:id,value:nil,
+                            observedElapsedSeconds:entry.originElapsed,observedDistanceMeters:entry.originDistance)
+                    }
+                }
+                entry.reason = "matched_way_bundle_conditional"
+                conditionalOCRLive[key] = entry
+                continue
+            }
+            if let ordinary = speedReference.machine?.claims["camera"], liveConditionalEntryID(ordinary.id) != key,
+               ordinary.time > entry.originElapsed { entry.superseded = true }
+            if conditionalOCRLive.contains(where: { otherKey, other in
+                otherKey != key && other.originAt > entry.originAt && (other.plain || other.offered)
+            }) { entry.superseded = true }
+            // Auxiliary uncertainty alone never withdraws the independently admitted primary.
+            if !entry.knownPlate || entry.plain { conditionalOCRLive[key] = entry; continue }
+            let verdict: ConditionalOCRInterpretation.Verdict
+            if entry.vehiclePlate != nil {
+                verdict = .inapplicable
+            } else if entry.authorityEligible, liveConditionalScopeIsCurrent(entry), let record = entry.record {
+                verdict = record.verdict(at:now,distanceM:speedReference.traveledMeters,scopeID:entry.scope,
+                    generation:trafficSignContextGeneration)
+            } else { verdict = .unresolved }
+            let eligible = !entry.superseded && visionDismissalGate.permits(track:key,observedAt:entry.originAt)
+            if preview == nil, eligible, entry.authorityEligible, liveConditionalScopeIsCurrent(entry) {
+                preview = entry.record?.inactivePreview(for: verdict, at: now, distanceM: speedReference.traveledMeters,
+                    scopeID: entry.scope, generation: trafficSignContextGeneration)
+            }
+            let applicable = verdict == .applicable && eligible
+            let owned = speedReference.cameraEvidenceIDs.contains(key)
+            if applicable && (entry.lastVerdict != .applicable || !owned) {
+                _ = speedReference.reevaluateObservedCamera(parentID:key,value:.init(kind:"numeric",kmh:entry.speed),
+                    observedElapsedSeconds:entry.originElapsed,observedDistanceMeters:entry.originDistance,
+                    evaluatedConditions:["producer":"live_camera_complete_assembly","status":"applicable",
+                        "condition":entry.record?.parsed?.condition.ast ?? [:],
+                        "verification":entry.record?.verification.rawValue ?? "candidate",
+                        "parser_revision":entry.record?.parsed?.parserRevision ?? "",
+                        "supporting_frame_ids":entry.record?.supportingFrameIDs ?? [],
+                        "original_observed_elapsed_s":entry.originElapsed,"original_observed_distance_m":entry.originDistance])
+                entry.offered = speedReference.cameraEvidenceIDs.contains(key)
+                if entry.offered, let state = speedReference.output?.effectiveState {
+                    maybeProvideTrafficSignFeedback(trackID:key,context:entry.context,timestamp:now,
+                        firstSeen:entry.originAt,lastSeen:entry.record?.observation.capturedAt ?? entry.originAt,state:state)
+                }
+            } else if !applicable && owned {
+                _ = speedReference.reevaluateObservedCamera(parentID:key,value:nil,
+                    observedElapsedSeconds:entry.originElapsed,observedDistanceMeters:entry.originDistance)
+                stopSpeechImmediately(); lastAnnouncedSpeechText = nil; lastSpokenTrafficSignSpeed = nil
+            }
+            if entry.lastVerdict != verdict {
+                appendTSRLog("conditional_camera verdict=\(verdict.rawValue) track=\(key) reason=\(entry.reason) original_at=\(Self.trafficSignTimestamp(entry.originAt)) original_elapsed_s=\(entry.originElapsed) original_distance_m=\(entry.originDistance)",timestamp:now)
+            }
+            entry.lastVerdict = verdict
+            conditionalOCRLive[key] = entry
+        }
+    }
+
+    private func trafficSignPrimaryDisplayPermitted(_ emission: TrafficSignRuntimeEmission) -> Bool {
+        emission.event.permitsApplicability("display") && (TSRApplicabilityConfiguration.defaultMode == "shadow" || (
+            emission.event.applicabilityDecision?.scope.generation == trafficSignRecorderGeneration &&
+            emission.event.applicabilityDecision?.scope.contextGeneration == trafficSignContextGeneration &&
+            emission.event.roadContext?.traversalEpoch == latestTrafficSignDetectionContext?.traversalEpoch &&
+            emission.event.roadContext?.sourceSignature.bundleSHA256 == latestTrafficSignDetectionContext?.sourceSignature.bundleSHA256))
+    }
+
+    private func trafficSignPrimaryDismissalPermitted(_ emission: TrafficSignRuntimeEmission, observedAt: Date? = nil) -> Bool {
+        let at = observedAt ?? emission.event.frameTimestampUtc
+        return visionDismissalGate.permits(track: emission.event.candidate?.trackId, observedAt: at)
+            && visionDismissalGate.permits(track: emission.event.applicabilityDecision?.trackId, observedAt: at)
+    }
+
+    private func trafficSignDisplayPermitted(_ emission: TrafficSignRuntimeEmission) -> Bool {
+        let observation = emission.displayObservation
+        let track = observation?.applicabilityDecision?.trackId
+            ?? (observation?.classID == emission.event.candidate?.rawClassId ? emission.event.candidate?.trackId : nil)
+        guard visionDismissalGate.permits(track: track,
+            observedAt: observation?.timestamp ?? emission.event.frameTimestampUtc) else { return false }
+        guard let decision = emission.displayObservation?.applicabilityDecision else {
+            if TSRApplicabilityConfiguration.defaultMode != "shadow",
+               let observation = emission.displayObservation, observation.classID != emission.event.candidate?.rawClassId { return false }
+            return trafficSignPrimaryDisplayPermitted(emission)
+        }
+        guard !TSRLiveSignAdmission.blocks(decision) else { return false }
+        if TSRApplicabilityConfiguration.defaultMode == "shadow" { return true }
+        guard decision.scope.generation == trafficSignRecorderGeneration,
+              decision.scope.contextGeneration == trafficSignContextGeneration,
+              decision.scope.sessionId == emission.event.driveSessionId,
+              decision.scope.traversalEpoch == latestTrafficSignDetectionContext?.traversalEpoch,
+              decision.scope.bundleId == latestTrafficSignDetectionContext?.sourceSignature.bundleSHA256,
+              decision.frameId == emission.event.frameId else { return false }
+        return TSRApplicabilityAuthority.allows(decision, scope: decision.scope, frameId: decision.frameId,
+            trackId: decision.trackId, sink: "display", mode: TSRApplicabilityConfiguration.defaultMode)
+    }
+
+    private func trafficSignSupplementaryPresentationPermitted(_ emission: TrafficSignRuntimeEmission) -> Bool {
+        let annotation = emission.ocrAnnotation ?? emission.ocrAttemptAnnotation ?? trafficSignSupplementaryText
+        guard let annotation else { return trafficSignDisplayPermitted(emission) }
+        guard visionDismissalGate.permits(track: annotation.physicalSignID,
+            observedAt: annotation.sourceObservedAt) else { return false }
+        if annotation.primarySpeedKmh != nil {
+            return trafficSignPrimaryDisplayPermitted(emission)
+                && trafficSignPrimaryDismissalPermitted(emission, observedAt: annotation.sourceObservedAt)
+        }
+        return trafficSignDisplayPermitted(emission)
+    }
+
+    private func recordTrafficSignJournal(_ emission: TrafficSignRuntimeEmission) {
+        let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601
+        if let data = try? encoder.encode(emission.event),
+           let event = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            TripJournal.shared.tsrEvent(["event": event, "session_generation": emission.sessionGeneration,
+                "context_generation": emission.contextGeneration,
+                "supplementary_ocr_only": emission.supplementaryOCROnly,
+                "capture_session_id": emission.captureSessionId ?? "",
+                "received_at": Date().timeIntervalSince1970], at: emission.event.frameTimestampUtc)
+        }
+    }
+    private func recordTrafficSignAuxiliarySinks(_ emission: TrafficSignRuntimeEmission) {
+        if panoramaxRecognizedSignsOnly, trafficSignApplicationIsActive, emission.event.source == .liveFrame, let location = locationManager.location {
+            let detections = emission.collectionDetections.filter { $0.boundingBox.isValid && $0.rawScore.isFinite && $0.rawScore >= $0.classThreshold }.map { d in
+                SignCaptureFilter.Detection(key: emission.event.packId + ":" + d.rawLabel, label: d.rawLabel,
+                    box: [d.boundingBox.x,d.boundingBox.y,d.boundingBox.width,d.boundingBox.height], score: d.rawScore, frameID: emission.event.frameId)
+            }
+            let evidence = panoramaxSignFilter.observe(at: emission.event.frameTimestampUtc, detections: detections)
+            if driveCaptureCoordinator?.ingestRecognizedSigns(evidence, location: location, speedMetersPerSecond: emission.frameSpeedKmh.map { $0 / 3.6 }) == true {
+                panoramaxSignFilter.captured(evidence, at: emission.event.frameTimestampUtc)
+            }
+        }
+        signCollection.observe(emission, pack: trafficSignRuntime?.verifiedPack, location: locationManager.location)
+        // Private discoveries are independent of contribution consent and include non-actionable classes.
+        if emission.event.source == .liveFrame, !emission.supplementaryOCROnly {
+            for detection in emission.collectionDetections where detection.boundingBox.isValid {
+                var payload: [String: Any] = ["source": "camera", "evidence_source": "camera_observation",
+                    "class_code": detection.rawClassId, "raw_label": detection.rawLabel,
+                    "confidence": detection.classifierRawScore ?? detection.rawScore,
+                    "detector_score": detection.detectorRawScore ?? detection.rawScore,
+                    "pack_id": emission.event.packId, "frame_id": emission.event.frameId ?? "",
+                    "threshold": detection.classThreshold,
+                    "outcome": detection.rawScore >= detection.classThreshold ? "observed" : "uncertain"]
+                if let value = detection.semantic.value { payload["numeric_value"] = value }
+                if let location = locationManager.location, location.horizontalAccuracy >= 0,
+                   abs(location.timestamp.timeIntervalSince(emission.event.frameTimestampUtc)) <= 10 {
+                    payload["latitude"] = location.coordinate.latitude; payload["longitude"] = location.coordinate.longitude
+                    payload["accuracy"] = location.horizontalAccuracy
+                }
+                TripJournal.shared.signEvent(payload, at: emission.event.frameTimestampUtc)
+            }
+        }
+        if emission.event.source == .liveFrame, !emission.supplementaryOCROnly,
+           let inventoryFrameID = emission.event.frameId, !inventoryFrameID.isEmpty,
+           emission.contextGeneration == trafficSignContextGeneration,
+           emission.sessionGeneration == trafficSignRecorderGeneration,
+           emission.event.roadContext?.sourceSignature.bundleSHA256 == activeBundleDBSHA256,
+           emission.event.roadContext?.matchedWayStable == true {
+            let observations = emission.collectionDetections.filter {
+                $0.boundingBox.isValid && ($0.classifierRawScore ?? $0.rawScore) >= max(0.9,$0.classThreshold)
+                    && ($0.detectorRawScore ?? $0.rawScore) >= 0.25
+            }.map { d in
+                InventorySignEncounterRuntime.Observation(label:d.rawClassId,value:d.semantic.value,
+                    score:d.classifierRawScore ?? d.rawScore,frameID:inventoryFrameID,
+                    at:emission.event.frameTimestampUtc,box:[d.boundingBox.x,d.boundingBox.y,d.boundingBox.width,d.boundingBox.height],
+                    packID:emission.event.packId,
+                    checkpoint:emission.event.modelComponents.first { $0.role == "semantic_classifier" }?.artifactSHA256,
+                    wayID:emission.event.roadContext?.wayId,
+                    direction:emission.event.roadContext?.travelDirection == .forward ? 1 : emission.event.roadContext?.travelDirection == .reverse ? -1 : nil,
+                    bundle:emission.event.roadContext?.sourceSignature.bundleSHA256)
+            }
+            inventorySignEncounters.observe(observations, now: Date(), frameID: emission.event.frameId,
+                frameAt: emission.event.frameTimestampUtc,
+                frameWayID:emission.event.roadContext?.wayId,
+                frameDirection:emission.event.roadContext?.travelDirection == .forward ? 1 : emission.event.roadContext?.travelDirection == .reverse ? -1 : nil,
+                frameBundle:emission.event.roadContext?.sourceSignature.bundleSHA256)
+        }
+    }
+
     private func acceptTrafficSignRuntimeEmission(_ emission: TrafficSignRuntimeEmission) {
+        defer { recordTrafficSignJournal(emission) }
         guard trafficSignMutationIsEnabled else { return }
         let generationMatches = emission.sessionGeneration == trafficSignRecorderGeneration
         let contextMatches = emission.contextGeneration == trafficSignContextGeneration
@@ -3691,56 +4712,31 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         // yellow because of a stale callback that arrived during a normal
         // context refresh.
         trafficSignDebugGenerationSessionContextMismatch = false
+        consumeAdmittedTrafficSignRuntimeEmission(emission)
+    }
+
+    private func consumeAdmittedTrafficSignRuntimeEmission(_ emission: TrafficSignRuntimeEmission) {
+        withholdUnverifiedOCRParent(from: emission)
         if let diagnostic = emission.ocrDiagnostic { appendTSRLog(diagnostic, timestamp: emission.event.frameTimestampUtc) }
         if emission.supplementaryOCROnly {
-            // The primary event was admitted before this clearer-view retry.
-            // Store and present its auxiliary evidence without replaying rules,
-            // passages, camera assertions, capture filters, or primary feedback.
+            // The immutable OCR source above has already reevaluated conditional
+            // authority. Keep passage/capture feedback single-shot for this retry.
             if let actual = emission.ocrAttemptAnnotation { signCollection.updateSupplementaryOCR(actual) }
-            let displayPermitted = !TSRLiveSignAdmission.blocks(emission.event.applicabilityDecision) && (TSRApplicabilityConfiguration.defaultMode == "shadow" || (
-                emission.event.permitsApplicability("display") &&
-                emission.event.applicabilityDecision?.scope.generation == trafficSignRecorderGeneration &&
-                emission.event.applicabilityDecision?.scope.contextGeneration == trafficSignContextGeneration &&
-                emission.event.roadContext?.traversalEpoch == latestTrafficSignDetectionContext?.traversalEpoch &&
-                emission.event.roadContext?.sourceSignature.bundleSHA256 == latestTrafficSignDetectionContext?.sourceSignature.bundleSHA256))
-            guard trafficSignApplicationIsActive, displayPermitted,
-                  visionDismissalGate.permits(track: emission.event.candidate?.trackId,
-                    observedAt: emission.event.frameTimestampUtc) else { return }
+            guard trafficSignApplicationIsActive, trafficSignSupplementaryPresentationPermitted(emission),
+                  (trafficSignRecognitionLastEvent?.frameTimestampUtc ?? .distantPast) <= emission.event.frameTimestampUtc else { return }
             acceptTrafficSignSupplementaryText(from: emission)
             maybeSpeakTrafficSignSupplementaryText()
             return
         }
-        if emission.ocrPhase == .pending {
-            // The confirmed sign may be drawn while its initial eligible read runs.
-            // Collection, feedback and authoritative publication wait for the
-            // completed callback below, so this event is never ingested twice.
-            guard trafficSignApplicationIsActive, emission.event.source == .liveFrame,
-                  emission.event.state == .confirmed,
-                  let candidate = emission.event.candidate, candidate.evidenceFrames >= 2,
-                  let speed = candidate.value, speed > 0,
-                  visionDismissalGate.permits(track: candidate.trackId,
-                    observedAt: emission.event.frameTimestampUtc),
-                  emission.event.permitsApplicability("display") else { return }
-            acceptTrafficSignSupplementaryText(from: emission)
-            trafficSignPendingSpeedKmh = speed
-            return
-        }
         trafficSignPendingSpeedKmh = nil
-        if panoramaxRecognizedSignsOnly, trafficSignApplicationIsActive, emission.event.source == .liveFrame, let location = locationManager.location {
-            let detections = emission.collectionDetections.filter { $0.boundingBox.isValid && $0.rawScore.isFinite && $0.rawScore >= $0.classThreshold }.map { d in
-                SignCaptureFilter.Detection(key: emission.event.packId + ":" + d.rawLabel, label: d.rawLabel,
-                    box: [d.boundingBox.x,d.boundingBox.y,d.boundingBox.width,d.boundingBox.height], score: d.rawScore, frameID: emission.event.frameId)
-            }
-            let evidence = panoramaxSignFilter.observe(at: emission.event.frameTimestampUtc, detections: detections)
-            if driveCaptureCoordinator?.ingestRecognizedSigns(evidence, location: location, speedMetersPerSecond: emission.frameSpeedKmh.map { $0 / 3.6 }) == true {
-                panoramaxSignFilter.captured(evidence, at: emission.event.frameTimestampUtc)
-            }
-        }
-        signCollection.observe(emission, pack: trafficSignRuntime?.verifiedPack, location: locationManager.location)
-        guard visionDismissalGate.permits(track: emission.event.candidate?.trackId,
-                                          observedAt: emission.event.frameTimestampUtc) else { return }
+        // Source collection is independent and runs after primary/secondary publication.
+        defer { recordTrafficSignAuxiliarySinks(emission) }
+        let primaryPermitted = trafficSignPrimaryDismissalPermitted(emission)
         let immediateOverrideChanged: Bool
-        if emission.event.permitsApplicability("immediate"),
+        if primaryPermitted,
+           !blocksUnverifiedOCRParent(emission.event.candidate?.trackId),
+           !blocksUnverifiedOCRParent(emission.event.applicabilityDecision?.trackId),
+           emission.event.permitsApplicability("immediate"),
            (TSRApplicabilityConfiguration.defaultMode == "shadow" || (
               emission.event.applicabilityDecision?.scope.generation == trafficSignRecorderGeneration &&
               emission.event.applicabilityDecision?.scope.contextGeneration == trafficSignContextGeneration)),
@@ -3778,43 +4774,53 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
             publishLegacyTrafficSignOverride(from: effective)
         }
         logTrafficSignRuntimeEmission(emission)
-        let displayPermitted = !TSRLiveSignAdmission.blocks(emission.event.applicabilityDecision) && (TSRApplicabilityConfiguration.defaultMode == "shadow" || (
-            emission.event.permitsApplicability("display") &&
-            emission.event.applicabilityDecision?.scope.generation == trafficSignRecorderGeneration &&
-            emission.event.applicabilityDecision?.scope.contextGeneration == trafficSignContextGeneration &&
-            emission.event.roadContext?.traversalEpoch == latestTrafficSignDetectionContext?.traversalEpoch &&
-            emission.event.roadContext?.sourceSignature.bundleSHA256 == latestTrafficSignDetectionContext?.sourceSignature.bundleSHA256))
+        let displayPermitted = trafficSignDisplayPermitted(emission)
+        let supplementaryPermitted = trafficSignSupplementaryPresentationPermitted(emission)
         // Speech follows this exact admitted display stream. A speed passage
         // gets first use of the audio lane, and dismissed/inapplicable frames
         // cannot announce a previously retained pictogram of the same class.
         defer {
-            if displayPermitted {
-                maybeSpeakSecondaryTrafficSign(from: emission)
-                maybeSpeakTrafficSignSupplementaryText()
-            }
+            if displayPermitted { maybeSpeakSecondaryTrafficSign(from: emission) }
+            if supplementaryPermitted { maybeSpeakTrafficSignSupplementaryText() }
         }
         if displayPermitted, let observation = emission.displayObservation, observation.isSpeedLimitEnd {
             pendingTrafficSignEndDisplay = (observation.classID, emission.event.frameTimestampUtc)
         }
         if displayPermitted && trafficSignPictogramEnabled {
-            trafficSignDisplayState.consume(emission.displayObservation, catalog: trafficSignPresentationCatalog)
+            let previous=trafficSignDisplayState.sign
+            var display = trafficSignDisplayState
+            let admitted = display.consume(emission.displayObservation, catalog: trafficSignPresentationCatalog) {
+                updateCameraSecondaryExpiry(for: $0)
+            }
+            trafficSignDisplayState = display
             trafficSignPictogram = trafficSignDisplayState.sign
+            if previous != trafficSignDisplayState.sign {
+                secondaryDisplayChangeReason=trafficSignDisplayState.sign == nil ? "camera_unrenderable_sign" : "camera_sign"
+            }
+            if admitted, !cameraSecondaryExpired {
+                if inventorySecondaryDisplay.replacedByCamera(at:emission.event.frameTimestampUtc) {
+                    secondaryDisplayChangeReason="camera_sign"
+                    inventorySecondarySign=inventorySecondaryDisplay.sign
+                }
+            }
         }
         if displayPermitted, let observation = emission.displayObservation {
             retainedTrafficSignSupplementaryText = TrafficSignSupplementaryPresentation.retainedForDisplay(
                 retainedTrafficSignSupplementaryText, primaryClassID: observation.classID, now: Date())
         }
-        if displayPermitted, emission.event.source == .liveFrame {
+        if supplementaryPermitted, emission.event.source == .liveFrame {
             acceptTrafficSignSupplementaryText(from: emission)
         } else {
             resetTrafficSignSupplementaryText(resetSpeechGate: false)
         }
         driveCaptureCoordinator?.recordTrafficSignRecognition(emission)
-        publishTrafficSignRecognitionState(for: emission.event)
+        if primaryPermitted { publishTrafficSignRecognitionState(for: emission.event) }
         trafficSignPassageUpdate = emission.passageUpdate
         refreshTrafficSignFrameSnapshot()
 
         guard case .committed(let passage) = emission.passageUpdate, passage.permitsApplicability(),
+              !blocksUnverifiedOCRParent(passage.physicalTrackID),
+              !blocksUnverifiedOCRParent(passage.applicabilityDecision?.trackId),
               visionDismissalGate.permits(track: passage.physicalTrackID,
                                           observedAt: passage.firstSeenTimestampUTC) else { return }
         guard passage.sessionGeneration == trafficSignRecorderGeneration,
@@ -3880,17 +4886,29 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
             )
             return
         }
+        switch passage.action {
+        case .cityEntry, .cityExit, .maximumSpeedEnd, .allRestrictionsEnd,
+             .zoneEnd, .pedestrianZoneEnd, .motorwayExit, .motorroadExit:
+            trafficSignDisplayState.invalidate(at:emission.event.frameTimestampUtc)
+            trafficSignPictogram=trafficSignDisplayState.sign
+            if inventorySecondaryDisplay.replacedByCamera(at:emission.event.frameTimestampUtc) {
+                secondaryDisplayChangeReason="applicable_end_or_town"
+                inventorySecondarySign=inventorySecondaryDisplay.sign
+            }
+        default: break
+        }
         applySpeedReferenceBoundary(for: passage)
         // Passage ownership replaces the frame preview. It must not resurrect
         // the same reading after the durable camera assertion expires.
         if trafficSignOverridePolicy.activeOverride?.trackId == passage.physicalTrackID {
             trafficSignOverridePolicy.clear()
         }
-        if passage.action.isSpeedLimitEnd || passage.action == .allRestrictionsEnd {
+        if passage.action.isSpeedLimitEnd {
             let recent = pendingTrafficSignEndDisplay.flatMap {
-                emission.event.frameTimestampUtc.timeIntervalSince($0.timestamp) <= 8 ? $0.classID : nil
+                abs(passage.lastSeenTimestampUTC.timeIntervalSince($0.timestamp)) <= 0.25 ? $0.classID : nil
             }
-            showTrafficSignEndOverlay(classID: recent ?? "maxspeed:end")
+            showTrafficSignEndOverlay(
+                trafficSignPresentationCatalog?.endSign(for: passage.action, recognizedClassID: recent))
             pendingTrafficSignEndDisplay = nil
         }
         visionDismissalFreshTrack = "\(trafficSignRecorderGeneration)|\(passage.physicalTrackID)"
@@ -3919,22 +4937,17 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         maybeSpeakOverspeedWarning()
     }
 
-    /// Direct test/diagnostic frame events remain presentation-only. Runtime
-    /// activation is deliberately unavailable without the passage finalizer.
-    func acceptTrafficSignRecognitionEvent(_ event: TrafficSignRecognitionEvent) {
-        guard trafficSignMutationIsEnabled else { return }
-        publishTrafficSignRecognitionState(for: event)
-        refreshTrafficSignFrameSnapshot()
-    }
-
     private func persistTrafficSignPassage(
         _ passage: TrafficSignPassageEvent,
         decision: TrafficSignPassagePersistenceDecision,
         expectedToken: TrafficSignGenerationToken
     ) {
-        guard let permit = trafficSignWriteGate.permit(for: expectedToken) else { return }
+        guard !blocksUnverifiedOCRParent(passage.physicalTrackID),
+              !blocksUnverifiedOCRParent(passage.applicabilityDecision?.trackId),
+              let permit = trafficSignWriteGate.permit(for: expectedToken) else { return }
         Task { @MainActor [weak self] in
-            guard let self else { return }
+            guard let self, !self.blocksUnverifiedOCRParent(passage.physicalTrackID),
+                  !self.blocksUnverifiedOCRParent(passage.applicabilityDecision?.trackId) else { return }
             do {
                 let result = try await localObservationStore.recordComputerVisionPassageIfNeeded(
                     event: passage,
@@ -3967,16 +4980,21 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         for passage: TrafficSignPassageEvent,
         state: EffectiveSpeedLimitState
     ) {
+        maybeProvideTrafficSignFeedback(trackID:passage.physicalTrackID,context:passage.activationContext,
+            timestamp:passage.passageBoundaryTimestampUTC,firstSeen:passage.firstSeenTimestampUTC,lastSeen:passage.lastSeenTimestampUTC,state:state)
+    }
+    private func maybeProvideTrafficSignFeedback(trackID:String,context:TrafficSignDetectionContext,
+        timestamp:Date,firstSeen:Date,lastSeen:Date,state:EffectiveSpeedLimitState) {
         guard trafficSignFeedbackMode != .silent,
               state.source == .camera,
               case .numeric(let speedKmh) = state.value,
               !isInSpeedCaptureMode,
               !isVisionDismissalListening,
               trafficSignFeedbackGate.shouldEmit(
-                  trackID: passage.physicalTrackID,
+                  trackID: trackID,
                   speedKmh: speedKmh,
-                  context: passage.activationContext,
-                  timestamp: passage.passageBoundaryTimestampUTC
+                  context: context,
+                  timestamp: timestamp
               ) else { return }
 
         switch trafficSignFeedbackMode {
@@ -3988,8 +5006,8 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
                let observation = trafficSignSupplementaryText,
                TrafficSignSupplementaryPresentation.matchesNumeric(
                 observation, displayedSpeedKmh: speedKmh, cameraEvidence: true, now: Date()),
-               observation.firstSeenAt <= passage.lastSeenTimestampUTC,
-               observation.observedAt >= passage.firstSeenTimestampUTC,
+               observation.firstSeenAt <= lastSeen,
+               observation.observedAt >= firstSeen,
                let signLanguage = TrafficSignOCRLanguageContext.speechLanguage(for: observation.rawText ?? observation.text ?? ""),
                signLanguage.prefix(2) == Self.trafficSignSpeechLanguageIdentifier().prefix(2) {
                 phrase += ", " + TrafficSignSupplementaryPresentation.spokenPhrase(
@@ -4272,7 +5290,6 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         let latency = String(format: "%.1f", event.latencyMs)
         let baseSpeed = baseSpeedKmh.map(String.init) ?? "none"
         let line = "timestamp=\(timestamp) event_id=\(eventID) source=\(event.source.rawValue) state=\(event.state.rawValue) speed_kmh=\(speedText) confidence=\(confidenceText) track=\(trackID) restrictions=\(restrictionCount) way=\(wayID) lat=\(latitude) lon=\(longitude) heading=\(heading) direction=\(direction) passage=\(passageLog.value) shadow_state=\(shadowState) shadow_speed_kmh=\(shadowSpeed) base_speed_kmh=\(baseSpeed) shadow_comparison=\(shadowComparison) latency_ms=\(latency) qa_log=\(qaLogReference) image=\(imageReference)"
-        Self.tsrLogger.info("\(line, privacy: .public)")
         appendTSRLogLine(line)
     }
 
@@ -4375,6 +5392,11 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         cancelTrafficSignSpeech(secondaryOnly: true)
         pendingTrafficSignEndDisplay = nil
         if !preserveDisplay {
+            cameraSecondaryExpiryTask?.cancel()
+            cameraSecondaryExpiryTask = nil
+            cameraSecondaryDeadline = nil
+            cameraSecondaryExpired = false
+            cameraSecondaryDisplayWindow = SecondarySignDisplayWindow()
             trafficSignDisplayState.reset()
             trafficSignPictogram = nil
         }
@@ -4385,8 +5407,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         trafficSignEndPictogram = nil
     }
 
-    private func showTrafficSignEndOverlay(classID: String) {
-        guard let sign = trafficSignPresentationCatalog?.endSign(for: classID) else { return }
+    private func showTrafficSignEndOverlay(_ sign: TrafficSignPresentationCatalog.Sign?) {
         trafficSignEndPictogram = sign
         trafficSignEndOverlayGeneration &+= 1
         let generation = trafficSignEndOverlayGeneration
@@ -4494,7 +5515,8 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
             fallbackInterval: panoramaxMinimumIntervalSeconds,
             maxLocationAge: 10,
             maxAccuracyMeters: 50,
-            triggerMode: panoramaxTriggerMode, recognizedSignsOnly: panoramaxRecognizedSignsOnly
+            triggerMode: panoramaxTriggerMode, recognizedSignsOnly: panoramaxRecognizedSignsOnly,
+            inventorySignsOnly: panoramaxInventorySignsOnly
         )
         driveCaptureCoordinator?.updatePanoramaxConfiguration(
             cadence,
@@ -4549,7 +5571,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
             || ((previousCaptureState == .recording) != (captureState == .recording)
                 && previousCapturePurpose != .calibration && capturePurpose != .calibration) {
             cancelVisionDismissalVoice()
-            resetTrafficSignPictogram()
+            resetTrafficSignPictogram(preserveDisplay: true)
             trafficSignRecorderGeneration &+= 1
             trafficSignFeedbackGate.reset()
             lastTrafficSignConsoleLogSignature = nil
@@ -4645,6 +5667,45 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
 
     func refreshDashcamRecordings() {
         dashcamRecordings = DriveCaptureCoordinator.listDashcamRecordings()
+    }
+
+    /// Trip deletion reuses the existing library maintenance executor. Active or remotely owned work is protected.
+    func deleteTripJournalMedia(photoIDs: Set<String>, videoIDs: Set<String>) async -> TripJournalMediaDeletionResult {
+        var report = TripJournalMediaDeletionResult()
+        guard drivingControlsAllowed, !isDriveRecorderActive else {
+            report.protected = photoIDs.count + videoIDs.count; return report
+        }
+        if let store = panoramaxQueueStore, canProcessPanoramaxUploads {
+            let loaded = await PanoramaxQueueMaintenanceExecutor.shared.loadBatches(store: store)
+            guard loaded.batchLoadSucceeded else { report.failed = photoIDs.count + videoIDs.count; return report }
+            var deletable = [String: Set<String>](), found = Set<String>()
+            for batch in loaded.batches {
+                for item in batch.items where photoIDs.contains(item.metadata.captureID) {
+                    found.insert(item.metadata.captureID)
+                    let owned = [.capturing, .creatingUploadSet, .uploading, .processing].contains(batch.state)
+                        || activePanoramaxUploadBatchIDs.contains(batch.batchID)
+                        || item.state == .uploading || (item.state == .accepted && batch.state != .complete)
+                    if owned { report.protected += 1 }
+                    else { deletable[batch.batchID, default: []].insert(item.itemID) }
+                }
+            }
+            report.unavailable += photoIDs.subtracting(found).count
+            for (batchID, ids) in deletable { panoramaxLocalDeletionIntents.mark(batchID: batchID, itemIDs: ids) }
+            let generation = nextPanoramaxBatchPublicationGeneration()
+            let result = await PanoramaxQueueMaintenanceExecutor.shared.deleteItems(store: store, itemIDsByBatch: deletable)
+            reconcilePanoramaxLocalDeletionIntents(deletable, result: result)
+            applyPanoramaxMaintenanceResult(result, publicationGeneration: generation)
+            report.removed += result.deletion.deletedItemIDs.count
+            report.failed += result.deletion.failedRelativePaths.count
+        } else { report.protected += photoIDs.count }
+        let available = Set(DriveCaptureCoordinator.listDashcamRecordings().map(\.id))
+        for id in videoIDs {
+            if !available.contains(id) { report.unavailable += 1 }
+            else if DriveCaptureCoordinator.deleteDashcamRecording(id: id) { report.removed += 1 }
+            else { report.failed += 1 }
+        }
+        refreshDashcamRecordings()
+        return report
     }
 
     func deleteDashcamRecording(_ recording: DashcamRecording) {
@@ -6230,8 +7291,13 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         activeDBPath = screenshotState.rawValue
         activeBundleDBSHA256 = nil
         currentSpeedKmh = demonstrationSpeed
-        // Deterministic fixtures model a flat phone without live motion sensors.
+        // Deterministic fixtures stay flat unless a test selects a mounted posture.
         drivingControlAngleDegrees = 0
+#if DEBUG
+        if ProcessInfo.processInfo.environment["YOUSPEED_SCREENSHOT_MOUNTED"] == "1" {
+            drivingControlAngleDegrees = 90
+        }
+#endif
         speedControlsAllowed = demonstrationSpeed <= DrivingControlAvailability.controlsSpeedThresholdKmh
         refreshDrivingControlAvailability()
         stationarySpeedObservedAt = demonstrationSpeed == 0 ? Date() : nil
@@ -6324,6 +7390,27 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
                 try? data.write(to: documents.appendingPathComponent("sign-review.json"), options: .atomic)
             }
         }
+        if screenshotState == .mobidataSigns || screenshotState == .osmInventorySigns {
+            let source = screenshotState == .mobidataSigns ? "mobidata-bw-vzk" : "osm-settlement"
+            currentBundleSpeedProvenance = .init(kind: .inventorySign, sourceID: source)
+            trafficSignPictogramEnabled = true
+            inventorySecondarySign = .init(signID: "screenshot-inventory", sourceID: source, recordKey: "fixture",
+                snapshotSHA256: "fixture", code: "DE:205", kind: "secondary", numericValue: nil, unit: nil,
+                parameterStatus: "not_applicable", latitude: fixture.latitude, longitude: fixture.longitude,
+                radiusM: 10, pictogramCode: "DE:205", pictogramPath: "tsr/sign-pictograms/png/de-205.png",
+                modelClasses: [], distanceM: 2)
+        }
+#if DEBUG
+        if ProcessInfo.processInfo.environment["YOUSPEED_SCREENSHOT_UPCOMING"] == "1" {
+            trafficSignPictogramEnabled = true
+            inventorySecondarySign = .init(signID: "screenshot-upcoming-secondary", sourceID: "synthetic-fixture", recordKey: "fixture",
+                snapshotSHA256: "fixture", code: "DE:205", kind: "secondary", numericValue: nil, unit: nil,
+                parameterStatus: "not_applicable", latitude: fixture.latitude, longitude: fixture.longitude,
+                radiusM: 10, pictogramCode: "DE:205", pictogramPath: "tsr/sign-pictograms/png/de-205.png",
+                modelClasses: [], distanceM: 2)
+            refreshUpcomingSpeedLimit()
+        }
+#endif
         if screenshotState == .countryPenalty {
             lastLookupHighway = CountryPenaltyScreenshotInput.current().highway
             currentBundledSpeedLimitKmh = fixture.speedLimitKmh
@@ -6421,14 +7508,24 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     private func applySyncProgress(_ progress: BundleSyncProgress) {
         let now = Date()
         let isTerminal = progress.stage == .completed
-        if !isTerminal, now.timeIntervalSince(lastProgressUIUpdate) < 0.1 {
+        let stageChanged = syncProgressStage != progress.stage.rawValue
+        if !isTerminal, !stageChanged, now.timeIntervalSince(lastProgressUIUpdate) < 0.1 {
             return
         }
         lastProgressUIUpdate = now
+        if stageChanged {
+            let bytesPerSecond: Int64 = 2 * 1024 * 1024 * 1024
+            let totalBytes = max(0, progress.totalBytes)
+            let estimatedSeconds = 2 + totalBytes / bytesPerSecond
+            validationDeadline = progress.stage == .validating
+                ? now.addingTimeInterval(Double(estimatedSeconds))
+                : nil
+        }
         syncProgressStage = progress.stage.rawValue
-        syncProgressDetail = progress.detail
+        syncProgressDetail = progress.stage == .validating
+            ? NSLocalizedString("bundle.validation.checking", comment: "") : progress.detail
         syncProgressCompletedBytes = max(0, progress.completedBytes)
-        syncProgressTotalBytes = max(0, progress.totalBytes)
+        syncProgressTotalBytes = progress.stage == .validating ? 0 : max(0, progress.totalBytes)
         syncPartDownloads = progress.partDownloads
         if progress.stage != .downloading && progress.stage != .assembling {
             syncPartDownloads = []
@@ -6586,11 +7683,27 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     }
 #endif
 
+    /// A returning driver's private recording can start while road bundles are loading.
+    /// It reuses existing location authorization and never starts camera or changes onboarding.
+    func startJournalDrivingUseIfAuthorized() {
+        guard !isScreenshotMode, startupLogReviewState == .complete,
+              UserDefaults.standard.bool(forKey: "youspeed.onboarding.completed") else { return }
+        TripJournal.shared.start()
+        let authorization = locationManager.authorizationStatus
+        if authorization == .authorizedAlways || authorization == .authorizedWhenInUse {
+            locationManager.startUpdatingLocation()
+        }
+    }
+
     func startDriving() {
+        if !isScreenshotMode { TripJournal.shared.start() }
         guard startupLogReviewState == .complete else { return }
         guard isScreenshotMode || (onboardingStateLoaded && !shouldPresentOnboarding) else { return }
         mapLookupWorker.cancel()
         if !isDriving {
+            speedLimitServicePool.resetMapAmendmentPassages()
+            cameraTownLocality.reset()
+            invalidateUpcomingSpeedLimit(reason: "drive_started", newDrive: true)
             roadPathSession.resetTrajectory()
             lanePreviewSession.resetTrajectory()
             cancelVisionDismissalVoice()
@@ -6613,6 +7726,8 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
                 guard !Task.isCancelled, let self, self.isDriving else { return }
                 self.refreshCameraDaylight()
                 self.refreshDrivingControlAvailability()
+                self.reevaluateConditionalClock()
+                self.reevaluateLiveCameraConditions(at: Date())
                 self.speedReference.tick()
                 self.publishEffectiveSpeedLimitState(self.effectiveSpeedLimitState)
             }
@@ -6629,6 +7744,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         trafficSignContextGeneration &+= 1
         trafficSignFrameContextIsCurrent = false
         latestTrafficSignDetectionContext = nil
+        latestCollectionPhoneRoadMatch = nil
         currentTrafficSignSourceSignature = nil
         trafficSignTraversalTracker.reset()
         trafficSignEffectiveLimitResolver.clear(base: currentBaseEffectiveSpeedLimitState())
@@ -6665,6 +7781,23 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     }
 
     func stopDriving() {
+        invalidateUpcomingSpeedLimit(reason: "drive_ended", newDrive: true)
+        TripJournal.shared.stop(at: driveInteractionIntentAt ?? Date())
+        inventorySignEncounters.finish(now: Date())
+        inventorySecondaryDisplay.reset()
+        secondaryDisplayChangeReason="drive_ended"
+        inventorySecondarySign = nil
+        inventoryBoundaryPassageTracker.reset()
+        speedLimitServicePool.resetMapAmendmentPassages()
+        inventoryBundleIdentity = nil
+        lastInventoryCancellationID = nil
+        inventoryEstablishedCityContext = nil
+        cameraTownLocality.reset()
+        inventoryTownBoundaryWayID = nil
+        inventoryEndResetScope = nil
+        inventoryTownOrigin = nil
+        inventoryEndOrigin = nil
+        currentBundleSpeedProvenance = nil
         signCollection.endSession()
         if isDriving { roadPathSession.resetTrajectory(); lanePreviewSession.resetTrajectory() }
         cancelVisionDismissalVoice()
@@ -6682,6 +7815,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         driveCaptureCoordinator?.stop()
         locationManager.stopUpdatingLocation()
         latestTrafficSignDetectionContext = nil
+        latestCollectionPhoneRoadMatch = nil
         currentTrafficSignSourceSignature = nil
         trafficSignFrameContextIsCurrent = false
         latestTrafficSignLookupFixID = 0
@@ -7124,6 +8258,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     }
 
     func beginSpeedLimitCapture() {
+        guard UserCorrectionAvailability.enabled else { return }
         guard drivingControlsAllowed, !isInSpeedCaptureMode else {
             return
         }
@@ -7587,6 +8722,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     }
 
     private func startSpeedCaptureListening() {
+        guard UserCorrectionAvailability.enabled else { return }
         guard !speedCaptureDidResolve else {
             return
         }
@@ -7614,6 +8750,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
 
         do {
             let audioSession = AVAudioSession.sharedInstance()
+            speedCaptureOwnsAudioSession = true
             try audioSession.setCategory(.record, mode: .measurement, options: [.duckOthers])
             try audioSession.setActive(true)
             // This correction was started on the phone. Do not let an attached
@@ -7837,11 +8974,26 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         trafficSignOverridePolicy.clear()
     }
 
-    private func applyActiveLocalSpeedCorrectionIfNeeded(for result: SpeedLimitResult, lat _: Double, lon _: Double, timestamp: Date = Date(), direction: TrafficSignTravelDirection = .unknown) -> String? {
+    private func applyActiveLocalSpeedCorrectionIfNeeded(for result: SpeedLimitResult, lat _: Double, lon _: Double, timestamp: Date = Date(), direction: TrafficSignTravelDirection = .unknown, horizontalAccuracyM:Double? = nil) -> String? {
+        let referenceGeneration = speedReference.output?.generation
+        let selectedValue = SpeedReferenceValue(EffectiveSpeedLimitState.base(localValue:nil,
+            bundledSpeedKmh:result.speedLimitKmh,bundledUnlimited:isBundledExplicitUnlimitedMatch(result:result,localOverrideValue:nil)).value)
+        let selectedDistance = result.candidateTraces.first { $0.isSelected && $0.wayID == result.wayID }?.distanceM
+        let bundleFix = horizontalAccuracyM.flatMap { accuracy in selectedDistance.map { distance in
+            SpeedReferenceBundleFix(sourceTime:timestamp.timeIntervalSince1970,ageSeconds:Date().timeIntervalSince(timestamp),
+                accuracyMetres:accuracy,matchDistanceMetres:distance,applicable:selectedValue != nil)
+        }}
         speedReference.context(way: result.wayID,
             road: DrivingRoadIdentity.key(ref: result.streetRef, name: result.streetBaseName, highway: result.highway),
             relations: Set((result.routeRelationMemberships ?? []).compactMap { $0.sourceRelationID.map(String.init) }),
-            direction: direction.rawValue, stable: result.wayID != nil)
+            direction: direction.rawValue, stable: result.wayID != nil, bundleFix:bundleFix)
+        if speedReference.output?.generation != referenceGeneration,
+           ["direction_reversal", "road_relation_exit"].contains(speedReference.lastEventReason) {
+            // Retire producer assertions as well, so their old physical IDs
+            // cannot be re-offered under the newly confirmed road scope.
+            conditionalOCRLive.removeAll(); conditionalOCRLiveAliases.removeAll()
+            invalidateTrafficSignOverrideForBaseSourceMutation()
+        }
         guard let value = speedReference.voice else { clearActiveLocalSpeedCorrection(); return nil }
         switch value.kind { case "numeric": return value.kmh.map(String.init); case "walk": return "walk"; case "unlimited": return "none"; default: return nil }
     }
@@ -8051,15 +9203,21 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
             engine.inputNode.removeTap(onBus: 0)
         }
         speedCaptureAudioEngine = nil
-        let session = AVAudioSession.sharedInstance()
-        try? session.setPreferredInput(nil)
-        try? session.setActive(false, options: .notifyOthersOnDeactivation)
+        if speedCaptureOwnsAudioSession {
+            speedCaptureOwnsAudioSession = false
+            let session = AVAudioSession.sharedInstance()
+            try? session.setPreferredInput(nil)
+            try? session.setActive(false, options: .notifyOthersOnDeactivation)
+        }
         if !keepStatus {
             localObservationStatus = ""
         }
     }
 
     private func prepareSpeedCaptureRecognizer() async throws -> SFSpeechRecognizer {
+        guard UserCorrectionAvailability.enabled else {
+            throw ConsumerAppError.io("User voice corrections are disabled.")
+        }
         let speechAuth = await requestSpeechRecognitionAuthorization()
         guard speechAuth == .authorized else {
             throw ConsumerAppError.io(Self.speechAuthorizationDescription(speechAuth))
@@ -8090,6 +9248,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     }
 
     private func requestMicrophonePermission() async -> Bool {
+        guard UserCorrectionAvailability.enabled else { return false }
         return await withCheckedContinuation { continuation in
             AVAudioApplication.requestRecordPermission(completionHandler: { granted in
                 continuation.resume(returning: granted)
@@ -8285,8 +9444,21 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
             // transition key for the map service, penalty rules, model pack,
             // and presentation catalog. A country change must rebuild the
             // service even when two adjacent routes happen to share a DB.
+            if mapCountryChanged {
+                cameraTownLocality.selectCountry(routeCountryCode)
+                inventoryEstablishedCityContext=nil;inventoryTownBoundaryWayID=nil;inventoryEndResetScope=nil
+                inventoryTownOrigin=nil;inventoryEndOrigin=nil
+                inventorySecondaryDisplay.reset();inventorySecondarySign=nil
+                secondaryDisplayChangeReason="country_changed"
+                resetTrafficSignPictogram()
+            }
             activeMapCountryCode = routeCountryCode ?? activeMapCountryCode
             if routeChanged || mapCountryChanged {
+                if routeChanged && !mapCountryChanged {
+                    inventorySecondaryDisplay.reset();inventorySecondarySign=nil
+                    secondaryDisplayChangeReason="bundle_changed"
+                    resetTrafficSignPictogram()
+                }
                 speedLimitService = makeSpeedLimitService(
                     dbPath: route.dbPath,
                     preferredCountryCode: route.countryCode
@@ -8377,9 +9549,13 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         let matchContext = currentWayMatchContext()
         let gpsBars = gpsSignalBars
         let lookupContextGeneration = trafficSignContextGeneration
+        let upcomingGeneration = upcomingSpeedLimitGeneration
+        // Freeze identity of the database used by this lookup before leaving the owner actor.
+        let collectionBundleVersion = activeBundleVersion
+        let collectionBundleSHA256 = activeBundleDBSHA256
         await Task.detached(priority: .utility) {
             do {
-                let result = try service.lookupSpeedLimit(
+                let rawResult = try service.lookupSpeedLimit(
                     lat: lat,
                     lon: lon,
                     radiusM: radiusM,
@@ -8389,13 +9565,18 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
                     headingAccuracyDeg: courseAccuracy,
                     speedKmh: speedKmh,
                     horizontalAccuracyM: hAcc,
-                    gpsSignalBars: gpsBars
+                    gpsSignalBars: gpsBars,
+                    inventoryFixUsable: location.timestamp <= Date().addingTimeInterval(1)
+                        && Date().timeIntervalSince(location.timestamp) <= 3,
+                    observationTimestamp: location.timestamp
                 )
+                let lookupCompletedAt=Date()
                 let travelDirection = Self.trafficSignTravelDirection(
-                    for: result,
+                    for: rawResult,
                     headingDegrees: course
                 )
                 await MainActor.run {
+                    var result=rawResult
                     guard !self.mapLookupWorker.isPaused,
                           requestToken.isCurrent, self.isDriving, fixID == self.latestTrafficSignLookupFixID,
                           lookupContextGeneration == self.trafficSignContextGeneration else {
@@ -8404,8 +9585,16 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
                         )
                         return
                     }
+                    if upcomingGeneration == self.upcomingSpeedLimitGeneration {
+                        self.consumeUpcomingSpeedLimit(result.upcomingSpeedLimits, location: location,
+                            requiresCertifiedContinuation: result.inventorySigns?.direction == nil)
+                    }
+                    self.consumeInventorySigns(result, location: location, speedKmh: speedKmh, lookupCompletedAt:lookupCompletedAt)
+                    self.applyInventoryCityLatch(&result)
+                    result = self.cameraTownLocality.applying(to: result, countryCode: self.activeMapCountryCode,
+                        region: SpeedRegulationRegions.bundled?.region(latitude: lat, longitude: lon))
                     let referenceDirection = Self.reliableReferenceTravelDirection(for: result, location: location)
-                    let propagatedOverrideValue = self.applyActiveLocalSpeedCorrectionIfNeeded(for: result, lat: lat, lon: lon, timestamp: location.timestamp, direction: referenceDirection)
+                    let propagatedOverrideValue = self.applyActiveLocalSpeedCorrectionIfNeeded(for: result, lat: lat, lon: lon, timestamp: location.timestamp, direction: referenceDirection, horizontalAccuracyM:hAcc)
                     let localOverrideValue = propagatedOverrideValue
                     let localOverride = localOverrideValue.flatMap(Int.init)
                     let sourceSignature = self.makeTrafficSignSourceSignature(
@@ -8447,6 +9636,8 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
                     }
                     if !self.staleBundleSpeedLimitActive {
                         self.currentBundledSpeedLimitKmh = result.speedLimitKmh
+                        self.currentBundleSpeedProvenance=result.bundleSpeedProvenance
+                            ?? BundleSpeedProvenance.legacy(speedSource:result.speedSource,wayID:result.wayID)
                     }
                     self.currentLocalCorrectionSpeedKmh = localOverride
                     self.currentLocalCorrectionValue = localOverrideValue
@@ -8463,12 +9654,20 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
                     self.currentBaseSpeedLimitDisplayText = baseSpeedLimitDisplayText
                     self.currentBundledUnlimitedSpeedLimitActive = bundledUnlimitedMatch
                     self.currentBaseUnlimitedSpeedLimitActive = baseUnlimitedMatch
-                    self.applyBundledSettlementContext(
-                        insideCity: result.insideCity, source: result.citySource, timestamp: location.timestamp,
-                        coordinate: TrafficSignCoordinate(latitude: lat, longitude: lon)
-                    )
+                    if result.inventorySigns?.activeRule?.isCancellation == true {
+                        // An end interval cannot turn a derived settlement
+                        // change into a full boundary reset of a known zone.
+                        self.lastLookupInsideCity=result.insideCity
+                        self.lastLookupCitySource=result.citySource ?? "n/a"
+                    } else {
+                        self.applyBundledSettlementContext(
+                            insideCity: result.insideCity, source: result.citySource, timestamp: location.timestamp,
+                            coordinate: TrafficSignCoordinate(latitude: lat, longitude: lon)
+                        )
+                    }
                     self.currentTrafficSignSourceSignature = sourceSignature
                     let nextTrafficSignContext: TrafficSignDetectionContext?
+                    let journalPlaceMatchStable: Bool
                     if let wayID = result.wayID?.trimmingCharacters(in: .whitespacesAndNewlines),
                        !wayID.isEmpty {
                         let traversal = self.trafficSignTraversalTracker.update(
@@ -8478,6 +9677,8 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
                             memberships: result.routeRelationMemberships ?? [],
                             roadIdentity: DrivingRoadIdentity.key(ref: result.streetRef, name: result.streetBaseName, highway: result.highway)
                         )
+                        journalPlaceMatchStable = self.matchedFixCount >= 1
+                            && (self.previousMatchedWayID == wayID || traversal.continuouslyRelated)
                         nextTrafficSignContext = self.makeTrafficSignDetectionContext(
                             result: result,
                             latitude: lat,
@@ -8489,6 +9690,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
                         )
                     } else {
                         nextTrafficSignContext = nil
+                        journalPlaceMatchStable = false
                     }
                     self.limitWayID = result.wayID
                     self.lastLookupHighway = result.wayID == nil ? nil : result.highway
@@ -8498,6 +9700,13 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
                     self.limitCityName = result.cityName
                     self.limitCityPlaceName = result.cityPlaceName
                     self.limitCityDistrictName = result.cityDistrictName
+                    if journalPlaceMatchStable,
+                       location.horizontalAccuracy >= 0, location.horizontalAccuracy <= 50,
+                       (-1...3).contains(Date().timeIntervalSince(location.timestamp)) {
+                        TripJournal.shared.matchedPlace(at: location.timestamp,
+                            streetName: result.streetName, cityName: result.cityName,
+                            latitude: lat, longitude: lon, accuracy: location.horizontalAccuracy)
+                    }
                     // Ordinary matcher transitions, including a definite
                     // relation exit, do not advance the hard async generation.
                     // The traversal epoch drives fusion splitting and resolver
@@ -8509,13 +9718,32 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
                             accuracyM: hAcc, courseDeg: course, courseAccuracyDeg: courseAccuracy,
                             stable: nextTrafficSignContext?.matchedWayStable == true)
                     }
+                    self.latestCollectionPhoneRoadMatch = SignCollectionPhoneRoadMatch(
+                        osmWayID: result.wayID, bundleVersion: collectionBundleVersion, bundleDBSHA256: collectionBundleSHA256,
+                        matchedFixAt: location.timestamp, travelDirection: travelDirection.rawValue,
+                        matchedWayStable: nextTrafficSignContext?.matchedWayStable == true)
                     self.latestTrafficSignDetectionContext = nextTrafficSignContext
+                    if let rule = result.conditionalRuleContext, let way = result.wayID,
+                       !(result.speedSource?.hasPrefix("INVENTORY_") ?? false) {
+                        self.conditionalClockContext = (rule, way, self.activeDBPath, self.trafficSignContextGeneration)
+                    } else { self.conditionalClockContext = nil }
+                    self.conditionalClockMinute = Int(floor(Date().timeIntervalSince1970 / 60))
                     self.trafficSignFrameContextIsCurrent = true
                     self.updateTrafficSignWriteGate()
                     let bundleValue = EffectiveSpeedLimitState.base(localValue: nil,
                         bundledSpeedKmh: result.speedLimitKmh, bundledUnlimited: bundledUnlimitedMatch).value
-                    self.speedReference.bundle(id: "\(self.activeBundleVersion):\(result.wayID ?? "none")",
-                        value: result.wayID == nil ? nil : SpeedReferenceValue(bundleValue))
+                    let selectedBundleValue = result.wayID == nil ? nil : SpeedReferenceValue(bundleValue)
+                    self.conditionalBundleEvaluation = nil
+                    let evaluatedBundle = self.conditionalClockContext.map { context in
+                        let now = Date()
+                        let evaluation = context.rule.evaluate(at: now)
+                        self.conditionalBundleEvaluation = evaluation
+                        return self.conditionalBundleApplicability(context.rule, selected: selectedBundleValue, at: now,
+                            evaluation: evaluation)
+                    }
+                    self.speedReference.bundle(id:"\(self.activeBundleVersion):\(result.wayID ?? "none")",
+                        value:selectedBundleValue,applicability:evaluatedBundle)
+                    self.reevaluateLiveCameraConditions(at: Date())
                     let effectiveState = self.trafficSignEffectiveLimitResolver.resolve(
                         base: self.currentBaseEffectiveSpeedLimitState(),
                         currentContext: nextTrafficSignContext,
@@ -8604,6 +9832,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
                     guard !self.mapLookupWorker.isPaused,
                           requestToken.isCurrent, self.isDriving, fixID == self.latestTrafficSignLookupFixID,
                           lookupContextGeneration == self.trafficSignContextGeneration else { return }
+                    self.invalidateUpcomingSpeedLimit(reason: "lookup_error")
                     self.trafficSignFrameContextIsCurrent = false
                     self.trafficSignFrameState.update(nil)
                     self.isUnlimitedSpeedLimitActive = false
@@ -8744,6 +9973,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     }
 
     private func refreshDrivingControlAvailability() {
+        phoneIsFlat = DrivingControlPosturePolicy.isFlat(angleDegrees: drivingControlAngleDegrees)
         drivingControlHasSignal = isScreenshotMode || DrivingControlPosturePolicy.hasSignal(
             observedAt: drivingControlObservedAt, accuracy: drivingControlAccuracy, now: Date())
         let allowed = DrivingControlPosturePolicy.controlsAllowed(
@@ -9231,6 +10461,24 @@ extension DriveSessionViewModel {
     var testLookupResourceStatistics: V3LookupResources.Statistics? { speedLimitService?.resourceStatistics }
     var testMapCountryCode: String? { activeMapCountryCode }
     var testMapContextGeneration: UInt64 { trafficSignContextGeneration }
+    func testApplyTurnaroundLookup(way:String,direction:TrafficSignTravelDirection,at:Date,seedCamera:Bool=false,roadRef:String="L 340",verifiedBundle:Bool=false) throws {
+        testReferenceClock=at
+        if seedCamera {
+            speedReference=SpeedReferenceRuntime(now:{[weak self] in self?.testReferenceClock?.timeIntervalSinceReferenceDate ?? 0})
+            isDriving=true;trafficSignApplicationIsActive=true;cameraTSRDaylightAllowed=true
+        }
+        let candidates:[[String:Any]]=verifiedBundle ? [["rank":1,"wayID":way,"distanceM":1.0,"score":1.0,"continuityClass":"none","tunnelSelectable":true,"isSelected":true]] : []
+        let row:[String:Any]=["wayID":way,"highway":"secondary","streetBaseName":"turnaround-test","streetRef":roadRef,"speedLimitKmh":60,
+            "isTunnelSegment":false,"cityResolveMs":0,"cityCandidateBoundaries":0,"cityContainingBoundaries":0,"cityPlaceCandidates":0,
+            "queryTimeMs":0,"candidateCount":1,"speedCandidateCount":1,"nearbyTunnelCandidateWayIDs":[String](),"nearbyTunnelCandidateRefs":[String](),
+            "usedMiniHMM":false,"miniHMMCandidateCount":0,"matchHypotheses":[Any](),"candidateTraces":candidates,"selectionTrace":[Any]()]
+        let result=try JSONDecoder().decode(SpeedLimitResult.self,from:JSONSerialization.data(withJSONObject:row))
+        currentBundledSpeedLimitKmh=60;currentBundledUnlimitedSpeedLimitActive=false
+        _=applyActiveLocalSpeedCorrectionIfNeeded(for:result,lat:0,lon:0,timestamp:at,direction:direction,horizontalAccuracyM:verifiedBundle ? 4.7 : nil)
+        speedReference.bundle(id:"turnaround-map",value:.init(kind:"numeric",kmh:60))
+        if seedCamera {_=speedReference.camera(id:"turnaround-old-camera",value:.init(kind:"numeric",kmh:100))}
+        publishEffectiveSpeedLimitState(currentBaseEffectiveSpeedLimitState())
+    }
 
     func testRunGPSLookup(latitude: Double, longitude: Double, headingDegrees: Double = 90,
         speedKmh: Double = 0, headingAccuracyDegrees: Double = 5) async {
@@ -9248,6 +10496,23 @@ extension DriveSessionViewModel {
                 speedKmh: speedKmh, headingDegrees: headingDegrees, headingAccuracyDegrees: headingAccuracyDegrees)
         }
         await mapLookupWorker.waitUntilIdle()
+    }
+
+    func testReevaluateConditionalBundle(at timestamp: Date) {
+        testReferenceClock = timestamp
+        conditionalClockMinute = nil
+        reevaluateConditionalClock(at: timestamp)
+        reevaluateLiveCameraConditions(at: timestamp)
+        publishEffectiveSpeedLimitState(effectiveSpeedLimitState)
+    }
+
+    func testUseConditionalBundleRule(_ rule: ConditionalSpeedRules.Reevaluation) {
+        isDriving = true; trafficSignApplicationIsActive = true
+        conditionalClockContext = (rule, limitWayID ?? "", activeDBPath, trafficSignContextGeneration)
+        conditionalClockMinute = nil
+        reevaluateConditionalClock(at: conditionalOCRNow)
+        reevaluateLiveCameraConditions(at: conditionalOCRNow)
+        publishEffectiveSpeedLimitState(currentBaseEffectiveSpeedLimitState())
     }
 
     func testRefreshBundleInventory() async { await refreshDownloadedBundleInventory() }
@@ -9309,6 +10574,25 @@ extension DriveSessionViewModel {
             coordinate: currentCoordinateForTrafficSignEvaluation)
         maybeNotifyDrivingBanWarning()
         return wasDrivingBanWarningActive
+    }
+
+    @discardableResult
+    func testConsumeInventoryResult(_ result: SpeedLimitResult, location: CLLocation) -> Bool {
+        let previousGeneration = trafficSignContextGeneration
+        consumeInventorySigns(result, location:location, speedKmh:36)
+        return previousGeneration != trafficSignContextGeneration
+    }
+
+    func testInventoryContextualResult(_ result: SpeedLimitResult, location: CLLocation) -> SpeedLimitResult {
+        consumeInventorySigns(result,location:location,speedKmh:36)
+        var contextual=result
+        applyInventoryCityLatch(&contextual)
+        return cameraTownLocality.applying(to: contextual, countryCode: activeMapCountryCode ?? "DE")
+    }
+
+    func testObserveCameraTownBoundary(insideCity: Bool, at: Date, country: String = "DE") {
+        cameraTownLocality.observe(insideCity: insideCity, at: at, countryCode: country)
+        lastLookupInsideCity = insideCity; lastLookupCitySource = CameraTownLocalityLatch.source
     }
 
     func testApplySettlementContext(
@@ -9374,6 +10658,55 @@ extension DriveSessionViewModel {
         publishEffectiveSpeedLimitState(currentBaseEffectiveSpeedLimitState())
     }
 
+    func testSeedConditionalOCRReference(cameraID: String, ownCorrection: Int? = nil) {
+        currentBundledSpeedLimitKmh = 80
+        currentBundledUnlimitedSpeedLimitActive = false
+        limitWayID = "101"
+        speedReference.reset()
+        speedReference.context(way: "101", road: nil, relations: [], direction: "forward", stable: true)
+        speedReference.bundle(id: "ocr-test-map", value: .init(kind: "numeric", kmh: 80))
+        _ = speedReference.camera(id: cameraID, value: .init(kind: "numeric", kmh: 30))
+        if let ownCorrection { speedReference.voice(id: "ocr-test-voice", value: .init(kind: "numeric", kmh: ownCorrection)) }
+        publishEffectiveSpeedLimitState(.none)
+    }
+
+    func testConfigureLiveConditionalOCR(at timestamp: Date, context: TrafficSignDetectionContext) {
+        testReferenceClock = timestamp
+        speedReference = SpeedReferenceRuntime(now: { [weak self] in self?.testReferenceClock?.timeIntervalSinceReferenceDate ?? 0 })
+        activeMapCountryCode = "DEU"
+        testConfigureCurrentTrafficSignBase(context: context, bundledSpeedKmh: 50)
+    }
+    func testConditionalOCRParentIsBlocked(_ id:String) -> Bool { blocksUnverifiedOCRParent(id) }
+    var testConditionalOCRDiagnostics: String {
+        conditionalOCRLive.map { key,entry in
+            "\(key):eligible=\(entry.authorityEligible),reason=\(entry.reason),proof=\(entry.record?.verification.rawValue ?? "nil"),verdict=\(entry.lastVerdict?.rawValue ?? "nil"),scope=\(liveConditionalScopeIsCurrent(entry)),generation=\(entry.referenceGeneration)/\(speedReference.output?.generation ?? -1),clock=\(conditionalOCRNow),origin=\(entry.originAt),rejection=\(speedReference.output?.rejection ?? "nil")"
+        }.joined(separator:"; ")
+    }
+    func testReevaluateLiveConditionalOCR(at timestamp: Date, distance: Double = 0) {
+        testReferenceClock = timestamp; speedReference.tick(distance: distance)
+        reevaluateLiveCameraConditions(at: timestamp)
+        publishEffectiveSpeedLimitState(currentBaseEffectiveSpeedLimitState())
+    }
+    func testOfferIndependentCamera(id: String, speed: Int, enclosing: Bool = false) {
+        _ = speedReference.camera(id: id, value: .init(kind: "numeric", kmh: speed), enclosing: enclosing)
+        publishEffectiveSpeedLimitState(currentBaseEffectiveSpeedLimitState())
+    }
+    func testOfferConditionalVoice(speed: Int) {
+        speedReference.voice(id: "conditional-test-own", value: .init(kind: "numeric", kmh: speed))
+        reevaluateLiveCameraConditions(at: conditionalOCRNow)
+        publishEffectiveSpeedLimitState(currentBaseEffectiveSpeedLimitState())
+    }
+    func testMaskConditionalOCRParent(_ emission: TrafficSignRuntimeEmission) {
+        withholdUnverifiedOCRParent(from: emission)
+    }
+    func testDismissTrafficSignTracks(_ tracks: [String], at timestamp: Date) {
+        visionDismissalGate.dismiss(at: timestamp, tracks: tracks)
+    }
+    func testConsumeAdmittedTrafficSignRuntimeEmission(_ emission: TrafficSignRuntimeEmission) {
+        trafficSignApplicationIsActive = true
+        consumeAdmittedTrafficSignRuntimeEmission(emission)
+    }
+
     func testRefreshRoadPreservingTrafficSignAssertion() {
         speedReference.bundle(id: "refreshed-test-map", value: currentBundledSpeedLimitKmh.map { SpeedReferenceValue(kind: "numeric", kmh: $0) })
         let effective = trafficSignEffectiveLimitResolver.resolve(base: currentBaseEffectiveSpeedLimitState(),
@@ -9425,6 +10758,51 @@ extension DriveSessionViewModel {
         speedReference.bundle(id: "test-bundle", value: currentBundledSpeedLimitKmh.map { SpeedReferenceValue(kind: "numeric", kmh: $0) })
         trafficSignEffectiveLimitResolver.clear(base: currentBaseEffectiveSpeedLimitState())
         publishEffectiveSpeedLimitState(currentBaseEffectiveSpeedLimitState())
+    }
+
+    func testSetTripStopPreviewMoving(_ moving:Bool) {
+        currentSpeedKmh = moving ? 20 : 0
+        stationarySpeedObservedAt = moving ? nil : Date()
+        speedControlsAllowed = !moving
+        refreshDrivingControlAvailability()
+    }
+    var testUpcomingGeneration: UInt64 { upcomingSpeedLimitGeneration }
+    var testUpcomingDiagnosticState: [String: String] {
+        let snapshot = upcomingSpeedLimitTracker.snapshot
+        return [
+            "reason": upcomingSpeedLimitTracker.reason,
+            "raw_way": snapshot?.wayID ?? "none",
+            "raw_direction": String(snapshot?.direction ?? 0),
+            "raw_chainage_m": String(snapshot?.chainageM ?? -1),
+            "reference_pending_context": String(speedReference.machine?.pendingContext == true),
+            "matched_way_stable": String(latestTrafficSignDetectionContext?.matchedWayStable == true),
+            "matched_direction": latestTrafficSignDetectionContext?.travelDirection.rawValue ?? "unknown"
+        ]
+    }
+    func testPrepareUpcomingReference(bundleLimit: Int, cameraLimit: Int? = nil) {
+        isDriving = true
+        trafficSignApplicationIsActive = true
+        cameraTSRDaylightAllowed = true
+        speedReference.reset()
+        speedReference.context(way: "101", road: nil, relations: ["10"], direction: "forward", stable: true)
+        speedReference.bundle(id: "upcoming-test-map", value: .init(kind: "numeric", kmh: bundleLimit))
+        if let cameraLimit { _ = speedReference.camera(id: "upcoming-test-camera", value: .init(kind: "numeric", kmh: cameraLimit), enclosing: false) }
+        publishEffectiveSpeedLimitState(.base(localValue: nil, bundledSpeedKmh: bundleLimit, bundledUnlimited: false))
+    }
+    func testSetUpcomingBundleIdentity(_ identity: String) {
+        activeBundleDBSHA256 = identity
+    }
+    func testSetUpcomingPendingRoadContext() {
+        speedReference.context(way: "other-road", road: nil, relations: [], direction: "forward", stable: false)
+        publishEffectiveSpeedLimitState(effectiveSpeedLimitState)
+    }
+    func testCommitUpcomingSnapshot(_ snapshot: UpcomingSpeedLimitSnapshot?, timestamp: Date, generation: UInt64,
+                                   requiresCertifiedContinuation: Bool = false) {
+        guard generation == upcomingSpeedLimitGeneration else { return }
+        let location = CLLocation(coordinate: .init(latitude: 0, longitude: 0), altitude: 0,
+            horizontalAccuracy: 5, verticalAccuracy: 5, timestamp: timestamp)
+        consumeUpcomingSpeedLimit(snapshot, location: location, requiresCertifiedContinuation: requiresCertifiedContinuation)
+        refreshUpcomingSpeedLimit()
     }
 
     func testAdvanceSpeedReferenceDistance(_ meters: Double) {
@@ -9612,6 +10990,8 @@ extension DriveSessionViewModel: @preconcurrency CLLocationManagerDelegate {
             return
         }
         for location in locations {
+            signCollection.recordLocation(location)
+            TripJournal.shared.location(location)
             discoverPacks(for: location)
             guard isDriving else { continue }
             latestManualPhotoLocation = location
@@ -9625,7 +11005,10 @@ extension DriveSessionViewModel: @preconcurrency CLLocationManagerDelegate {
                 if let previous = speedReferenceLastLocation {
                     let elapsed = location.timestamp.timeIntervalSince(previous.timestamp)
                     let traveled = location.distance(from: previous)
-                    if elapsed > 0 && traveled <= max(160, elapsed * 70) { speedReference.tick(distance: traveled) }
+                    if elapsed > 0 && traveled <= max(160, elapsed * 70) {
+                        speedReference.tick(distance: traveled)
+                        reevaluateLiveCameraConditions(at: location.timestamp)
+                    }
                 }
                 if speedReferenceLastLocation.map({ location.timestamp > $0.timestamp }) ?? true { speedReferenceLastLocation = location }
             }
@@ -9670,6 +11053,7 @@ extension DriveSessionViewModel: @preconcurrency CLLocationManagerDelegate {
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        invalidateUpcomingSpeedLimit(reason: "location_error")
         missingCoverageDownloadOptionID = nil
         if !isDriving {
             firstLocationPackStatus = NSLocalizedString("first_location.location_failed", comment: "")
