@@ -1,5 +1,7 @@
 # YouSpeed 1.5 – Entwurf für die Stores
 
+Für die Veröffentlichung gelten die freigegebenen [Android-Store-Texte](../../store/android/metadata) und [Apple-Store-Texte](../../store/apple/metadata). Die folgenden Texte dokumentieren den ersten Entwurf.
+
 ## Deutsch
 
 • Nahendes Tempolimit vorab sehen, wenn Kartendaten verfügbar sind.

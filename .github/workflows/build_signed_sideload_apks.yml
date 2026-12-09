@@ -23,6 +23,10 @@ on:
         required: true
         default: true
         type: boolean
+      use_current_release_notes:
+        description: "Include the current English Android release notes"
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -45,6 +49,9 @@ jobs:
       - name: Record immutable source revision
         id: source
         run: printf 'sha=%s\n' "$(git rev-parse HEAD)" >> "${GITHUB_OUTPUT}"
+
+      - name: Restore Android traffic-sign models from Git LFS
+        run: git lfs pull --include="android/app/src/main/assets/tsr/**" --exclude=""
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -84,11 +91,70 @@ jobs:
           YOUSPEED_ANDROID_BUILD_NUMBER: ${{ inputs.build_number }}
         run: ./scripts/build-signed-abi-apks.sh
 
+      - name: Verify signed APKs and write checksums
+        env:
+          VERSION_NAME: ${{ inputs.version_name }}
+          BASE_BUILD: ${{ inputs.build_number }}
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        run: |
+          set -euo pipefail
+          build_tools="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)"
+          build_tools="${build_tools%/apksigner}"
+          certificate='79b38431153de1b1776ea83e1970662d0a40c6a41aecbca958d73e3fe509e08a'
+          model='assets/tsr/FR.panoramax-bootstrap.tsrmodelpack/classify_fr_road_signs_float16.tflite'
+          model_path="android/app/src/main/$model"
+          model_sha=''
+          if git cat-file -e "HEAD:$model_path"; then
+            model_sha="$(git show "HEAD:$model_path" | sed -n 's/^oid sha256:\([0-9a-f]\{64\}\)$/\1/p')"
+            if [[ -z "$model_sha" ]]; then
+              model_sha="$(git show "HEAD:$model_path" | sha256sum | cut -d ' ' -f 1)"
+            fi
+            printf '%s  %s\n' "$model_sha" "$model_path" | sha256sum -c -
+          fi
+
+          mobile_rules_verified=false
+          if [[ -f scripts/check_mobile_rules.py ]]; then
+            mobile_rules_verified=true
+          fi
+
+          abis=(armeabi-v7a arm64-v8a x86 x86_64)
+          entries="$RUNNER_TEMP/youspeed-apk-verification.jsonl"
+          : > "$entries"
+          for index in "${!abis[@]}"; do
+            abi="${abis[$index]}"
+            code="$((BASE_BUILD * 10 + index + 1))"
+            name="YouSpeed-$VERSION_NAME-$code.apk"
+            apk="android/dist/$name"
+            "$build_tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/youspeed-apk-certs.txt"
+            grep -Fx "Signer #1 certificate SHA-256 digest: $certificate" "$RUNNER_TEMP/youspeed-apk-certs.txt"
+            "$build_tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/youspeed-apk-badging.txt"
+            grep -F "package: name='de.youspeed.android' versionCode='$code' versionName='$VERSION_NAME'" "$RUNNER_TEMP/youspeed-apk-badging.txt"
+            sed 's/[[:space:]]*$//' "$RUNNER_TEMP/youspeed-apk-badging.txt" | grep -Fx "native-code: '$abi'"
+            if [[ -n "$model_sha" ]]; then
+              test "$(unzip -p "$apk" "$model" | sha256sum | cut -d ' ' -f 1)" = "$model_sha"
+            fi
+            if [[ "$mobile_rules_verified" == true ]]; then
+              python3 scripts/check_mobile_rules.py --android-apk "$apk"
+            fi
+            jq -cn --arg name "$name" --arg abi "$abi" --argjson version_code "$code" \
+              --arg sha256 "$(sha256sum "$apk" | cut -d ' ' -f 1)" \
+              --argjson bytes "$(stat -c '%s' "$apk")" \
+              '{name:$name, abi:$abi, version_code:$version_code, bytes:$bytes, sha256:$sha256}' >> "$entries"
+          done
+          jq -s --arg version "$VERSION_NAME" --argjson base_build "$BASE_BUILD" \
+            --arg source_commit "$SOURCE_SHA" --arg certificate_sha256 "$certificate" \
+            --arg french_model_sha256 "$model_sha" --argjson mobile_rules_verified "$mobile_rules_verified" \
+            --arg workflow_url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            '{version:$version, base_build:$base_build, source_commit:$source_commit, workflow_url:$workflow_url,
+              certificate_sha256:$certificate_sha256, french_model_sha256:$french_model_sha256,
+              packaged_mobile_rules_verified:$mobile_rules_verified, apks:.}' "$entries" > android/dist/release-verification.json
+          (cd android/dist && sha256sum -- *.apk > SHA256SUMS)
+
       - name: Upload signed APKs
         uses: actions/upload-artifact@v4
         with:
           name: youspeed-signed-sideload-apks
-          path: android/dist/*.apk
+          path: android/dist/
           if-no-files-found: error
           retention-days: 30
 
@@ -97,14 +163,14 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: android-v${{ inputs.version_name }}
           PRERELEASE: ${{ inputs.prerelease }}
+          VERSION_NAME: ${{ inputs.version_name }}
+          BASE_BUILD: ${{ inputs.build_number }}
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+          USE_CURRENT_RELEASE_NOTES: ${{ inputs.use_current_release_notes }}
         run: |
           set -euo pipefail
           shopt -s nullglob
-          assets=(android/dist/*.apk)
-          if (( ${#assets[@]} == 0 )); then
-            echo "No APK assets were produced." >&2
-            exit 1
-          fi
+          assets=(android/dist/*.apk android/dist/SHA256SUMS android/dist/release-verification.json)
 
           if gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
             gh release upload "${RELEASE_TAG}" "${assets[@]}" \
@@ -114,11 +180,27 @@ jobs:
             release_options=()
             if [[ "${PRERELEASE}" == true ]]; then
               release_options+=(--prerelease --latest=false)
+            else
+              release_options+=(--latest)
             fi
+            notes="$RUNNER_TEMP/youspeed-release-notes.md"
+            printf 'Signed APKs for YouSpeed Android %s (base build **%s**). Requires **Android 14 or later**.\n\n' "$VERSION_NAME" "$BASE_BUILD" > "$notes"
+            if [[ "$USE_CURRENT_RELEASE_NOTES" == true ]]; then
+              printf '### What’s new\n\n' >> "$notes"
+              sed 's/^• /- /' store/android/metadata/en-US/release_notes.txt >> "$notes"
+              printf '\n' >> "$notes"
+            fi
+            printf '### Downloads\n\n| Architecture | APK |\n| --- | --- |\n' >> "$notes"
+            jq -r '.apks[] | "| **\(.abi)** | `\(.name)` |"' android/dist/release-verification.json >> "$notes"
+            printf '\nMost current phones use **arm64-v8a**. The APKs come with `SHA256SUMS` and a verification record. Download the map packages you need before offline use.\n' >> "$notes"
             gh release create "${RELEASE_TAG}" "${assets[@]}" \
               --repo "${GITHUB_REPOSITORY}" \
-              --target "${{ steps.source.outputs.sha }}" \
-              --title "YouSpeed Android ${{ inputs.version_name }}" \
-              --notes "Signed Android APK release for version ${{ inputs.version_name }} (base build number ${{ inputs.build_number }}), split by ABI." \
+              --target "$SOURCE_SHA" \
+              --title "YouSpeed Android $VERSION_NAME" \
+              --notes-file "$notes" \
               "${release_options[@]}"
           fi
+
+      - name: Remove temporary signing material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/youspeed-release.keystore"
