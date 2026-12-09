@@ -1,4 +1,5 @@
 <resources>
+    <string name="bundle_validating">Gedownloade kaartgegevens controleren…</string>
     <string name="app_name">YouSpeed</string>
     <string name="header_title">YouSpeed</string>
     <string name="header_summary">Live snelheidslimietassistent met offline kaartgegevens en indicatieve waarschuwingen.</string>

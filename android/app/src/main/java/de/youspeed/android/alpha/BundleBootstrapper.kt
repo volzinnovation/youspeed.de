@@ -24,6 +24,7 @@ enum class BundleSyncStage {
     DOWNLOADING,
     ASSEMBLING,
     APPLYING_DELTA,
+    VALIDATING,
     COMPLETED,
 }
 
@@ -481,6 +482,7 @@ class BundleBootstrapper(
                 onProgress = onProgress,
             )
             installPackedCompanions(manifest, manifestUrl, bundleDir, stagingDir, onProgress)
+            emitProgress(onProgress, BundleSyncStage.VALIDATING, "Checking downloaded map data", 0, 0)
             val finalDb = activatePreparedDatabase(stagingDb, bundleDir, manifest, manifestRaw, manifestUrl, dbArtifact)
             emitProgress(
                 onProgress = onProgress,
@@ -640,8 +642,9 @@ class BundleBootstrapper(
         if (manifest.packedBase != null) {
             require(packedCompanionsAvailable(manifest, bundleDir, verifyChecksums = true)) { "Packed generation is incomplete" }
             try {
+                // The download already verified the full context SHA-256. Match iOS by checking
+                // the packed schema and generation without a second full SQLite integrity scan.
                 deltaDatabase.validatePackedGeneration(prepared, manifest)
-                deltaDatabase.validate(prepared)
                 deltaDatabase.validateSettlementCapability(prepared)
             } catch (failure: Throwable) {
                 prepared.delete()

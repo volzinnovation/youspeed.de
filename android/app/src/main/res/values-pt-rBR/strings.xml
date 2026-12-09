@@ -1,4 +1,5 @@
 <resources>
+    <string name="bundle_validating">Verificando os dados do mapa baixados…</string>
     <string name="app_name">YouSpeed</string>
     <string name="header_title">YouSpeed</string>
     <string name="header_summary">Assistente ao vivo de limite de velocidade com mapas offline e alertas orientativos de custos.</string>

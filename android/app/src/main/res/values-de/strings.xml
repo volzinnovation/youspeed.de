@@ -1,4 +1,5 @@
 <resources>
+    <string name="bundle_validating">Heruntergeladene Datenbank wird geprüft…</string>
     <string name="app_name">YouSpeed</string>
     <string name="header_title">YouSpeed</string>
     <string name="header_summary">Live-Tempolimit-Assistent mit Offline-Datenbank und unverbindlichen Kostenhinweisen.</string>

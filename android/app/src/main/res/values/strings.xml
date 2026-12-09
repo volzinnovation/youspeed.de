@@ -1,4 +1,5 @@
 <resources>
+    <string name="bundle_validating">Checking downloaded map data…</string>
     <string name="app_name">YouSpeed</string>
     <string name="header_title">YouSpeed</string>
     <string name="header_summary">Live speed-limit assistance with offline map data and advisory speeding-cost estimates.</string>

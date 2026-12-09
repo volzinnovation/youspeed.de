@@ -5285,6 +5285,7 @@ class ConsumerSessionController(
                     BundleSyncStage.DOWNLOADING -> ConsumerRuntimeText.DOWNLOAD_RUNNING.text()
                     BundleSyncStage.ASSEMBLING -> ConsumerRuntimeText.DOWNLOAD_ASSEMBLING.text()
                     BundleSyncStage.APPLYING_DELTA -> ConsumerRuntimeText.DOWNLOAD_ASSEMBLING.text()
+                    BundleSyncStage.VALIDATING -> appContext.getString(R.string.bundle_validating)
                     BundleSyncStage.COMPLETED -> ConsumerRuntimeText.SYNC_COMPLETE.text()
                 },
                 syncProgressCompletedBytes = progress.completedBytes.coerceAtLeast(0L),

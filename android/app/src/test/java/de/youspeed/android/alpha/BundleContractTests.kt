@@ -241,7 +241,7 @@ class BundleContractTests {
     }
 
     @Test
-    fun emitsDownloadProgressForSingleBundleSync() {
+    fun emitsDownloadAndValidationProgressForSingleBundleSync() {
         val tempRoot = createTempDirectory("android-alpha-progress").toFile()
         tempRoot.deleteOnExit()
 
@@ -284,6 +284,7 @@ class BundleContractTests {
         assertFalse(progressEvents.isEmpty())
         assertEquals(BundleSyncStage.PREPARING, progressEvents.first().stage)
         assertTrue(progressEvents.any { it.stage == BundleSyncStage.DOWNLOADING })
+        assertEquals(BundleSyncStage.VALIDATING, progressEvents[progressEvents.lastIndex - 1].stage)
         assertEquals(BundleSyncStage.COMPLETED, progressEvents.last().stage)
         assertEquals(dbBytes.size.toLong(), progressEvents.last().completedBytes)
         assertEquals(dbBytes.size.toLong(), progressEvents.last().totalBytes)

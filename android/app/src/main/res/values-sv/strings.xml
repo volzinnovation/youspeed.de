@@ -1,4 +1,5 @@
 <resources>
+    <string name="bundle_validating">Kontrollerar hämtade kartdata…</string>
     <string name="app_name">YouSpeed</string>
     <string name="header_title">YouSpeed</string>
     <string name="header_summary">Live-assistent for hastighetsgranser med offlinekartor och vagledande kostnadsvarningar.</string>

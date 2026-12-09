@@ -17,6 +17,7 @@ internal class AndroidBundleDeltaDatabase : BundleDeltaDatabase {
         val base = manifest.packedBase ?: return
         require(RuntimeMapDatabase.isPackedFile(database)) { "V4 context has the wrong format" }
         RuntimeMapDatabase.open(database.path).use { runtime ->
+            validateSchema(runtime.database)
             fun metadata(key: String): String? = runtime.database.rawQuery(
                 "SELECT value FROM metadata WHERE key=? LIMIT 1", arrayOf(key),
             ).use { if (it.moveToFirst()) it.getString(0) else null }
@@ -66,13 +67,17 @@ internal class AndroidBundleDeltaDatabase : BundleDeltaDatabase {
     override fun validate(database: File) {
         RuntimeMapDatabase.open(database.path).use { runtime ->
             val db = runtime.database
-            for (table in listOf("ways", "ways_rtree", "way_geom")) {
-                db.rawQuery("SELECT 1 FROM sqlite_master WHERE type IN ('table','view') AND name=? LIMIT 1", arrayOf(table)).use {
-                    check(it.moveToFirst()) { "Missing table in v3 database: $table" }
-                }
-            }
+            validateSchema(db)
             db.rawQuery("PRAGMA quick_check", null).use { cursor ->
                 check(cursor.moveToFirst() && cursor.getString(0) == "ok" && !cursor.moveToNext()) { "Delta database quick_check failed" }
+            }
+        }
+    }
+
+    private fun validateSchema(db: RuntimeSqlDatabase) {
+        for (table in listOf("ways", "ways_rtree", "way_geom")) {
+            db.rawQuery("SELECT 1 FROM sqlite_master WHERE type IN ('table','view') AND name=? LIMIT 1", arrayOf(table)).use {
+                check(it.moveToFirst()) { "Missing table in v3 database: $table" }
             }
         }
     }
