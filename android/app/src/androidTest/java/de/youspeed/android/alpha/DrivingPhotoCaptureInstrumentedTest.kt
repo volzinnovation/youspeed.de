@@ -505,11 +505,15 @@ class DrivingPhotoCaptureInstrumentedTest {
 
         fun prepareCapture(scenario: ActivityScenario<MainActivity>, speed: Double) {
             scenario.onActivity {
+                stopLivePosture()
                 field("isDriving").setBoolean(controller, true)
                 field("panoramaxCaptureEnabled").setBoolean(controller, false)
                 field("driveRecorderEnabled").setBoolean(controller, true)
                 field("activeDashcamPath").set(controller, "isolated-manual-photo-test.mp4")
-                fix(Instant.now())
+                val now = clock.instant()
+                fix(now)
+                field("drivingControlObservedAt").set(controller, now)
+                field("drivingControlAccuracy").set(controller, 5.0)
                 state { copy(appScreenshotState = null, startupDataState = StartupDataState.READY,
                     startupLogReviewState = StartupLogReviewState.COMPLETE, onboardingCompleted = true,
                     downloadedBundleLatestVersionByRegion = mapOf("isolated-test" to "2026-10-10"),
@@ -518,6 +522,7 @@ class DrivingPhotoCaptureInstrumentedTest {
                     panoramaxUnlimitedStorage = true, panoramaxDeleteUploadedImages = false,
                     trafficSignRecognitionEnabled = false, driveRecorderState = DriveRecorderState.RECORDING,
                     dashcamRecordingEnabled = true, driveRecorderDashcamActive = true) }
+                posture(90.0)
                 controller.bindHost(host)
                 controller.onPanoramaxPhotoOutputReadyChanged(true)
                 controller.onTrafficSignCameraRuntimeStateChanged(TrafficSignCameraRuntimeState.ACTIVE, "Isolated test output")
