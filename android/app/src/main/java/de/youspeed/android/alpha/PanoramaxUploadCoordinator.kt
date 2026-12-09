@@ -27,11 +27,12 @@ class PanoramaxUploadCoordinator(
     private val statuses = ConcurrentHashMap<String, String>()
     @Volatile private var closed = false
 
-    val activeBatchIds: Set<String> get() = jobs.keys.toSet()
-    val progressByBatch: Map<String, PanoramaxUploadProgress> get() = progress.toMap()
-    val statusByBatch: Map<String, String> get() = statuses.toMap()
+    // Upload workers can remove the last entry while a UI snapshot is being copied.
+    val activeBatchIds: Set<String> get() = HashSet(jobs.keys)
+    val progressByBatch: Map<String, PanoramaxUploadProgress> get() = HashMap(progress)
+    val statusByBatch: Map<String, String> get() = HashMap(statuses)
     val aggregateProgress: PanoramaxUploadProgress? get() {
-        val active = progress.values.toList()
+        val active = ArrayList(progress.values)
         if (active.isEmpty()) return null
         val phase = listOf(PanoramaxUploadPhase.STOPPING, PanoramaxUploadPhase.UPLOADING, PanoramaxUploadPhase.PROCESSING, PanoramaxUploadPhase.PREPARING)
             .first { value -> active.any { it.phase == value } }

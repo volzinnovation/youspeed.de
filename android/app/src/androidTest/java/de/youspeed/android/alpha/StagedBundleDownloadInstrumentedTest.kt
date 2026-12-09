@@ -27,25 +27,28 @@ class StagedBundleDownloadInstrumentedTest {
                 val region = manifest.getString("region")
                 val version = manifest.getString("bundle_version")
                 val endpoint = "https://staged-manifests.invalid/$index/manifest.json"
-                val rulesEndpoint = "https://staged-manifests.invalid/$index/rules.json"
-                val rules = manifest.optJSONObject("penalty_rules")
-                    ?.takeIf { it.optLong("bytes") in 1..131_072 }
-                // Small draft assets have short-lived links. Fetch the exact rules bytes
-                // on the phone before starting the longer map transfer.
-                val rulesBytes = rules?.let {
-                    fetcher.fetch(it.getString("url")).also { data ->
-                        assertEquals(region, it.getLong("bytes"), data.size.toLong())
-                        it.put("url", rulesEndpoint)
-                    }
-                }
+                val packedBase = manifest.optJSONObject("packed_base")
+                // Download short-lived draft assets on the phone before the large context transfer.
+                val prefetched = listOfNotNull(
+                    manifest.optJSONObject("penalty_rules"),
+                    packedBase?.optJSONObject("roads"),
+                    packedBase?.optJSONObject("nodes"),
+                ).filter { it.optLong("bytes") in 1..(16 * 1024 * 1024) }.mapIndexed { item, artifact ->
+                    val url = "https://staged-manifests.invalid/$index/asset-$item"
+                    val data = fetcher.fetch(artifact.getString("url"))
+                    assertEquals(region, artifact.getLong("bytes"), data.size.toLong())
+                    artifact.put("url", url)
+                    url to data
+                }.toMap()
                 val transport = object : HttpFetcher by fetcher {
                     override fun fetch(url: String): ByteArray =
                         if (url == endpoint) manifest.toString().encodeToByteArray() else fetcher.fetch(url)
 
                     override fun fetchToFile(url: String, destination: File, onProgress: ((Long, Long?) -> Unit)?) {
-                        if (url == rulesEndpoint && rulesBytes != null) {
-                            destination.writeBytes(rulesBytes)
-                            onProgress?.invoke(rulesBytes.size.toLong(), rulesBytes.size.toLong())
+                        val data = prefetched[url]
+                        if (data != null) {
+                            destination.writeBytes(data)
+                            onProgress?.invoke(data.size.toLong(), data.size.toLong())
                         } else {
                             fetcher.fetchToFile(url, destination, onProgress)
                         }

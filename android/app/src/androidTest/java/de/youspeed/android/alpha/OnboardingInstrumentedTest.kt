@@ -7,6 +7,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -150,6 +151,12 @@ class OnboardingInstrumentedTest {
         for (step in 0..4) {
             compose.runOnIdle { ui.value = ui.value.copy(onboardingStep = step) }
             compose.onNodeWithTag("onboarding-next-button").assertIsEnabled()
+            when (step) {
+                3 -> compose.onNodeWithText(context.getString(R.string.onboarding_source_camera_body))
+                    .performScrollTo().assertIsDisplayed()
+                4 -> compose.onNodeWithText(context.getString(R.string.onboarding_panoramax_review_body))
+                    .performScrollTo().assertIsDisplayed()
+            }
             compose.waitForIdle()
             val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
             val output = File(context.getExternalFilesDir(null), "onboarding-step-$step.png")
