@@ -93,17 +93,22 @@ class TripJournalUiInstrumentedTest {
         val journal=TripJournal(context,heartbeat=false)
         val visible=mutableStateOf(true)
         try {
-            journal.setEnabled(true); journal.start()
-            val id=journal.snapshot().first.single().getString("id")
-            compose.setContent { if (visible.value) TripJournalScreen(journal) {} }
-            compose.waitUntil(10000) {runCatching {compose.onNodeWithTag("trip-journal-list").performScrollToNode(hasTestTag("trip-$id"));true}.getOrDefault(false)}
-            SQLiteDatabase.openOrCreateDatabase(File(root,"trip-journal/trips.sqlite"),null).use { db ->
-                db.execSQL("DROP TABLE events")
+            journal.setEnabled(true)
+            journal.history()
+            val id = UUID.randomUUID().toString()
+            val database = File(root, "trip-journal/trips.sqlite")
+            SQLiteDatabase.openOrCreateDatabase(database, null).use { db ->
+                db.execSQL("INSERT INTO trips(id,start,end,state,distance,duration) VALUES (?,1,61,'ended',350,60)", arrayOf(id))
             }
-            compose.waitUntil(10000) {runCatching {compose.onNodeWithTag("trip-journal-list").performScrollToNode(hasTestTag("trip-journal-error"));true}.getOrDefault(false)}
-            compose.onNodeWithTag("trip-journal-list").performScrollToNode(hasTestTag("trip-journal-error"))
-            compose.onNodeWithTag("trip-journal-error").assertIsDisplayed()
-            compose.onNodeWithTag("trip-journal-sheet").assertIsDisplayed()
+            compose.setContent { if (visible.value) TripJournalScreen(journal) {} }
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("trip-$id").fetchSemanticsNodes().isNotEmpty() }
+            SQLiteDatabase.openOrCreateDatabase(database, null).use { db ->
+                db.execSQL("DROP TABLE trips")
+            }
+            val errorTag = "trip-journal-operation-error"
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag(errorTag).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag(errorTag).assertIsDisplayed()
+            compose.onNodeWithTag("trip-journal-sheet").assertExists()
         } finally {
             compose.runOnIdle { visible.value=false }
             compose.waitForIdle()

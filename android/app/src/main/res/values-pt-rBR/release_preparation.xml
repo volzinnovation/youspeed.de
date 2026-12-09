@@ -99,7 +99,7 @@
     <string name="onboarding_dashcam_permission_title">Permissão de câmera e vídeo</string>
     <string name="onboarding_dashcam_permission_body">O Android solicita permissão de câmera quando ela é iniciada pela primeira vez. A permissão cobre as imagens da câmera e a gravação de vídeo. Nada é gravado durante a configuração, e o reconhecimento de placas sem gravação não salva vídeo.</string>
     <string name="onboarding_sources_title">De onde vêm os limites</string>
-    <string name="onboarding_sources_body">Seu mapa e suas correções funcionam sem câmera. O reconhecimento por câmera acrescenta as placas da via.</string>
+    <string name="onboarding_sources_body">O mapa baixado mostra limites sem usar a câmera. O reconhecimento pela câmera acrescenta as placas da via.</string>
     <string name="onboarding_source_map_title">Mapa baixado</string>
     <string name="onboarding_source_map_body">Os dados de vias baixados fornecem limites conhecidos offline. Uma placa normal de limite não tem o ícone de olho da câmera. As informações do mapa podem estar ausentes ou desatualizadas.</string>
     <string name="onboarding_source_correction_title">Suas próprias correções</string>
@@ -117,7 +117,7 @@
     <string name="onboarding_panoramax_upload_title">Conecte, confirme e envie</string>
     <string name="onboarding_panoramax_upload_body">Conecte sua conta Panoramax nas configurações. Escolha fotos e confirme o upload para enviar as fotos selecionadas e suas localizações GPS para publicação. Acompanhe o progresso de cada lote, pare os envios quando necessário e retome os interrompidos. Os uploads usam sua conexão com a internet, inclusive dados móveis, e ficam disponíveis após parar a gravação.</string>
     <string name="onboarding_finish_body">Você pode mudar estas escolhas nas configurações a qualquer momento. Conclua a configuração para abrir a tela de condução.</string>
-    <string name="onboarding_normal_limit_caption">Mapa ou sua correção</string>
+    <string name="onboarding_normal_limit_caption">Limite sem câmera</string>
     <string name="onboarding_camera_limit_caption">Olho: limite da câmera ativo</string>
     <string name="onboarding_video_screenshot">Exemplo da biblioteca de vídeos com controles de reprodução, compartilhamento e seleção</string>
     <string name="onboarding_review_screenshot">Exemplo de revisão de fotos com favoritas e seleção</string>

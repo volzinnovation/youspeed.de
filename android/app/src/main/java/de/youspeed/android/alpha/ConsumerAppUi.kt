@@ -212,6 +212,8 @@ private val CITY_BADGE_HORIZONTAL_PADDING = 12.dp
 private val CITY_BADGE_VERTICAL_PADDING = 8.dp
 private val LOCATION_SLOT_MIN_HEIGHT = 84.dp
 private val CONTROL_BUTTON_DIAMETER = 48.dp
+private const val DASHBOARD_CONTROL_COUNT = 7
+private val DASHBOARD_CONTROL_ROW_SPACING = 4.dp
 private val TrafficSignFontFamily = FontFamily(
     Font(R.font.u_din_1451_mittelschrift_regular, weight = FontWeight.Normal),
 )
@@ -685,6 +687,18 @@ internal fun MainScreen(
         val workspaceWidth = if (landscape) maxWidth - signPaneWidth else maxWidth
         val minDimension = min(maxWidth.value, maxHeight.value)
         val screenInset = max(8f, minDimension * 0.02f).dp
+        val controlDensity = LocalDensity.current
+        val buttonPixels = with(controlDensity) { CONTROL_BUTTON_DIAMETER.roundToPx() }
+        val controlInsets = with(controlDensity) { screenInset.roundToPx() } * 2
+        val minimumControlWidth = buttonPixels * DASHBOARD_CONTROL_COUNT + controlInsets
+        val workspacePixels = with(controlDensity) { workspaceWidth.roundToPx() }
+        val controlWidth = if (landscape && workspacePixels >= minimumControlWidth) workspaceWidth else maxWidth
+        val availableControlWidth = with(controlDensity) { controlWidth.roundToPx() } - controlInsets
+        val controlColumns = if (availableControlWidth >= buttonPixels * DASHBOARD_CONTROL_COUNT) {
+            DASHBOARD_CONTROL_COUNT
+        } else {
+            (availableControlWidth / buttonPixels).coerceIn(1, 4)
+        }
         val compact = maxHeight.value < 780f
         // Keep the Android sign close to the iPhone's visual weight. The
         // previous limits made the circle noticeably smaller, especially in
@@ -715,7 +729,9 @@ internal fun MainScreen(
         val horizontalPadding = max(12f, workspaceWidth.value * 0.04f).dp
         // Match the iPhone recorder layout: portrait status controls sit above
         // the bottom action row, whose overlay needs its own reserved space.
-        val workspaceBottomPadding = CONTROL_BUTTON_DIAMETER + 16.dp
+        val extraControlRows = if (ui.drivingControlsAllowed) (DASHBOARD_CONTROL_COUNT - 1) / controlColumns else 0
+        val workspaceBottomPadding = CONTROL_BUTTON_DIAMETER + 16.dp +
+            (CONTROL_BUTTON_DIAMETER + DASHBOARD_CONTROL_ROW_SPACING) * extraControlRows
         val locationHeight = if (landscape) 72.dp else max(LOCATION_SLOT_MIN_HEIGHT.value, minDimension * 0.225f).dp
         val locationBadgeWidth = if (landscape) {
             (workspaceWidth.value * 0.78f).coerceAtLeast(180f).dp
@@ -881,7 +897,6 @@ internal fun MainScreen(
                         compact = true,
                         onPreviewRequested = { previewSelected = true },
                     )
-                    RoadworksDrivingAdvisory(foreground)
                     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                         val fittedMetricHeight = min(metricSlotMinHeight.value, maxHeight.value * 0.58f).dp
                         val metricScale = (fittedMetricHeight.value / metricSlotMinHeight.value).coerceIn(0.1f, 1f)
@@ -960,6 +975,7 @@ internal fun MainScreen(
         if (ui.drivingControlsAllowed) BottomCornerButtons(
             horizontalPadding = screenInset, foreground = foreground,
             buttonBg = buttonBg, buttonBorder = buttonBorder,
+            controlColumns = controlColumns,
             onOpenLegal = onOpenLegal, onOpenSettings = onOpenSettings, onOpenCalibration = onOpenCalibration,
             onOpenTrips = onOpenTrips, onOpenPanoramaxGallery = onOpenPanoramaxGallery,
             onToggleDriveRecorder = onToggleDriveRecorder,
@@ -969,7 +985,7 @@ internal fun MainScreen(
             reservePhotoSlot = drivingPhotoVisible && !ui.phoneIsFlat,
             driveRecorderState = ui.driveRecorderState, panoramaxCaptureCount = ui.panoramaxCaptureCount,
             photoCaptureFeedbackVisible = photoCaptureFeedbackVisible,
-            modifier = Modifier.width(if (landscape) workspaceWidth else maxWidth)
+            modifier = Modifier.width(controlWidth)
                 .align(androidx.compose.ui.AbsoluteAlignment.BottomRight).padding(bottom = 8.dp),
         )
         if (drivingPhotoVisible) PillIconButton(
@@ -1058,11 +1074,13 @@ internal fun RecognizedTrafficSignPictogram(
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun BottomCornerButtons(
     horizontalPadding: androidx.compose.ui.unit.Dp,
     foreground: Color,
     buttonBg: Color,
     buttonBorder: Color,
+    controlColumns: Int,
     onOpenLegal: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenCalibration: () -> Unit,
@@ -1081,12 +1099,15 @@ private fun BottomCornerButtons(
     androidx.compose.runtime.CompositionLocalProvider(
         androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
     ) {
-        Row(
+        // Wrap the 48 dp targets when the dashboard can't fit all seven on one row.
+        FlowRow(
             modifier = modifier
                 .fillMaxWidth()
                 .padding(horizontal = horizontalPadding)
                 .testTag("dashboard-bottom-controls"),
             horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(DASHBOARD_CONTROL_ROW_SPACING),
+            maxItemsInEachRow = controlColumns,
         ) {
             PillIconButton(
                 onClick = { if (driveRecorderState != DriveRecorderState.STOPPING) onToggleDriveRecorder() },
@@ -1788,7 +1809,6 @@ private fun SettingsSheet(
                     enabled = !DriveRecorderPolicy.isActive(ui.driveRecorderState),
                 ) { Text(stringResource(R.string.inspector_files_title)) }
             }
-            item { RoadworksSettingsSection() }
             item {
                 SectionCard(stringResource(R.string.ui_audio_alerts)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2437,8 +2457,8 @@ internal fun PanoramaxGalleryPane(controller: ConsumerSessionController) {
                             Icon(if (videoTab) Icons.Default.VideoLibrary else Icons.Default.PhotoLibrary,
                                 contentDescription = null, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text(if (videoTab) ConsumerUiStrings.text("Videos", "Videos", "Vidéos", "Video’s")
-                                else ConsumerUiStrings.text("Pictures", "Bilder", "Photos", "Foto’s"),
+                            Text(if (videoTab) stringResource(R.string.photo_gallery_videos)
+                                else stringResource(R.string.photo_gallery_pictures),
                                 style = MaterialTheme.typography.labelMedium)
                         }
                     }
@@ -2448,14 +2468,14 @@ internal fun PanoramaxGalleryPane(controller: ConsumerSessionController) {
                     selected = !videos,
                     onClick = { videos = false },
                     icon = { Icon(Icons.Default.PhotoLibrary, contentDescription = null) },
-                    label = { Text(ConsumerUiStrings.text("Pictures", "Bilder", "Photos", "Foto’s")) },
+                    label = { Text(stringResource(R.string.photo_gallery_pictures)) },
                     modifier = Modifier.testTag("gallery-tab-pictures"),
                 )
                 NavigationBarItem(
                     selected = videos,
                     onClick = { videos = true },
                     icon = { Icon(Icons.Default.VideoLibrary, contentDescription = null) },
-                    label = { Text(ConsumerUiStrings.text("Videos", "Videos", "Vidéos", "Video’s")) },
+                    label = { Text(stringResource(R.string.photo_gallery_videos)) },
                     modifier = Modifier.testTag("gallery-tab-videos"),
                 )
             }

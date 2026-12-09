@@ -95,7 +95,7 @@
     <string name="onboarding_dashcam_permission_title">Permiso de cámara y vídeo</string>
     <string name="onboarding_dashcam_permission_body">Android solicita permiso de cámara la primera vez que se inicia. Este permiso cubre los fotogramas de cámara y la captura de vídeo. No se graba nada durante la configuración y el reconocimiento de señales sin grabación no guarda vídeo.</string>
     <string name="onboarding_sources_title">De dónde proceden los límites</string>
-    <string name="onboarding_sources_body">El mapa y tus propias correcciones funcionan sin cámara. El reconocimiento con cámara añade las señales de la carretera.</string>
+    <string name="onboarding_sources_body">El mapa descargado muestra límites sin cámara. El reconocimiento por cámara añade las señales de la vía.</string>
     <string name="onboarding_source_map_title">Mapa descargado</string>
     <string name="onboarding_source_map_body">Los datos de las calles descargados ofrecen los límites de velocidad conocidos sin conexión. Una señal normal de límite de velocidad no tiene el icono del ojo. La información del mapa puede faltar o estar desactualizada.</string>
     <string name="onboarding_source_correction_title">Tus propias correcciones</string>
@@ -113,7 +113,7 @@
     <string name="onboarding_panoramax_upload_title">Conectar, confirmar y subir</string>
     <string name="onboarding_panoramax_upload_body">Conecta tu cuenta de Panoramax en los ajustes. Elige fotos y confirma Subir para enviar las fotos seleccionadas y sus ubicaciones GPS para publicarlas. Sigue el progreso de cada lote, detén las subidas cuando sea necesario y reanuda las interrumpidas. Las subidas usan tu conexión a internet, incluidos los datos móviles, y están disponibles después de detener la grabación.</string>
     <string name="onboarding_finish_body">Puedes cambiar estas opciones en los ajustes en cualquier momento. Termina la configuración para abrir la pantalla de conducción.</string>
-    <string name="onboarding_normal_limit_caption">Mapa o tu corrección</string>
+    <string name="onboarding_normal_limit_caption">Límite sin cámara</string>
     <string name="onboarding_camera_limit_caption">Ojo: el límite de la cámara está activo</string>
     <string name="onboarding_video_screenshot">Ejemplo de la biblioteca de vídeos con controles de reproducción, compartir y selección</string>
     <string name="onboarding_review_screenshot">Ejemplo de revisión de fotos con favoritas y selección</string>

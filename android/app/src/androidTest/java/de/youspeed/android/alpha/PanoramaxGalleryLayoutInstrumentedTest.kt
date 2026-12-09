@@ -68,15 +68,16 @@ class PanoramaxGalleryLayoutInstrumentedTest {
             state.value = state.value.copy(panoramaxBatches = batches)
         }
         compose.runOnIdle { publish(listOf(original, completed, processing)) }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
         compose.setContent { MaterialTheme { PanoramaxGalleryPane(controller) } }
-        compose.onNodeWithText("Alle auswählen").performClick()
-        compose.onNodeWithText("Löschen (9)").assertIsEnabled()
-        compose.onNodeWithText("Hochladen (3)").assertIsEnabled().performClick()
-        compose.onNodeWithText("Ausgewählte Fotos hochladen?").assertIsDisplayed()
-        compose.onNodeWithText("Abbrechen").performClick()
+        compose.onNodeWithText(context.getString(R.string.photo_gallery_select_all)).performClick()
+        compose.onNodeWithText("${context.getString(R.string.ui_delete)} (9)").assertIsEnabled()
+        compose.onNodeWithText("${context.getString(R.string.photo_gallery_upload)} (3)").assertIsEnabled().performClick()
+        compose.onNodeWithText(context.getString(R.string.photo_gallery_upload_title)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.ui_cancel)).performClick()
         compose.runOnIdle { publish(listOf(completed, processing)) }
-        compose.onNodeWithText("Upload fortsetzen").assertIsEnabled().performClick()
-        compose.onNodeWithText("Upload fortsetzen?").assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.photo_gallery_resume)).assertIsEnabled().performClick()
+        compose.onNodeWithText(context.getString(R.string.photo_gallery_resume_title)).assertIsDisplayed()
     }
 
     @Test fun shortLandscapeAndLargeTextKeepWholePhotosAndAllControlsReachable() = withController { controller ->

@@ -14,7 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import java.io.File
 import java.net.HttpURLConnection
@@ -27,12 +26,6 @@ import kotlin.math.ceil
 
 /** Optional public data; requests never include GPS, road or installation IDs. */
 internal class RoadworksService internal constructor(context: Context, preferencesName: String = "roadworks", private val transport: ((String, String?, Int, Long) -> Reply)? = null) {
-    companion object {
-        @Volatile private var instance: RoadworksService? = null
-        fun get(context: Context): RoadworksService = instance ?: synchronized(this) {
-            instance ?: RoadworksService(context.applicationContext).also { instance = it }
-        }
-    }
     private val preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
     var enabled by mutableStateOf(preferences.getBoolean("enabled", false)); private set
     var status by mutableStateOf(if (enabled) "unavailable" else "off"); private set
@@ -253,8 +246,7 @@ private fun roadworksValidityText(feature: RoadworksAdvisory.Feature): String {
     return text
 }
 
-@Composable internal fun RoadworksSettingsSection() {
-    val service = RoadworksService.get(LocalContext.current)
+@Composable internal fun RoadworksSettingsSection(service: RoadworksService) {
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(roadworksText("Live road advisories", "Live-Verkehrshinweise", "Signalements routiers en direct", "Actuele verkeersmeldingen"), style = MaterialTheme.typography.titleMedium)
         Row { Text(roadworksText("Reported road advisories in BW", "Gemeldete Verkehrshinweise in BW", "Signalements routiers en BW", "Gemelde verkeerssituaties in BW"), Modifier.weight(1f)); Switch(service.enabled, service::updateEnabled) }
@@ -285,8 +277,7 @@ private fun roadworksValidityText(feature: RoadworksAdvisory.Feature): String {
     }
 }
 
-@Composable internal fun RoadworksDrivingAdvisory(foreground: Color) {
-    val service = RoadworksService.get(LocalContext.current)
+@Composable internal fun RoadworksDrivingAdvisory(service: RoadworksService, foreground: Color) {
     service.card?.let { card ->
         val summary = listOf(roadworksText("Reported nearby", "In der Nähe gemeldet", "Signalé à proximité", "In de buurt gemeld"),
             roadworksKindText(card.feature.kind), "${(ceil(card.distanceM / 10) * 10).toInt()} m").joinToString(" · ")

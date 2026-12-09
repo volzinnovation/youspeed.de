@@ -100,7 +100,7 @@
     <string name="onboarding_dashcam_permission_title">Kamera- och videobehörighet</string>
     <string name="onboarding_dashcam_permission_body">Android begär kamerabehörighet när kameran startas första gången. Behörigheten omfattar kamerabilder och videoinspelning. Inget spelas in under inställningen, och skyltigenkänning utan inspelning sparar ingen video.</string>
     <string name="onboarding_sources_title">Var gränserna kommer från</string>
-    <string name="onboarding_sources_body">Din karta och dina egna korrigeringar fungerar utan kamera. Kameraigenkänning lägger till vägskyltar.</string>
+    <string name="onboarding_sources_body">Den hämtade kartan visar gränser utan kamera. Kameran lägger till vägmärken längs vägen.</string>
     <string name="onboarding_source_map_title">Nedladdad karta</string>
     <string name="onboarding_source_map_body">Nedladdade vägdata ger kända hastighetsgränser offline. En vanlig hastighetsskylt saknar kameraögat. Kartinformationen kan saknas eller vara inaktuell.</string>
     <string name="onboarding_source_correction_title">Dina egna korrigeringar</string>
@@ -118,7 +118,7 @@
     <string name="onboarding_panoramax_upload_title">Anslut, bekräfta och ladda upp</string>
     <string name="onboarding_panoramax_upload_body">Anslut ditt Panoramax-konto i inställningarna. Välj foton och bekräfta Ladda upp för att skicka dem och deras GPS-platser för publicering. Följ varje sats framsteg, stoppa uppladdningar vid behov och återuppta avbrutna uppladdningar. De använder internet, inklusive mobildata, och är tillgängliga när inspelningen har stoppats.</string>
     <string name="onboarding_finish_body">Du kan ändra valen i inställningarna när som helst. Slutför inställningen för att öppna körskärmen.</string>
-    <string name="onboarding_normal_limit_caption">Karta eller din korrigering</string>
+    <string name="onboarding_normal_limit_caption">Gräns utan kamera</string>
     <string name="onboarding_camera_limit_caption">Öga: kameragränsen är aktiv</string>
     <string name="onboarding_video_screenshot">Exempel på videobibliotek med uppspelning, delning och urval</string>
     <string name="onboarding_review_screenshot">Exempel på fotogranskning med favoriter och urval</string>

@@ -95,8 +95,8 @@ internal fun TripJournalRecordingPreferences(journal:TripJournal) {
         Text(jt("Save trips automatically","Fahrten automatisch speichern","Enregistrer les trajets","Ritten automatisch bewaren"),modifier=Modifier.weight(1f),color=Color.Black)
         Switch(enabled,{enabled=it;journal.setEnabled(it)},modifier=Modifier.testTag("trip-journal-recording-toggle"))
     }
-    Text(jt("Private local trip journal with GPS and traffic-sign logs. Trips can be deleted; the car odometer is optional. Tax recognition and official logbook compliance are not guaranteed.","Privates lokales Fahrtenjournal mit GPS- und Verkehrszeichen-Protokollen. Fahrten können gelöscht werden; der Fahrzeug-Kilometerstand ist freiwillig. Eine steuerliche Anerkennung und eine behördliche Fahrtenbuchauflage nach § 31a StVZO werden nicht zugesichert.","Journal local privé avec journaux GPS et panneaux. Trajets supprimables et compteur facultatif. Aucune reconnaissance fiscale ni conformité réglementaire garantie.","Privé lokaal rittenboek met GPS- en verkeersbordlogboeken. Ritten zijn verwijderbaar en de kilometerstand is optioneel. Geen fiscale erkenning of wettelijke conformiteit gegarandeerd."),style=MaterialTheme.typography.bodySmall,color=Color.Black,modifier=Modifier.testTag("trip-journal-recording-disclosure"))
-    Text(jt("Disabling track storage keeps the measured app counters. Camera, sign contributions and public uploads have separate controls.","Ohne Trackspeicherung laufen die gemessenen App-Zähler weiter. Kamera, Schilderbeiträge und öffentliche Uploads bleiben separat steuerbar.","Sans tracé, les compteurs mesurés restent actifs. Caméra, contributions et publications ont leurs propres réglages.","Zonder routeopslag blijven gemeten tellers actief. Camera, bijdragen en publicaties hebben aparte instellingen."),style=MaterialTheme.typography.bodySmall,color=Color(0xFF555555))
+    Text(stringResource(R.string.trip_journal_settings_privacy), style = MaterialTheme.typography.bodySmall,
+        color = Color.Black, modifier = Modifier.testTag("trip-journal-recording-disclosure"))
 }
 
 /** Optional local storage choice in the existing Driving setup step. */

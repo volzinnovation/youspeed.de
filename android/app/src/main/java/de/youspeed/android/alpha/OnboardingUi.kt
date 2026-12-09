@@ -156,7 +156,9 @@ internal fun OnboardingScreen(
                             SetupScreenshot(R.drawable.onboarding_limit_camera, R.string.onboarding_camera_limit_caption, Modifier.weight(1f))
                         }
                         SetupInfo(R.string.onboarding_source_map_title, R.string.onboarding_source_map_body)
-                        SetupInfo(R.string.onboarding_source_correction_title, R.string.onboarding_source_correction_body)
+                        if (UserCorrectionAvailability.enabled) {
+                            SetupInfo(R.string.onboarding_source_correction_title, R.string.onboarding_source_correction_body)
+                        }
                         SetupInfo(R.string.onboarding_source_camera_title, R.string.onboarding_source_camera_body)
                         SetupBody(R.string.onboarding_independent_body)
                     }

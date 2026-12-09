@@ -592,7 +592,6 @@ class ConsumerSessionController(
     private val trafficSignGeneration = TrafficSignWriteGate()
     private val localObservationStore = LocalObservationStore(appContext, rootDir, preferences, clock)
     private val panoramaxQueueStore = PanoramaxQueueStore(appContext)
-    val mapillaryUpload by lazy { MapillaryUploadModel(appContext, ::canProcessMapillaryUploads) }
     private val panoramaxGalleryLoader = PanoramaxGalleryLoader(
         execute = ::submitPanoramaxStorageTask,
         load = panoramaxQueueStore::listBatches,
@@ -687,7 +686,6 @@ class ConsumerSessionController(
             if (!isDriving || isDisposed.get()) return
             refreshCameraDaylight()
             updateDrivingControlPosture(phoneScreenAngleDegrees)
-            RoadworksService.get(appContext).session(isDriving, applicationActive)
             reevaluateConditionalClock()
             reevaluateConditionalCamera()
             speedReference.tick()
@@ -905,8 +903,6 @@ class ConsumerSessionController(
     private val journalLocationListener=object : LocationListener {
         override fun onLocationChanged(location: Location) {
             tripJournal.location(location)
-            RoadworksService.get(appContext).update(location)
-            RoadworksService.get(appContext).session(journalDrivingUseRequested && applicationActive, applicationActive)
         }
     }
     /** GPS-only journal use has no dependency on bundle/model bootstrap. OS grants are never requested here. */
@@ -914,11 +910,16 @@ class ConsumerSessionController(
         if(uiState.appScreenshotState!=null || shouldPresentOnboarding() || isDisposed.get()) return
         journalDrivingUseRequested=true
         tripJournal.start()
-        RoadworksService.get(appContext).session(true, applicationActive)
         if(!isDriving && applicationActive && hasFineLocationPermission()) {
             runCatching { locationManager.removeUpdates(journalLocationListener) }
-            locationManager.getProviders(true).filter { it==LocationManager.GPS_PROVIDER || it=="fused" }.forEach { provider ->
-                runCatching { locationManager.requestLocationUpdates(provider,1_000L,0f,journalLocationListener,Looper.getMainLooper()) }
+            locationManager.getProviders(true).filter { it == LocationManager.GPS_PROVIDER || it == "fused" }.forEach { provider ->
+                try {
+                    locationManager.requestLocationUpdates(provider, 1_000L, 0f, journalLocationListener, Looper.getMainLooper())
+                } catch (_: SecurityException) {
+                    // Location permission can be revoked while the journal is starting.
+                } catch (_: IllegalArgumentException) {
+                    // The provider can disappear before registration.
+                }
             }
         }
     }
@@ -1062,7 +1063,6 @@ class ConsumerSessionController(
         }
         drivingControlPostureMotion.stop()
         panoramaxUploader.close()
-        mapillaryUpload.close()
         stopDriving()
         signCollection.close()
         runCatching { inventorySignRuntime.finish(clock.instant()) }
@@ -1656,11 +1656,7 @@ class ConsumerSessionController(
     }
 
     fun canProcessPanoramaxUploads(): Boolean = !driveRecorderEnabled && DriveRecorderPolicy.canProcessPanoramaxUploads(uiState.driveRecorderState) &&
-        !uiState.panoramaxMaintenanceInProgress && !mapillaryUpload.isUploading
-
-    fun canProcessMapillaryUploads(): Boolean = !driveRecorderEnabled &&
-        DriveRecorderPolicy.canProcessPanoramaxUploads(uiState.driveRecorderState) &&
-        !uiState.panoramaxMaintenanceInProgress && uiState.panoramaxActiveUploadBatchIds.isEmpty()
+        !uiState.panoramaxMaintenanceInProgress
 
     fun setDriveRecorderPreviewSurfaceProvider(provider: Preview.SurfaceProvider?) {
         host?.setDriveRecorderPreviewSurfaceProvider(provider)
@@ -1671,7 +1667,6 @@ class ConsumerSessionController(
         if (wasActive != active) clearUpcomingSpeedLimit()
         tripJournal.lifecycle(active)
         applicationActive = active
-        RoadworksService.get(appContext).session(isDriving, active)
         if(!active) runCatching { locationManager.removeUpdates(journalLocationListener) }
         else if(journalDrivingUseRequested) startJournalDrivingUse()
         if (uiState.appScreenshotState == null && !isDisposed.get()) {
@@ -1809,7 +1804,6 @@ class ConsumerSessionController(
         if (panoramaxCaptureEnabled && uiState.panoramaxMaintenanceInProgress) return
         stopPanoramaxUploads()
         latestDashcamEventPath = null
-        mapillaryUpload.stop()
         journalVideoSession=UUID.randomUUID().toString()
         driveRecorderEnabled = true
         clearLanePreview()
@@ -3110,7 +3104,6 @@ class ConsumerSessionController(
 
     fun stopDriving() {
         synchronized(trafficSignStateLock) { cameraTownLocality.reset() }
-        RoadworksService.get(appContext).session(false, applicationActive)
         clearUpcomingSpeedLimit(newDrive = true)
         tripJournal.stop()
         journalDrivingUseRequested=false
@@ -5804,7 +5797,6 @@ class ConsumerSessionController(
     }
 
     private fun consumeLocation(incomingLocation: Location) {
-        RoadworksService.get(appContext).update(incomingLocation)
         tripJournal.location(incomingLocation)
         if (!hasFineLocationPermission() || incomingLocation.provider == LocationManager.NETWORK_PROVIDER) {
             return

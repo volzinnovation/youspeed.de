@@ -2,6 +2,7 @@ package de.youspeed.android.alpha
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.res.Resources
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.io.File
@@ -153,10 +154,12 @@ class PanoramaxAccount(
     private val credentials: PanoramaxCredentialStorage,
     private val transport: PanoramaxUploadTransport = HttpPanoramaxUploadTransport(),
     private val preferences: SharedPreferences? = null,
+    private val resources: Resources? = null,
 ) : PanoramaxAccountAccess {
     constructor(context: Context) : this(
         credentials = PanoramaxCredentialStore(context),
         preferences = context.getSharedPreferences("panoramax", Context.MODE_PRIVATE),
+        resources = context.resources,
     )
 
     @Volatile var onChange: () -> Unit = {}
@@ -194,41 +197,68 @@ class PanoramaxAccount(
         if (originStorage != null) originStorage.delete(origin) else credentials.delete()
     }
 
+    private fun message(id: Int, english: String): String = resources?.getString(id) ?: english
+
+    private fun disconnectedState() = PanoramaxAccountState(
+        message(R.string.panoramax_account_not_connected, "Not connected"), instanceName = selectedServer.name,
+    )
+
     private fun initialState(): PanoramaxAccountState = runCatching {
-        readCredentials()?.let { PanoramaxAccountState("Token saved — validate connection", tokenId = it.tokenId, hasToken = true, instanceName = selectedServer.name) }
-            ?: PanoramaxAccountState(instanceName = selectedServer.name)
-    }.getOrElse { PanoramaxAccountState("Saved credentials are unavailable — connect again", instanceName = selectedServer.name) }
+        readCredentials()?.let {
+            PanoramaxAccountState(
+                message(R.string.panoramax_account_saved_authorization, "Token saved — validate connection"),
+                tokenId = it.tokenId, hasToken = true, instanceName = selectedServer.name,
+            )
+        } ?: disconnectedState()
+    }.getOrElse {
+        PanoramaxAccountState(
+            message(R.string.panoramax_account_credentials_unavailable, "Saved credentials are unavailable — connect again"),
+            instanceName = selectedServer.name,
+        )
+    }
 
     private fun publish(value: PanoramaxAccountState) { state = value; onChange() }
 
     /** Returns the claim URL that the host should open after the token has been securely saved. */
     @Synchronized fun connect(): String? {
-        publish(state.copy(status = "Preparing connection", isBusy = true))
+        publish(state.copy(status = message(R.string.panoramax_account_preparing_connection, "Preparing connection"), isBusy = true))
         try {
             val response = transport.execute(PanoramaxHttpRequest("POST", "/api/auth/tokens/generate", origin = origin))
             response.requireSuccess()
             val root = Json.parseToJsonElement(response.body.toString(Charsets.UTF_8)).jsonObject
             val saved = PanoramaxCredentials(root.getValue("jwt_token").jsonPrimitive.content, root.getValue("id").jsonPrimitive.content)
             saveCredentials(saved)
-            publish(PanoramaxAccountState("Confirm the claim link in your browser", tokenId = saved.tokenId, hasToken = true, instanceName = selectedServer.name))
+            publish(PanoramaxAccountState(
+                message(R.string.panoramax_account_confirm_in_browser, "Confirm the claim link in your browser"),
+                tokenId = saved.tokenId, hasToken = true, instanceName = selectedServer.name,
+            ))
             return root["links"]?.jsonArray?.map { it.jsonObject }?.firstOrNull { it["rel"]?.jsonPrimitive?.content == "claim" }
                 ?.get("href")?.jsonPrimitive?.content?.takeIf { runCatching { URI(it).scheme == "https" }.getOrDefault(false) }
         } catch (error: Exception) {
-            publish(state.copy(status = "Connection failed: ${PanoramaxUploadClient.userMessage(error)}", isBusy = false))
+            val detail = PanoramaxUploadClient.userMessage(error)
+            val status = resources?.getString(R.string.panoramax_account_connection_failed, detail)
+                ?: "Connection failed: $detail"
+            publish(state.copy(status = status, isBusy = false))
             return null
         }
     }
 
     @Synchronized override fun validateConnection(): Boolean {
         val saved = runCatching { readCredentials() }.getOrNull()
-        if (saved == null) { publish(PanoramaxAccountState(instanceName = selectedServer.name)); return false }
-        publish(state.copy(status = "Checking connection", isBusy = true))
+        if (saved == null) { publish(disconnectedState()); return false }
+        publish(state.copy(status = message(R.string.panoramax_account_checking_connection, "Checking connection"), isBusy = true))
         return try {
             transport.execute(PanoramaxHttpRequest("GET", "/api/users/me", token = saved.token, origin = origin)).requireSuccess()
-            publish(PanoramaxAccountState("Connected", isConnected = true, tokenId = saved.tokenId, hasToken = true, instanceName = selectedServer.name))
+            publish(PanoramaxAccountState(
+                message(R.string.panoramax_account_connected, "Connected"),
+                isConnected = true, tokenId = saved.tokenId, hasToken = true, instanceName = selectedServer.name,
+            ))
             true
         } catch (_: Exception) {
-            publish(PanoramaxAccountState("Not confirmed yet, unavailable, or expired", tokenId = saved.tokenId, hasToken = true, instanceName = selectedServer.name))
+            publish(PanoramaxAccountState(
+                message(R.string.panoramax_account_unconfirmed_or_expired, "Not confirmed yet, unavailable, or expired"),
+                tokenId = saved.tokenId, hasToken = true, instanceName = selectedServer.name,
+            ))
             false
         }
     }
@@ -236,7 +266,7 @@ class PanoramaxAccount(
     @Synchronized fun disconnect() {
         val saved = runCatching { readCredentials() }.getOrNull()
         deleteCredentials()
-        publish(PanoramaxAccountState("Disconnected", instanceName = selectedServer.name))
+        publish(PanoramaxAccountState(message(R.string.panoramax_account_disconnected, "Disconnected"), instanceName = selectedServer.name))
         if (saved != null) runCatching {
             transport.execute(PanoramaxHttpRequest("DELETE", "/api/users/me/tokens/${PanoramaxUploadClient.pathSegment(saved.tokenId)}", token = saved.token, origin = origin)).requireSuccess()
         }

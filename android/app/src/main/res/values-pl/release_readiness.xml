@@ -100,7 +100,7 @@
     <string name="onboarding_dashcam_permission_title">Uprawnienia do kamery i nagrywania</string>
     <string name="onboarding_dashcam_permission_body">Android pyta o uprawnienie do kamery przy jej pierwszym uruchomieniu. Obejmuje ono klatki kamery i nagrywanie filmu. Podczas konfiguracji nic nie jest nagrywane, a rozpoznawanie bez nagrywania nie zapisuje filmu.</string>
     <string name="onboarding_sources_title">Skąd pochodzą limity</string>
-    <string name="onboarding_sources_body">Mapa i Twoje korekty działają bez kamery. Rozpoznawanie kamerą dodaje znaki przy drodze.</string>
+    <string name="onboarding_sources_body">Pobrana mapa pokazuje limity bez kamery. Kamera rozpoznaje znaki przy drodze.</string>
     <string name="onboarding_source_map_title">Pobrana mapa</string>
     <string name="onboarding_source_map_body">Pobrane dane drogowe dostarczają znanych ograniczeń offline. Zwykły znak ograniczenia nie ma symbolu oka kamery. Informacje map mogą być niepełne lub nieaktualne.</string>
     <string name="onboarding_source_correction_title">Twoje własne korekty</string>
@@ -118,7 +118,7 @@
     <string name="onboarding_panoramax_upload_title">Połącz, potwierdź i prześlij</string>
     <string name="onboarding_panoramax_upload_body">Połącz konto Panoramax w ustawieniach. Wybierz zdjęcia i potwierdź Prześlij, aby wysłać je wraz z lokalizacjami GPS do publikacji. Śledź postęp pakietów, zatrzymuj przesyłanie i wznawiaj przerwane operacje. Przesyłanie korzysta z Internetu, także danych komórkowych, i jest dostępne po zatrzymaniu nagrywania.</string>
     <string name="onboarding_finish_body">Te wybory możesz zmienić w ustawieniach w dowolnym momencie. Zakończ konfigurację, aby otworzyć ekran jazdy.</string>
-    <string name="onboarding_normal_limit_caption">Mapa lub Twoja korekta</string>
+    <string name="onboarding_normal_limit_caption">Limit bez kamery</string>
     <string name="onboarding_camera_limit_caption">Oko: limit z kamery jest aktywny</string>
     <string name="onboarding_video_screenshot">Przykład biblioteki filmów z odtwarzaniem, udostępnianiem i wyborem</string>
     <string name="onboarding_review_screenshot">Przykład przeglądu zdjęć z ulubionymi i wyborem</string>

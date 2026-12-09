@@ -3,21 +3,13 @@ package de.youspeed.android.alpha
 import android.content.Context
 import android.content.Intent
 import android.location.Location
-import android.graphics.Bitmap
 import android.os.SystemClock
-import android.os.Handler
-import android.os.Looper
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.UiDevice
 import java.io.File
 import java.time.Instant
-import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONArray
@@ -104,17 +96,6 @@ class RoadAdvisoryAcceptanceInstrumentedTest {
         }
         fun clock() = RoadworksService::class.java.getDeclaredField("receivedUptime").apply { isAccessible = true }
         fun advance(seconds: Double) { instrumentation.runOnMainSync { clock().setDouble(service, clock().getDouble(service) - seconds) } }
-        fun whileFreshFixes(point: RoadworksAdvisory.Point, block: () -> Unit) {
-            val handler = Handler(Looper.getMainLooper())
-            val pulse = object : Runnable { override fun run() {
-                service.update(Location("gps").apply {
-                    latitude = point.latitude; longitude = point.longitude; accuracy = 5f; time = System.currentTimeMillis()
-                })
-                handler.postDelayed(this, 250)
-            } }
-            handler.post(pulse)
-            try { block() } finally { instrumentation.runOnMainSync { handler.removeCallbacks(pulse) } }
-        }
         override fun close() {
             instrumentation.runOnMainSync { service.session(false, false); service.updateEnabled(false); service.clearCache() }
             settle(); context.deleteSharedPreferences(name)
@@ -195,95 +176,26 @@ class RoadAdvisoryAcceptanceInstrumentedTest {
         }
     }
 
-    @Test fun capturedIncidentRendersExistingDashboardAndParkedDetails() {
-        val (fixture, _) = capturedFixture()
-        val at = fixture.parsed.serverTime
-        val feature = fixture.snapshot.features.first { it.kind in setOf("incident", "congestion", "hazard") && it.validityBasis == "reported_active" && it.eligible(at) &&
-            fixture.snapshot.features.none { other -> other.kind == "closure" && other.eligible(at) && RoadworksAdvisory.distance(it.points.first(), other) <= 500 } }
-        val singleton = RoadworksService::class.java.getDeclaredField("instance").apply { isAccessible = true }
-        val previous = singleton.get(null); val locale = Locale.getDefault()
-        Locale.setDefault(Locale.GERMANY)
-        Harness(fixture).use { h ->
-            singleton.set(null, h.service); h.enable()
-            try {
-                ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)
-                    .putExtra("screenshot_state", "camera-limit-active").putExtra("screenshot_speed", 0)).use { scenario ->
-                    scenario.onActivity { it.applyManualOrientation(ManualOrientation.PORTRAIT) }
-                    h.confirm(feature.points.first())
-                    h.whileFreshFixes(feature.points.first()) {
-                    compose.waitUntil(10_000) { h.service.card?.feature?.kind in setOf("incident", "congestion", "hazard") }
-                    val shown = requireNotNull(h.service.card).feature
-                    val summary = compose.onNodeWithTag("dashboard-roadworks-summary").assertIsDisplayed().assertTextContains("0 m", substring = true)
-                    val metadata = compose.onNodeWithTag("dashboard-roadworks-metadata").assertIsDisplayed()
-                        .assertTextContains("BW-Verkehrsmeldungen", substring = true)
-                        .assertTextContains("Alter der Quelldaten: ${h.service.sourceAgeMinutes("incidents-bw")} min", substring = true)
-                    val layouts = mutableListOf<TextLayoutResult>()
-                    metadata.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-                    assertEquals(1, layouts.size)
-                    val layout = layouts.single()
-                    File(context.filesDir, "incident-testdata-metadata-layout.json").writeText(JSONObject()
-                        .put("text", layout.layoutInput.text.text).put("line_count", layout.lineCount)
-                        .put("overflow_height", layout.didOverflowHeight).put("overflow_width", layout.didOverflowWidth)
-                        .put("constraints", layout.layoutInput.constraints.toString()).put("size", layout.size.toString())
-                        .put("paragraph_width", layout.multiParagraph.width)
-                        .put("lines", JSONArray((0 until layout.lineCount).map { line -> JSONObject().put("end", layout.getLineEnd(line))
-                            .put("visible_end", layout.getLineEnd(line, visibleEnd = true)).put("ellipsized", layout.isLineEllipsized(line)) }))
-                        .toString(2))
-                    assertTrue(UiDevice.getInstance(instrumentation).takeScreenshot(File(context.filesDir, "incident-testdata-layout-debug.png")))
-                    // didOverflowWidth compares an integer intrinsic size with a
-                    // fractional paragraph width. Check actual truncation and
-                    // full visible character range rather than that proxy.
-                    assertFalse("Source and age must fit vertically", layout.didOverflowHeight)
-                    assertTrue("Source and age must fit the available dashboard width", layout.multiParagraph.width <= layout.layoutInput.constraints.maxWidth.toFloat())
-                    assertTrue("A long road name must not ellipsize source or age", (0 until layout.lineCount).none { layout.isLineEllipsized(it) })
-                    assertEquals(layout.layoutInput.text.length, layout.getLineEnd(layout.lineCount - 1, visibleEnd = true))
-                    assertTrue(layouts.single().lineCount <= 2)
-                    val metadataBounds = metadata.fetchSemanticsNode().boundsInWindow
-                    val summaryBounds = summary.fetchSemanticsNode().boundsInWindow
-                    val roadBounds = compose.onNodeWithTag("dashboard-roadworks-road").assertIsDisplayed().fetchSemanticsNode().boundsInWindow
-                    val mainBounds = compose.onNodeWithTag("main-root").fetchSemanticsNode().boundsInWindow
-                    assertTrue(summaryBounds.bottom <= metadataBounds.top && metadataBounds.bottom <= roadBounds.top)
-                    assertTrue(metadataBounds.top >= mainBounds.top && metadataBounds.bottom <= mainBounds.bottom)
-                    val metadataBitmap = metadata.captureToImage().asAndroidBitmap()
-                    var metadataLightPixels = 0
-                    for (y in 0 until metadataBitmap.height) for (x in 0 until metadataBitmap.width) {
-                        val pixel = metadataBitmap.getPixel(x, y)
-                        if (android.graphics.Color.red(pixel) > 180 && android.graphics.Color.green(pixel) > 180 && android.graphics.Color.blue(pixel) > 180) metadataLightPixels++
-                    }
-                    assertTrue("Source and age must be visible pixels on the rendered dashboard", metadataLightPixels > 100)
-                    File(context.filesDir, "incident-testdata-metadata.png").outputStream().use { metadataBitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                    val caption = compose.onNodeWithTag("dashboard-roadworks").assertIsDisplayed()
-                    val bitmap = caption.captureToImage().asAndroidBitmap()
-                    var visiblePixels = 0
-                    for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) {
-                        val pixel = bitmap.getPixel(x, y)
-                        if (android.graphics.Color.red(pixel) > 180 && android.graphics.Color.green(pixel) > 180 && android.graphics.Color.blue(pixel) > 180) visiblePixels++
-                    }
-                    assertTrue("Caption must contain visible light text against the actual dark dashboard", visiblePixels > 100)
-                    File(context.filesDir, "incident-testdata-caption.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                    val captionBounds = caption.fetchSemanticsNode().boundsInWindow.toString()
-                    compose.onNodeWithTag("primary-metric").assertTextEquals("0")
-                    val device = UiDevice.getInstance(instrumentation)
-                    assertTrue(device.takeScreenshot(File(context.filesDir, "incident-testdata-dashboard.png")))
-                    compose.onNodeWithTag("settings-button").performClick()
-                    compose.onNodeWithTag("settings-list").performScrollToNode(hasText("Live-Verkehrshinweise"))
-                    compose.onNodeWithText("Live-Verkehrshinweise").assertIsDisplayed()
-                    assertTrue(device.takeScreenshot(File(context.filesDir, "incident-testdata-settings.png")))
-                    compose.onNodeWithTag("settings-list").performScrollToNode(hasText(shown.publisherRecordId, substring = true))
-                    compose.onNodeWithText("Quelle meldet aktiv; Meldung verfällt", substring = true).assertExists()
-                    assertTrue(device.takeScreenshot(File(context.filesDir, "incident-testdata-details.png")))
-                    File(context.filesDir, "incident-testdata-receipt.json").writeText(JSONObject()
-                        .put("test_data", true).put("transport", "injected; no live requests")
-                        .put("snapshot_sha256", fixture.parsed.snapshotId).put("shown_feature_id", shown.id)
-                        .put("caption_bounds", captionBounds).put("caption_light_pixels", visiblePixels)
-                        .put("metadata_bounds", metadataBounds.toString()).put("metadata_light_pixels", metadataLightPixels)
-                        .put("metadata_ellipsized", (0 until layout.lineCount).any { layout.isLineEllipsized(it) })
-                        .put("metadata_full_text_visible", layout.getLineEnd(layout.lineCount - 1, visibleEnd = true) == layout.layoutInput.text.length)
-                        .put("recorded_server_time", at.toString()).put("gps", "synthetic point on recorded feature; stationary dashboard")
-                        .toString(2))
-                    }
+    @Test fun savedOptInDoesNotRestoreLiveAdvisories() {
+        val preferences = context.getSharedPreferences("roadworks", Context.MODE_PRIVATE)
+        val previous = preferences.all["enabled"] as? Boolean
+        assertTrue(preferences.edit().putBoolean("enabled", true).commit())
+        try {
+            val launch = Intent(context, MainActivity::class.java).putExtra("screenshot_state", "camera-limit-active")
+            ActivityScenario.launch<MainActivity>(launch).use {
+                compose.onNodeWithTag("main-root").assertIsDisplayed()
+                compose.onNodeWithTag("dashboard-roadworks").assertDoesNotExist()
+                compose.onNodeWithTag("settings-button").performClick()
+                val settings = compose.onNodeWithTag("settings-list").assertIsDisplayed()
+                assertThrows(AssertionError::class.java) {
+                    settings.performScrollToNode(hasText("Live road advisories") or hasText("Live-Verkehrshinweise") or
+                        hasText("Signalements routiers en direct") or hasText("Actuele verkeersmeldingen"))
                 }
-            } finally { singleton.set(null, previous); Locale.setDefault(locale) }
+            }
+        } finally {
+            val editor = preferences.edit()
+            if (previous == null) editor.remove("enabled") else editor.putBoolean("enabled", previous)
+            editor.commit()
         }
     }
 }

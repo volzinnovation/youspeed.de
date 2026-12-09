@@ -140,14 +140,14 @@ a { color: var(--gold); text-underline-offset: .23em; }
     parent.append(credit);
   }
   const sources = section(copy.sources, 'sources');
-  for (const id of ['osm', 'geofabrik', 'mobidata-bw-roadworks', 'mapillary-eval', 'national-sign-artwork', 'youspeed']) {
-    addCredit(sources, id);
-  }
   const directory = element('p', null, 'credit');
   const sourceLink = link(copy.allSources, 'youspeed-credits://sources');
   sourceLink.id = 'attribution-button';
   directory.append(sourceLink);
   sources.append(directory);
+  for (const id of ['osm', 'geofabrik', 'mobidata-bw-roadworks', 'mapillary-eval', 'national-sign-artwork', 'youspeed']) {
+    addCredit(sources, id);
+  }
 
   const models = section(copy.models, 'models');
   addCredit(models, 'detector-d4', 'StreetShots D4 · YOLO26n', false);
