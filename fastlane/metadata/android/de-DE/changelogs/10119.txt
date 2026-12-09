@@ -1,1 +1,5 @@
-Neu in 1.5: Auf Wunsch führt YouSpeed ein privates Fahrtenbuch auf deinem Gerät. Kompakte Offline-Karten sparen Speicher. Die Erkennung deutscher Verkehrszeichen wurde aktualisiert. Wo Kartendaten es erlauben, zeigt die App das nächste Tempolimit vorab. Unter Info findest du Quellen und Lizenzen. Bei der Prüfung neuer Offline-Karten siehst du die geschätzte Restzeit.
+• Vorausliegende niedrigere Tempolimits für effizienteres Fahren werden eingeblendet
+• Zusatzschilder werden berücksichtigt. Gilt das Tempolimit gerade nicht, erscheint sein Rand grau.
+• Fahrtenbuch auf dem Gerät führen.
+• Verbesserte Erkennung deutscher Verkehrszeichen.
+• Zahlreiche weitere Verbesserungen.

@@ -1638,16 +1638,6 @@ private fun LocationStatusBlock(
                 )
             }
         }
-        if (ui.maintenanceMessage.isNotBlank()) {
-            ElevatedCard(colors = CardDefaults.elevatedCardColors(containerColor = SoftCard)) {
-                Text(
-                    ui.maintenanceMessage,
-                    color = Color.Black,
-                    modifier = Modifier.padding(14.dp),
-                    textAlign = TextAlign.Center,
-                )
-            }
-        }
         if (ui.lastError.isNotBlank()) {
             ElevatedCard(colors = CardDefaults.elevatedCardColors(containerColor = Color(0xFFF7D9D6))) {
                 Text(

@@ -1,6 +1,6 @@
 {
   "format": "youspeed.store-package.validation.v1",
-  "android_version_code": "10119",
+  "android_version_code": "10120",
   "apple_locales": [
     "de-DE",
     "en-US",
@@ -47,9 +47,9 @@
     },
     {
       "path": "store/apple/metadata/de-DE/release_notes.txt",
-      "bytes": 375,
-      "sha256": "87ad0a28f1a364af6e63f99d050cb55cfc46dc54553ca7d935c79a7c7a4a0e69",
-      "length": 369
+      "bytes": 323,
+      "sha256": "79abb59be9849ce7413e1e0beec2e002dc4efe4a38cfb132b381bb98d9dcb388",
+      "length": 308
     },
     {
       "path": "store/apple/metadata/de-DE/keywords.txt",
@@ -164,9 +164,9 @@
     },
     {
       "path": "store/apple/metadata/en-US/release_notes.txt",
-      "bytes": 319,
-      "sha256": "2956933df0d48b513165055dd1f43fa5571ece96286a5dedfa7a2cfebce2cc00",
-      "length": 318
+      "bytes": 303,
+      "sha256": "0c979b4122adab2af6e6cc48ba5199b24cfb2cfe0ee5af424fb119d4e8b537de",
+      "length": 290
     },
     {
       "path": "store/apple/metadata/en-US/keywords.txt",
@@ -281,9 +281,9 @@
     },
     {
       "path": "store/apple/metadata/fr-FR/release_notes.txt",
-      "bytes": 396,
-      "sha256": "5e497f79c97d09f77198d9bb4060cdbbc126e44b1f218ab4465905dde6088917",
-      "length": 384
+      "bytes": 382,
+      "sha256": "deb639c03b2213768c880367ff4371a110787f3aa0a7110dd6227bea132fa98f",
+      "length": 362
     },
     {
       "path": "store/apple/metadata/fr-FR/keywords.txt",
@@ -398,9 +398,9 @@
     },
     {
       "path": "store/apple/metadata/nl-NL/release_notes.txt",
-      "bytes": 361,
-      "sha256": "fb862bc120af62f27ab0e41e7c9cae293885c70df3665710da215dd65b56aaf3",
-      "length": 359
+      "bytes": 348,
+      "sha256": "2a19eba2926e7b445f06361ddb48fd4e83301730b9b0c727feb942d07457ff58",
+      "length": 336
     },
     {
       "path": "store/apple/metadata/nl-NL/keywords.txt",
@@ -509,14 +509,14 @@
     },
     {
       "path": "store/android/metadata/de-DE/release_notes.txt",
-      "bytes": 375,
-      "sha256": "87ad0a28f1a364af6e63f99d050cb55cfc46dc54553ca7d935c79a7c7a4a0e69",
-      "length": 369
+      "bytes": 323,
+      "sha256": "79abb59be9849ce7413e1e0beec2e002dc4efe4a38cfb132b381bb98d9dcb388",
+      "length": 308
     },
     {
       "path": "store/android/metadata/de-DE/review_instructions.md",
       "bytes": 3303,
-      "sha256": "e5091560d18da006afcc49fd1fad24b8576403b8bdd53b52fd3eace920a0496e",
+      "sha256": "1dc3e982ac163025b160b56b668a26aade867c5250bfa270dd286c714f000a47",
       "length": 3302
     },
     {
@@ -617,14 +617,14 @@
     },
     {
       "path": "store/android/metadata/en-US/release_notes.txt",
-      "bytes": 319,
-      "sha256": "2956933df0d48b513165055dd1f43fa5571ece96286a5dedfa7a2cfebce2cc00",
-      "length": 318
+      "bytes": 303,
+      "sha256": "0c979b4122adab2af6e6cc48ba5199b24cfb2cfe0ee5af424fb119d4e8b537de",
+      "length": 290
     },
     {
       "path": "store/android/metadata/en-US/review_instructions.md",
       "bytes": 3303,
-      "sha256": "e5091560d18da006afcc49fd1fad24b8576403b8bdd53b52fd3eace920a0496e",
+      "sha256": "1dc3e982ac163025b160b56b668a26aade867c5250bfa270dd286c714f000a47",
       "length": 3302
     },
     {
@@ -725,14 +725,14 @@
     },
     {
       "path": "store/android/metadata/fr-FR/release_notes.txt",
-      "bytes": 396,
-      "sha256": "5e497f79c97d09f77198d9bb4060cdbbc126e44b1f218ab4465905dde6088917",
-      "length": 384
+      "bytes": 382,
+      "sha256": "deb639c03b2213768c880367ff4371a110787f3aa0a7110dd6227bea132fa98f",
+      "length": 362
     },
     {
       "path": "store/android/metadata/fr-FR/review_instructions.md",
       "bytes": 3303,
-      "sha256": "e5091560d18da006afcc49fd1fad24b8576403b8bdd53b52fd3eace920a0496e",
+      "sha256": "1dc3e982ac163025b160b56b668a26aade867c5250bfa270dd286c714f000a47",
       "length": 3302
     },
     {
@@ -833,14 +833,14 @@
     },
     {
       "path": "store/android/metadata/nl-NL/release_notes.txt",
-      "bytes": 361,
-      "sha256": "fb862bc120af62f27ab0e41e7c9cae293885c70df3665710da215dd65b56aaf3",
-      "length": 359
+      "bytes": 348,
+      "sha256": "2a19eba2926e7b445f06361ddb48fd4e83301730b9b0c727feb942d07457ff58",
+      "length": 336
     },
     {
       "path": "store/android/metadata/nl-NL/review_instructions.md",
       "bytes": 3303,
-      "sha256": "e5091560d18da006afcc49fd1fad24b8576403b8bdd53b52fd3eace920a0496e",
+      "sha256": "1dc3e982ac163025b160b56b668a26aade867c5250bfa270dd286c714f000a47",
       "length": 3302
     },
     {
@@ -941,14 +941,14 @@
     },
     {
       "path": "store/android/metadata/es-ES/release_notes.txt",
-      "bytes": 388,
-      "sha256": "435a5468c8fd259ae23d00f6a12e3487b5752bed7c7734b80901edcbc98bc4df",
-      "length": 378
+      "bytes": 390,
+      "sha256": "c844822e20ef88902c92b3f21bb135dc35aa3ac242000d0f8db9f88a57da1568",
+      "length": 371
     },
     {
       "path": "store/android/metadata/es-ES/review_instructions.md",
       "bytes": 3303,
-      "sha256": "e5091560d18da006afcc49fd1fad24b8576403b8bdd53b52fd3eace920a0496e",
+      "sha256": "1dc3e982ac163025b160b56b668a26aade867c5250bfa270dd286c714f000a47",
       "length": 3302
     },
     {
@@ -1050,13 +1050,13 @@
     {
       "path": "store/android/metadata/it-IT/release_notes.txt",
       "bytes": 348,
-      "sha256": "a59adeb5af6c2b41c5c2bdec5388822f5d8af202193e38adcafeec62b2258465",
-      "length": 345
+      "sha256": "1fa3975cb4fafbd53d8d313d1a2155834c421cfe33f43b6a27cd0660ae0e15eb",
+      "length": 330
     },
     {
       "path": "store/android/metadata/it-IT/review_instructions.md",
       "bytes": 3303,
-      "sha256": "e5091560d18da006afcc49fd1fad24b8576403b8bdd53b52fd3eace920a0496e",
+      "sha256": "1dc3e982ac163025b160b56b668a26aade867c5250bfa270dd286c714f000a47",
       "length": 3302
     },
     {
@@ -1157,14 +1157,14 @@
     },
     {
       "path": "store/android/metadata/pl-PL/release_notes.txt",
-      "bytes": 358,
-      "sha256": "727ac3245a65a18fd3505d25f6e1c23534adef78e97b5daf6cb0cd02a7fe610e",
-      "length": 342
+      "bytes": 335,
+      "sha256": "b1b5b1ecb371f1349f616a53684082ca2254ebcfb28db5f2d95aa9904b90ad78",
+      "length": 310
     },
     {
       "path": "store/android/metadata/pl-PL/review_instructions.md",
       "bytes": 3303,
-      "sha256": "e5091560d18da006afcc49fd1fad24b8576403b8bdd53b52fd3eace920a0496e",
+      "sha256": "1dc3e982ac163025b160b56b668a26aade867c5250bfa270dd286c714f000a47",
       "length": 3302
     },
     {
@@ -1265,14 +1265,14 @@
     },
     {
       "path": "store/android/metadata/pt-BR/release_notes.txt",
-      "bytes": 357,
-      "sha256": "7b8b8934315af89f73c1b8badab71c5c16132ce516d7392b40276eb8924e3cd7",
+      "bytes": 365,
+      "sha256": "3b485574fe62cc8e093728258ee8834ab15083182baaa903e8f426da130111ad",
       "length": 347
     },
     {
       "path": "store/android/metadata/pt-BR/review_instructions.md",
       "bytes": 3303,
-      "sha256": "e5091560d18da006afcc49fd1fad24b8576403b8bdd53b52fd3eace920a0496e",
+      "sha256": "1dc3e982ac163025b160b56b668a26aade867c5250bfa270dd286c714f000a47",
       "length": 3302
     },
     {
@@ -1373,14 +1373,14 @@
     },
     {
       "path": "store/android/metadata/sv-SE/release_notes.txt",
-      "bytes": 320,
-      "sha256": "da03274ec2d7e7fc0b1cc2f28e65f5e1edca44456fa368422ac01a9ca9b74d18",
-      "length": 306
+      "bytes": 316,
+      "sha256": "b8ff53ea417ff5f517620c87e99d01cc65b81ea9df4de68fc032cc4f18401011",
+      "length": 280
     },
     {
       "path": "store/android/metadata/sv-SE/review_instructions.md",
       "bytes": 3303,
-      "sha256": "e5091560d18da006afcc49fd1fad24b8576403b8bdd53b52fd3eace920a0496e",
+      "sha256": "1dc3e982ac163025b160b56b668a26aade867c5250bfa270dd286c714f000a47",
       "length": 3302
     },
     {

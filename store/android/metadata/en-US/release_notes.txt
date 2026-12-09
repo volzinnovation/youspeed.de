@@ -1,1 +1,5 @@
-New in 1.5: Keep an optional, private trip journal on your phone. Compact offline maps use less storage. German traffic-sign recognition has been updated. See upcoming speed limits where map data is available. Find data and licence details in Info. See the estimated time remaining while your offline maps are checked.
+• See upcoming lower speed limits for more efficient driving.
+• YouSpeed takes supplementary signs into account. If a speed limit isn’t currently in effect, its border appears gray.
+• Keep a trip log on your device.
+• Improved recognition of German traffic signs.
+• Many other improvements.

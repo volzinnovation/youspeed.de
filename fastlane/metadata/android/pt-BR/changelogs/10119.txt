@@ -1,1 +1,5 @@
-Novidades da versão 1.5. Mantenha um diário de viagens opcional e privado no celular. Mapas off-line compactos ocupam menos espaço. Atualizamos o reconhecimento de placas alemãs. Veja o próximo limite quando houver dados no mapa. Consulte fontes e licenças em Informações. Veja o tempo restante estimado enquanto os mapas off-line são verificados.
+• Veja com antecedência os limites de velocidade mais baixos e dirija com mais eficiência.
+• O app considera as placas complementares. Se um limite não estiver em vigor naquele momento, a borda da placa fica cinza.
+• Mantenha um diário de viagens no seu dispositivo.
+• Melhor reconhecimento de placas de trânsito alemãs.
+• Várias outras melhorias.
