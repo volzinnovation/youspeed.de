@@ -106,7 +106,7 @@
     <string name="onboarding_source_camera_title">Rozpoznawanie znaków kamerą</string>
     <string name="onboarding_source_camera_body">Znak ograniczenia w kształcie oka oznacza, że kamera rozpoznała aktualny limit. Zawsze stosuj się do znaków na drodze.</string>
     <string name="onboarding_recognition">Rozpoznawaj znaki kamerą</string>
-    <string name="onboarding_independent">Rozpoznawaj bez uruchamiania rejestratora</string>
+    <string name="onboarding_independent">Rozpoznawanie znaków bez nagrywania</string>
     <string name="onboarding_independent_body">Gdy rozpoznawanie znaków jest włączone, ta opcja używa kamery na ekranie jazdy bez zapisywania filmu.</string>
     <string name="onboarding_panoramax_title">Fotografowanie ulic</string>
     <string name="onboarding_panoramax_body">Po włączeniu automatycznych zdjęć YouSpeed robi zdjęcia podczas jazdy z otwartą aplikacją. Wybierz odstęp czasowy lub odległość między zdjęciami. Zdjęcia zostają na telefonie. Nagrywanie filmów działa osobno.</string>
@@ -118,9 +118,8 @@
     <string name="onboarding_finish_body">Te wybory możesz zmienić w ustawieniach w dowolnym momencie. Zakończ konfigurację, aby otworzyć ekran jazdy.</string>
     <string name="onboarding_normal_limit_caption">Okrągły znak dla limitu z mapy</string>
     <string name="onboarding_camera_limit_caption">Znak w kształcie oka dla limitu z kamery</string>
-    <string name="onboarding_video_screenshot">Przykład biblioteki filmów z odtwarzaniem, udostępnianiem i wyborem</string>
-    <string name="onboarding_review_screenshot">Przykład przeglądu zdjęć z ulubionymi i wyborem</string>
-    <string name="onboarding_upload_screenshot">Połącz konto Panoramax w ustawieniach przed przesłaniem</string>
+    <string name="onboarding_video_screenshot">Przykład trwającego nagrania z wideorejestratora</string>
+    <string name="onboarding_review_screenshot">Sprawdź i wybierz zdjęcia w galerii</string>
     <string name="onboarding_back">Wstecz</string>
     <string name="onboarding_next">Dalej</string>
     <string name="onboarding_finish">Zakończ konfigurację</string>

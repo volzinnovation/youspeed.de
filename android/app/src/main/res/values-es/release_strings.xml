@@ -101,7 +101,7 @@
     <string name="onboarding_source_camera_title">Reconocimiento por cámara</string>
     <string name="onboarding_source_camera_body">La señal de límite con forma de ojo indica que la cámara ha detectado el límite actual. Respeta siempre las señales de la vía.</string>
     <string name="onboarding_recognition">Reconocer señales con la cámara</string>
-    <string name="onboarding_independent">Reconocer sin iniciar la grabadora</string>
+    <string name="onboarding_independent">Reconocer señales sin grabar</string>
     <string name="onboarding_independent_body">Si el reconocimiento está activado, esta opción usa la cámara en la pantalla de conducción sin guardar vídeo.</string>
     <string name="onboarding_panoramax_title">Hacer fotos de las calles</string>
     <string name="onboarding_panoramax_body">Si activas las fotos automáticas, YouSpeed hace fotos mientras conduces con la aplicación abierta. Elige la distancia o el tiempo entre fotos. Las fotos se guardan en el teléfono. El vídeo se graba por separado.</string>
@@ -113,9 +113,8 @@
     <string name="onboarding_finish_body">Puedes cambiar estas opciones en los ajustes en cualquier momento. Termina la configuración para abrir la pantalla de conducción.</string>
     <string name="onboarding_normal_limit_caption">Señal redonda para el límite del mapa</string>
     <string name="onboarding_camera_limit_caption">Señal en forma de ojo para el límite detectado</string>
-    <string name="onboarding_video_screenshot">Ejemplo de la biblioteca de vídeos con controles de reproducción, compartir y selección</string>
-    <string name="onboarding_review_screenshot">Ejemplo de revisión de fotos con favoritas y selección</string>
-    <string name="onboarding_upload_screenshot">Conecta tu cuenta de Panoramax en los ajustes antes de subir fotos</string>
+    <string name="onboarding_video_screenshot">Ejemplo de una grabación de vídeo en curso</string>
+    <string name="onboarding_review_screenshot">Revisa y selecciona las fotos en la galería</string>
     <string name="onboarding_back">Atrás</string>
     <string name="onboarding_next">Continuar</string>
     <string name="onboarding_finish">Terminar configuración</string>

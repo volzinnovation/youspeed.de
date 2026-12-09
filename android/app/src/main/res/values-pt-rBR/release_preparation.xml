@@ -105,7 +105,7 @@
     <string name="onboarding_source_camera_title">Reconhecimento pela câmera</string>
     <string name="onboarding_source_camera_body">A placa em forma de olho indica que a câmera reconheceu o limite atual. Siga sempre a sinalização da via.</string>
     <string name="onboarding_recognition">Reconhecer placas com a câmera</string>
-    <string name="onboarding_independent">Reconhecer sem iniciar o gravador</string>
+    <string name="onboarding_independent">Reconhecer placas sem gravar</string>
     <string name="onboarding_independent_body">Com o reconhecimento ativado, esta opção usa a câmera na tela de direção sem salvar vídeos.</string>
     <string name="onboarding_panoramax_title">Fotografar as ruas</string>
     <string name="onboarding_panoramax_body">Se as fotos automáticas estiverem ativadas, o YouSpeed tira fotos enquanto você dirige com o app aberto. Escolha a distância ou o tempo entre as fotos. Elas ficam no seu celular. A gravação de vídeos funciona separadamente.</string>
@@ -117,9 +117,8 @@
     <string name="onboarding_finish_body">Você pode mudar estas escolhas nas configurações a qualquer momento. Conclua a configuração para abrir a tela de condução.</string>
     <string name="onboarding_normal_limit_caption">Placa redonda para o limite do mapa</string>
     <string name="onboarding_camera_limit_caption">Placa em forma de olho para o limite detectado</string>
-    <string name="onboarding_video_screenshot">Exemplo da biblioteca de vídeos com controles de reprodução, compartilhamento e seleção</string>
-    <string name="onboarding_review_screenshot">Exemplo de revisão de fotos com favoritas e seleção</string>
-    <string name="onboarding_upload_screenshot">Conecte sua conta Panoramax nas configurações antes de enviar</string>
+    <string name="onboarding_video_screenshot">Exemplo de gravação de vídeo em andamento</string>
+    <string name="onboarding_review_screenshot">Revise e selecione fotos na galeria</string>
     <string name="onboarding_back">Voltar</string>
     <string name="onboarding_next">Continuar</string>
     <string name="onboarding_finish">Concluir configuração</string>

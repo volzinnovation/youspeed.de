@@ -101,7 +101,7 @@
     <string name="onboarding_source_camera_title">Riconoscimento con la fotocamera</string>
     <string name="onboarding_source_camera_body">Il segnale a forma di occhio indica che la fotocamera ha rilevato il limite attuale. Rispetta sempre i segnali sulla strada.</string>
     <string name="onboarding_recognition">Riconosci i segnali con la fotocamera</string>
-    <string name="onboarding_independent">Riconosci senza avviare la registrazione</string>
+    <string name="onboarding_independent">Riconoscere i segnali senza registrare</string>
     <string name="onboarding_independent_body">Con il riconoscimento attivo, questa opzione usa la fotocamera nella schermata di guida senza salvare video.</string>
     <string name="onboarding_panoramax_title">Fotografare le strade</string>
     <string name="onboarding_panoramax_body">Se attivi le foto automatiche, YouSpeed scatta foto mentre guidi con l’app aperta. Scegli la distanza o il tempo tra una foto e l’altra. Le foto restano sul telefono. I video si registrano separatamente.</string>
@@ -113,9 +113,8 @@
     <string name="onboarding_finish_body">Puoi cambiare queste scelte nelle impostazioni in qualsiasi momento. Completa la configurazione per aprire la schermata di guida.</string>
     <string name="onboarding_normal_limit_caption">Segnale rotondo per il limite dalla mappa</string>
     <string name="onboarding_camera_limit_caption">Segnale a forma di occhio per il limite rilevato</string>
-    <string name="onboarding_video_screenshot">Esempio della libreria video con controlli di riproduzione, condivisione e selezione</string>
-    <string name="onboarding_review_screenshot">Esempio di revisione delle foto con preferite e selezione</string>
-    <string name="onboarding_upload_screenshot">Collega il tuo account Panoramax nelle impostazioni prima del caricamento</string>
+    <string name="onboarding_video_screenshot">Esempio di una registrazione video in corso</string>
+    <string name="onboarding_review_screenshot">Controlla e seleziona le foto nella galleria</string>
     <string name="onboarding_back">Indietro</string>
     <string name="onboarding_next">Continua</string>
     <string name="onboarding_finish">Completa configurazione</string>

@@ -19,7 +19,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -140,7 +139,7 @@ internal fun OnboardingScreen(
                     }
                     2 -> {
                         SetupBody(R.string.onboarding_dashcam_body)
-                        SetupScreenshot(R.drawable.onboarding_video_library, R.string.onboarding_video_screenshot)
+                        SetupScreenshot(R.drawable.onboarding_dashcam_active, R.string.onboarding_video_screenshot)
                         SetupInfo(R.string.onboarding_dashcam_control_title, R.string.onboarding_dashcam_control_body)
                         SetupInfo(R.string.onboarding_dashcam_library_title, R.string.onboarding_dashcam_library_body)
                         SetupInfo(R.string.onboarding_dashcam_permission_title, R.string.onboarding_dashcam_permission_body)
@@ -165,7 +164,6 @@ internal fun OnboardingScreen(
                         SetupToggle(R.string.onboarding_panoramax_capture, ui.panoramaxCaptureEnabled,
                             onPanoramaxEnabled, "onboarding-panoramax-toggle")
                         SetupInfo(R.string.onboarding_panoramax_review_title, R.string.onboarding_panoramax_review_body)
-                        SetupScreenshot(R.drawable.onboarding_photo_upload, R.string.onboarding_upload_screenshot)
                         SetupInfo(R.string.onboarding_panoramax_upload_title, R.string.onboarding_panoramax_upload_body)
                         SetupBody(R.string.onboarding_finish_body)
                     }
@@ -292,18 +290,11 @@ private fun SetupScreenshot(resource: Int, caption: Int, modifier: Modifier = Mo
     val painter = painterResource(resource)
     val enlargeLabel = stringResource(R.string.onboarding_expand_screenshot)
     var expanded by remember { mutableStateOf(false) }
-    val showsFullComparison = resource == R.drawable.onboarding_limit_map || resource == R.drawable.onboarding_limit_camera
-    val previewSize = if (showsFullComparison) {
-        Modifier.aspectRatio(painter.intrinsicSize.width / painter.intrinsicSize.height)
-    } else {
-        Modifier.height(280.dp)
-    }
-    // Focus library previews on their controls; the original full screenshot remains available on tap.
-    val previewAlignment = if (resource == R.drawable.onboarding_video_library) BiasAlignment(0f, -0.4f) else Alignment.Center
+    val previewSize = if (resource == R.drawable.onboarding_photo_review) Modifier.height(320.dp)
+        else Modifier.aspectRatio(painter.intrinsicSize.width / painter.intrinsicSize.height)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Image(painter, contentDescription = stringResource(caption),
-            contentScale = if (showsFullComparison) ContentScale.Fit else ContentScale.Crop,
-            alignment = previewAlignment,
+            contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxWidth().then(previewSize)
                 .clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = enlargeLabel) { expanded = true })
         Text(stringResource(caption), color = SetupMuted, fontSize = 13.sp, lineHeight = 18.sp)

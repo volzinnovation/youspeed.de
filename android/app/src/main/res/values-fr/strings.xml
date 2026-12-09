@@ -77,7 +77,7 @@
     <string name="onboarding_source_camera_title">Reconnaissance par la caméra</string>
     <string name="onboarding_source_camera_body">Le panneau en forme d’œil indique que la caméra a détecté la limitation actuelle. Respectez toujours les panneaux sur la route.</string>
     <string name="onboarding_recognition">Reconnaître les panneaux par caméra</string>
-    <string name="onboarding_independent">Reconnaître sans démarrer l’enregistreur</string>
+    <string name="onboarding_independent">Reconnaître les panneaux sans enregistrer</string>
     <string name="onboarding_independent_body">Si la reconnaissance est activée, cette option utilise la caméra sur l’écran de conduite sans enregistrer de vidéo.</string>
     <string name="onboarding_panoramax_title">Photographier les rues</string>
     <string name="onboarding_panoramax_body">Si les photos automatiques sont activées, YouSpeed prend des photos quand vous roulez avec l’application ouverte. Choisissez la distance ou le temps entre deux photos. Les photos restent sur votre téléphone. L’enregistrement vidéo est indépendant.</string>
@@ -89,9 +89,8 @@
     <string name="onboarding_finish_body">Vous pouvez modifier ces choix à tout moment dans les réglages. Terminez la configuration pour ouvrir l’écran de conduite.</string>
     <string name="onboarding_normal_limit_caption">Panneau rond pour la limitation de la carte</string>
     <string name="onboarding_camera_limit_caption">Panneau en forme d’œil pour la limitation détectée</string>
-    <string name="onboarding_video_screenshot">Exemple de vidéothèque avec lecture, partage et sélection</string>
-    <string name="onboarding_review_screenshot">Exemple de vérification des photos avec favoris et sélection</string>
-    <string name="onboarding_upload_screenshot">Connectez votre compte Panoramax dans les réglages avant l’envoi</string>
+    <string name="onboarding_video_screenshot">Exemple d’enregistrement vidéo en cours</string>
+    <string name="onboarding_review_screenshot">Vérifiez et sélectionnez les photos dans la galerie</string>
     <string name="onboarding_back">Retour</string>
     <string name="onboarding_next">Continuer</string>
     <string name="onboarding_finish">Terminer la configuration</string>

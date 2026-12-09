@@ -77,7 +77,7 @@
     <string name="onboarding_source_camera_title">Kameraerkennung</string>
     <string name="onboarding_source_camera_body">An der Augenform des Tempolimit-Schilds erkennst du, dass die Kamera das aktuelle Tempolimit erkannt hat. Beachte immer die Schilder an der Straße.</string>
     <string name="onboarding_recognition">Schilder mit der Kamera erkennen</string>
-    <string name="onboarding_independent">Erkennen ohne Rekorderstart</string>
+    <string name="onboarding_independent">Schilder ohne Aufnahme erkennen</string>
     <string name="onboarding_independent_body">Bei aktivierter Schilderkennung nutzt diese Option die Kamera auf dem Fahrbildschirm, ohne ein Dashcam-Video zu speichern.</string>
     <string name="onboarding_panoramax_title">Straßen fotografieren</string>
     <string name="onboarding_panoramax_body">Wenn du automatische Fotos einschaltest, macht YouSpeed während der Fahrt bei geöffneter App Fotos. Du wählst den Abstand oder die Zeit zwischen den Fotos. YouSpeed speichert sie auf deinem Gerät. Eine Videoaufnahme kannst du separat starten.</string>
@@ -89,9 +89,8 @@
     <string name="onboarding_finish_body">Du kannst diese Auswahl jederzeit in den Einstellungen ändern. Schließe die Einrichtung ab, um den Fahrbildschirm zu öffnen.</string>
     <string name="onboarding_normal_limit_caption">Rundes Schild für das Kartenlimit</string>
     <string name="onboarding_camera_limit_caption">Schild in Augenform für das Kameralimit</string>
-    <string name="onboarding_video_screenshot">Beispiel der Videobibliothek mit Wiedergabe, Teilen und Auswahl</string>
-    <string name="onboarding_review_screenshot">Beispiel der Fotoprüfung mit Favoriten und Auswahl</string>
-    <string name="onboarding_upload_screenshot">Verbinde vor dem Hochladen dein Panoramax-Konto in den Einstellungen</string>
+    <string name="onboarding_video_screenshot">Beispiel einer laufenden Dashcam-Aufnahme</string>
+    <string name="onboarding_review_screenshot">Fotos in der Galerie prüfen und für den Upload auswählen</string>
     <string name="onboarding_back">Zurück</string>
     <string name="onboarding_next">Weiter</string>
     <string name="onboarding_finish">Einrichtung abschließen</string>

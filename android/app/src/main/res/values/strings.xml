@@ -79,7 +79,7 @@
     <string name="onboarding_source_camera_title">Camera recognition</string>
     <string name="onboarding_source_camera_body">An eye-shaped speed-limit sign means the camera detected the current limit. Always follow the signs on the road.</string>
     <string name="onboarding_recognition">Recognize signs with the camera</string>
-    <string name="onboarding_independent">Recognize without starting the recorder</string>
+    <string name="onboarding_independent">Recognize signs without recording</string>
     <string name="onboarding_independent_body">With sign recognition enabled, this option uses the camera on the driving screen without saving dashcam video.</string>
     <string name="onboarding_panoramax_title">Take street photos</string>
     <string name="onboarding_panoramax_body">When automatic photos are on, YouSpeed takes photos as you drive with the app open. You choose the distance or time between photos. Photos stay on your phone. Video recording is separate.</string>
@@ -91,9 +91,8 @@
     <string name="onboarding_finish_body">You can change these choices in settings at any time. Finish setup to open the driving screen.</string>
     <string name="onboarding_normal_limit_caption">Round sign for a map limit</string>
     <string name="onboarding_camera_limit_caption">Eye-shaped sign for a camera limit</string>
-    <string name="onboarding_video_screenshot">Example of the video library with playback, sharing and selection controls</string>
-    <string name="onboarding_review_screenshot">Example of photo review with favorites and selection</string>
-    <string name="onboarding_upload_screenshot">Connect your Panoramax account in settings before uploading</string>
+    <string name="onboarding_video_screenshot">Example of an active dashcam recording</string>
+    <string name="onboarding_review_screenshot">Review and select photos in the gallery</string>
     <string name="onboarding_back">Back</string>
     <string name="onboarding_next">Continue</string>
     <string name="onboarding_finish">Finish setup</string>
