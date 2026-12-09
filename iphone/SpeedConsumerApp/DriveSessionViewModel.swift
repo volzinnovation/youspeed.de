@@ -7514,8 +7514,11 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         }
         lastProgressUIUpdate = now
         if stageChanged {
+            let bytesPerSecond: Int64 = 2 * 1024 * 1024 * 1024
+            let totalBytes = max(0, progress.totalBytes)
+            let estimatedSeconds = 2 + totalBytes / bytesPerSecond
             validationDeadline = progress.stage == .validating
-                ? now.addingTimeInterval(Double(2 + max(0, progress.totalBytes) / (2 * 1024 * 1024 * 1024)))
+                ? now.addingTimeInterval(Double(estimatedSeconds))
                 : nil
         }
         syncProgressStage = progress.stage.rawValue
