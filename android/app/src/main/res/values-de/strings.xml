@@ -89,7 +89,7 @@
     <string name="onboarding_finish_body">Du kannst diese Auswahl jederzeit in den Einstellungen ändern. Schließe die Einrichtung ab, um den Fahrbildschirm zu öffnen.</string>
     <string name="onboarding_normal_limit_caption">Rundes Schild für das Kartenlimit</string>
     <string name="onboarding_camera_limit_caption">Schild in Augenform für das Kameralimit</string>
-    <string name="onboarding_video_screenshot">Beispiel einer laufenden Dashcam-Aufnahme</string>
+    <string name="onboarding_video_screenshot">Roter Aufnahmeknopf auf dem Fahrbildschirm</string>
     <string name="onboarding_review_screenshot">Fotos in der Galerie prüfen und für den Upload auswählen</string>
     <string name="onboarding_back">Zurück</string>
     <string name="onboarding_next">Weiter</string>

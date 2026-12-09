@@ -89,7 +89,7 @@
     <string name="onboarding_finish_body">Vous pouvez modifier ces choix à tout moment dans les réglages. Terminez la configuration pour ouvrir l’écran de conduite.</string>
     <string name="onboarding_normal_limit_caption">Panneau rond pour la limitation de la carte</string>
     <string name="onboarding_camera_limit_caption">Panneau en forme d’œil pour la limitation détectée</string>
-    <string name="onboarding_video_screenshot">Exemple d’enregistrement vidéo en cours</string>
+    <string name="onboarding_video_screenshot">Bouton rouge d’enregistrement sur l’écran de conduite</string>
     <string name="onboarding_review_screenshot">Vérifiez et sélectionnez les photos dans la galerie</string>
     <string name="onboarding_back">Retour</string>
     <string name="onboarding_next">Continuer</string>

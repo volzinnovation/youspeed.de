@@ -89,7 +89,7 @@
     <string name="onboarding_finish_body">Je kunt deze keuzes altijd wijzigen in de instellingen. Voltooi het instellen om het rijscherm te openen.</string>
     <string name="onboarding_normal_limit_caption">Rond bord voor de limiet van de kaart</string>
     <string name="onboarding_camera_limit_caption">Oogvormig bord voor de limiet van de camera</string>
-    <string name="onboarding_video_screenshot">Voorbeeld van een lopende dashcamopname</string>
+    <string name="onboarding_video_screenshot">Rode opnameknop op het rijscherm</string>
     <string name="onboarding_review_screenshot">Bekijk en selecteer foto’s in de galerij</string>
     <string name="onboarding_back">Terug</string>
     <string name="onboarding_next">Doorgaan</string>

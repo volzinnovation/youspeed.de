@@ -118,7 +118,7 @@
     <string name="onboarding_finish_body">Du kan ändra valen i inställningarna när som helst. Slutför inställningen för att öppna körskärmen.</string>
     <string name="onboarding_normal_limit_caption">Rund skylt för gränsen från kartan</string>
     <string name="onboarding_camera_limit_caption">Ögonformad skylt för gränsen från kameran</string>
-    <string name="onboarding_video_screenshot">Exempel på en pågående videoinspelning</string>
+    <string name="onboarding_video_screenshot">Röd inspelningsknapp på körskärmen</string>
     <string name="onboarding_review_screenshot">Granska och välj foton i galleriet</string>
     <string name="onboarding_back">Tillbaka</string>
     <string name="onboarding_next">Fortsätt</string>

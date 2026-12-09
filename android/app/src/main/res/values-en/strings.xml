@@ -89,7 +89,7 @@
     <string name="onboarding_finish_body">You can change these choices in settings at any time. Finish setup to open the driving screen.</string>
     <string name="onboarding_normal_limit_caption">Round sign for a map limit</string>
     <string name="onboarding_camera_limit_caption">Eye-shaped sign for a camera limit</string>
-    <string name="onboarding_video_screenshot">Example of an active dashcam recording</string>
+    <string name="onboarding_video_screenshot">Red record button on the driving screen</string>
     <string name="onboarding_review_screenshot">Review and select photos in the gallery</string>
     <string name="onboarding_back">Back</string>
     <string name="onboarding_next">Continue</string>

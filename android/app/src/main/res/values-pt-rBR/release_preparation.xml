@@ -117,7 +117,7 @@
     <string name="onboarding_finish_body">Você pode mudar estas escolhas nas configurações a qualquer momento. Conclua a configuração para abrir a tela de condução.</string>
     <string name="onboarding_normal_limit_caption">Placa redonda para o limite do mapa</string>
     <string name="onboarding_camera_limit_caption">Placa em forma de olho para o limite detectado</string>
-    <string name="onboarding_video_screenshot">Exemplo de gravação de vídeo em andamento</string>
+    <string name="onboarding_video_screenshot">Botão vermelho de gravação na tela de direção</string>
     <string name="onboarding_review_screenshot">Revise e selecione fotos na galeria</string>
     <string name="onboarding_back">Voltar</string>
     <string name="onboarding_next">Continuar</string>

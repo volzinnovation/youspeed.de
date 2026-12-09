@@ -118,7 +118,7 @@
     <string name="onboarding_finish_body">Te wybory możesz zmienić w ustawieniach w dowolnym momencie. Zakończ konfigurację, aby otworzyć ekran jazdy.</string>
     <string name="onboarding_normal_limit_caption">Okrągły znak dla limitu z mapy</string>
     <string name="onboarding_camera_limit_caption">Znak w kształcie oka dla limitu z kamery</string>
-    <string name="onboarding_video_screenshot">Przykład trwającego nagrania z wideorejestratora</string>
+    <string name="onboarding_video_screenshot">Czerwony przycisk nagrywania na ekranie jazdy</string>
     <string name="onboarding_review_screenshot">Sprawdź i wybierz zdjęcia w galerii</string>
     <string name="onboarding_back">Wstecz</string>
     <string name="onboarding_next">Dalej</string>

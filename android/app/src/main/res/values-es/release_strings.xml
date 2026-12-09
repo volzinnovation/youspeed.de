@@ -113,7 +113,7 @@
     <string name="onboarding_finish_body">Puedes cambiar estas opciones en los ajustes en cualquier momento. Termina la configuración para abrir la pantalla de conducción.</string>
     <string name="onboarding_normal_limit_caption">Señal redonda para el límite del mapa</string>
     <string name="onboarding_camera_limit_caption">Señal en forma de ojo para el límite detectado</string>
-    <string name="onboarding_video_screenshot">Ejemplo de una grabación de vídeo en curso</string>
+    <string name="onboarding_video_screenshot">Botón rojo de grabación en la pantalla de conducción</string>
     <string name="onboarding_review_screenshot">Revisa y selecciona las fotos en la galería</string>
     <string name="onboarding_back">Atrás</string>
     <string name="onboarding_next">Continuar</string>

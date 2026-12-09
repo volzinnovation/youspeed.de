@@ -139,7 +139,7 @@ internal fun OnboardingScreen(
                     }
                     2 -> {
                         SetupBody(R.string.onboarding_dashcam_body)
-                        SetupScreenshot(R.drawable.onboarding_dashcam_active, R.string.onboarding_video_screenshot)
+                        SetupScreenshot(R.drawable.onboarding_limit_map, R.string.onboarding_video_screenshot, focusOnControls = true)
                         SetupInfo(R.string.onboarding_dashcam_control_title, R.string.onboarding_dashcam_control_body)
                         SetupInfo(R.string.onboarding_dashcam_library_title, R.string.onboarding_dashcam_library_body)
                         SetupInfo(R.string.onboarding_dashcam_permission_title, R.string.onboarding_dashcam_permission_body)
@@ -286,15 +286,16 @@ private fun SetupToggle(label: Int, checked: Boolean, onChange: (Boolean) -> Uni
 }
 
 @Composable
-private fun SetupScreenshot(resource: Int, caption: Int, modifier: Modifier = Modifier) {
+private fun SetupScreenshot(resource: Int, caption: Int, modifier: Modifier = Modifier, focusOnControls: Boolean = false) {
     val painter = painterResource(resource)
     val enlargeLabel = stringResource(R.string.onboarding_expand_screenshot)
     var expanded by remember { mutableStateOf(false) }
-    val previewSize = if (resource == R.drawable.onboarding_photo_review) Modifier.height(320.dp)
+    val previewSize = if (resource == R.drawable.onboarding_photo_review || focusOnControls) Modifier.height(320.dp)
         else Modifier.aspectRatio(painter.intrinsicSize.width / painter.intrinsicSize.height)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Image(painter, contentDescription = stringResource(caption),
-            contentScale = ContentScale.Fit,
+            contentScale = if (focusOnControls) ContentScale.Crop else ContentScale.Fit,
+            alignment = if (focusOnControls) Alignment.BottomCenter else Alignment.Center,
             modifier = Modifier.fillMaxWidth().then(previewSize)
                 .clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = enlargeLabel) { expanded = true })
         Text(stringResource(caption), color = SetupMuted, fontSize = 13.sp, lineHeight = 18.sp)

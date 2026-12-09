@@ -113,7 +113,7 @@
     <string name="onboarding_finish_body">Puoi cambiare queste scelte nelle impostazioni in qualsiasi momento. Completa la configurazione per aprire la schermata di guida.</string>
     <string name="onboarding_normal_limit_caption">Segnale rotondo per il limite dalla mappa</string>
     <string name="onboarding_camera_limit_caption">Segnale a forma di occhio per il limite rilevato</string>
-    <string name="onboarding_video_screenshot">Esempio di una registrazione video in corso</string>
+    <string name="onboarding_video_screenshot">Pulsante rosso di registrazione nella schermata di guida</string>
     <string name="onboarding_review_screenshot">Controlla e seleziona le foto nella galleria</string>
     <string name="onboarding_back">Indietro</string>
     <string name="onboarding_next">Continua</string>
