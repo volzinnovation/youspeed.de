@@ -488,7 +488,7 @@ class BundleBootstrapper(
                 detail = "Checking downloaded map data",
                 completedBytes = 0,
                 totalBytes = 0,
-                estimatedValidationSeconds = 5 + dbArtifact.bytes / (64L * 1024 * 1024),
+                estimatedValidationSeconds = 2 + dbArtifact.bytes / (2L * 1024 * 1024 * 1024),
             ))
             val finalDb = activatePreparedDatabase(stagingDb, bundleDir, manifest, manifestRaw, manifestUrl, dbArtifact)
             emitProgress(
