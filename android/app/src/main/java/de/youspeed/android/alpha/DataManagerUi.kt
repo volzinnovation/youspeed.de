@@ -1,5 +1,9 @@
 package de.youspeed.android.alpha
 
+import android.icu.text.MeasureFormat
+import android.icu.util.Measure
+import android.icu.util.MeasureUnit
+import android.os.SystemClock
 import android.text.format.Formatter
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
@@ -47,6 +51,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -75,6 +80,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -385,13 +391,35 @@ private fun DataManagerDisplayState.label(): Int = when (this) {
 }
 
 @Composable
+internal fun bundleSyncProgressText(ui: ConsumerUiState): String {
+    val deadline = ui.syncValidationDeadlineMs ?: return ui.syncProgressDetail
+    val remainingMs by produceState((deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0), deadline) {
+        value = (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0)
+        while (value > 0) {
+            delay(1_000)
+            value = (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0)
+        }
+    }
+    if (remainingMs == 0L) return stringResource(R.string.bundle_validation_longer)
+    val seconds = ((remainingMs + 4_999) / 5_000) * 5
+    val locale = LocalContext.current.resources.configuration.locales[0]
+    val formatter = remember(locale) { MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.SHORT) }
+    val duration = when {
+        seconds < 60 -> formatter.format(Measure(seconds, MeasureUnit.SECOND))
+        seconds % 60 == 0L -> formatter.format(Measure(seconds / 60, MeasureUnit.MINUTE))
+        else -> formatter.formatMeasures(Measure(seconds / 60, MeasureUnit.MINUTE), Measure(seconds % 60, MeasureUnit.SECOND))
+    }
+    return ui.syncProgressDetail + "\n" + stringResource(R.string.bundle_validation_remaining, duration)
+}
+
+@Composable
 internal fun DataManagerBundleTransferStatus(optionId: String, ui: ConsumerUiState, reserveSpace: Boolean = false) {
     val context = LocalContext.current
     val state = DataManagerTransferState.resolve(optionId, ui.activeDownloadOptionId, ui.queuedBundleDownloadIds, ui.bundleDownloadErrors)
     val preparing = stringResource(R.string.ui_download_preparing)
     if (reserveSpace) {
         val status = when {
-            state.active -> ui.syncProgressDetail.ifBlank { preparing } + if (ui.syncProgressTotalBytes > 0)
+            state.active -> bundleSyncProgressText(ui).ifBlank { preparing } + if (ui.syncProgressTotalBytes > 0)
                 "\n${Formatter.formatFileSize(context, ui.syncProgressCompletedBytes)} / ${Formatter.formatFileSize(context, ui.syncProgressTotalBytes)}" else ""
             state.queued -> stringResource(R.string.ui_download_queued)
             state.error != null -> stringResource(R.string.ui_bundle_download_failed, state.error)
@@ -417,7 +445,7 @@ internal fun DataManagerBundleTransferStatus(optionId: String, ui: ConsumerUiSta
     Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.testTag("data-manager-transfer-$optionId")) {
         when {
             state.active -> {
-                Text(ui.syncProgressDetail.ifBlank { preparing }, fontSize = 11.sp)
+                Text(bundleSyncProgressText(ui).ifBlank { preparing }, fontSize = 11.sp)
                 if (ui.syncProgressTotalBytes > 0) {
                     LinearProgressIndicator(progress = (ui.syncProgressCompletedBytes.toDouble() / ui.syncProgressTotalBytes).coerceIn(0.0, 1.0).toFloat(),
                         modifier = Modifier.fillMaxWidth().height(4.dp))
@@ -442,7 +470,7 @@ private fun DataManagerOperationStatus(ui: ConsumerUiState, options: List<Bundle
     if (ui.syncStatus != "syncing" && ui.syncStatus != "bootstrapping") return
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("data-manager-progress")) {
         options.firstOrNull { it.id == ui.activeDownloadOptionId }?.let { Text(regionTitle(it), fontWeight = FontWeight.SemiBold) }
-        Text(ui.syncProgressDetail, fontSize = 13.sp)
+        Text(bundleSyncProgressText(ui), fontSize = 13.sp)
         if (ui.syncProgressTotalBytes > 0) {
             LinearProgressIndicator(progress = (ui.syncProgressCompletedBytes.toDouble() / ui.syncProgressTotalBytes).coerceIn(0.0, 1.0).toFloat(),
                 modifier = Modifier.fillMaxWidth())

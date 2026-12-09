@@ -1,5 +1,7 @@
 <resources>
-    <string name="bundle_validating">Heruntergeladene Datenbank wird geprüft…</string>
+    <string name="bundle_validating">Datenbank wird geprüft</string>
+    <string name="bundle_validation_remaining">Noch etwa %1$s</string>
+    <string name="bundle_validation_longer">Datenbankprüfung dauert länger als geschätzt</string>
     <string name="app_name">YouSpeed</string>
     <string name="header_title">YouSpeed</string>
     <string name="header_summary">Live-Tempolimit-Assistent mit Offline-Datenbank und unverbindlichen Kostenhinweisen.</string>

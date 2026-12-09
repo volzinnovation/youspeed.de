@@ -1,5 +1,7 @@
 <resources>
-    <string name="bundle_validating">Verifica dei dati cartografici scaricati…</string>
+    <string name="bundle_validating">Verifica dei dati cartografici</string>
+    <string name="bundle_validation_remaining">Restano circa %1$s</string>
+    <string name="bundle_validation_longer">La verifica richiede più tempo del previsto</string>
     <string name="app_name">YouSpeed</string>
     <string name="header_title">YouSpeed</string>
     <string name="header_summary">Assistenza live sui limiti di velocita con mappe offline e avvisi orientativi sui costi.</string>

@@ -284,7 +284,9 @@ class BundleContractTests {
         assertFalse(progressEvents.isEmpty())
         assertEquals(BundleSyncStage.PREPARING, progressEvents.first().stage)
         assertTrue(progressEvents.any { it.stage == BundleSyncStage.DOWNLOADING })
-        assertEquals(BundleSyncStage.VALIDATING, progressEvents[progressEvents.lastIndex - 1].stage)
+        val validation = progressEvents[progressEvents.lastIndex - 1]
+        assertEquals(BundleSyncStage.VALIDATING, validation.stage)
+        assertTrue(requireNotNull(validation.estimatedValidationSeconds) > 0)
         assertEquals(BundleSyncStage.COMPLETED, progressEvents.last().stage)
         assertEquals(dbBytes.size.toLong(), progressEvents.last().completedBytes)
         assertEquals(dbBytes.size.toLong(), progressEvents.last().totalBytes)

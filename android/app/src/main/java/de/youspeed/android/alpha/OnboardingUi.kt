@@ -239,7 +239,7 @@ private fun OnboardingMap(ui: ConsumerUiState, hasUsableMap: Boolean, isSyncing:
                     } else {
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth().testTag("onboarding-download-progress"), color = SetupRed)
                     }
-                    Text(ui.syncProgressDetail, color = SetupMuted)
+                    Text(bundleSyncProgressText(ui), color = SetupMuted)
                 } else {
                     Button(onClick = onDownloadMap, colors = ButtonDefaults.buttonColors(containerColor = SetupRed),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("onboarding-map-download-button")) {

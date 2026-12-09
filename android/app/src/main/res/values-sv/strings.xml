@@ -1,5 +1,7 @@
 <resources>
-    <string name="bundle_validating">Kontrollerar hämtade kartdata…</string>
+    <string name="bundle_validating">Kontrollerar kartdata</string>
+    <string name="bundle_validation_remaining">Cirka %1$s kvar</string>
+    <string name="bundle_validation_longer">Kontrollen tar längre tid än beräknat</string>
     <string name="app_name">YouSpeed</string>
     <string name="header_title">YouSpeed</string>
     <string name="header_summary">Live-assistent for hastighetsgranser med offlinekartor och vagledande kostnadsvarningar.</string>

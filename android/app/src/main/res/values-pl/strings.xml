@@ -1,5 +1,7 @@
 <resources>
-    <string name="bundle_validating">Sprawdzanie pobranych danych mapy…</string>
+    <string name="bundle_validating">Sprawdzanie danych mapy</string>
+    <string name="bundle_validation_remaining">Pozostało około %1$s</string>
+    <string name="bundle_validation_longer">Sprawdzanie trwa dłużej, niż przewidywano</string>
     <string name="app_name">YouSpeed</string>
     <string name="header_title">YouSpeed</string>
     <string name="header_summary">Asystent limitow predkosci na zywo z mapami offline i orientacyjnymi ostrzezeniami o kosztach.</string>

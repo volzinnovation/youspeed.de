@@ -212,6 +212,7 @@ data class ConsumerUiState(
     val startupDetail: String = ConsumerRuntimeText.STARTUP_PREPARING.text(),
     val syncStatus: String = "not_synced",
     val syncProgressDetail: String = "",
+    val syncValidationDeadlineMs: Long? = null,
     val syncProgressCompletedBytes: Long = 0L,
     val syncProgressTotalBytes: Long = 0L,
     val maintenanceMessage: String = "",
@@ -4590,6 +4591,7 @@ class ConsumerSessionController(
             copy(
                 syncStatus = "syncing",
                 syncProgressDetail = ConsumerRuntimeText.DOWNLOADING_NAME.text(option.displayName),
+                syncValidationDeadlineMs = null,
                 syncProgressCompletedBytes = 0L,
                 syncProgressTotalBytes = 0L,
                 maintenanceMessage = ConsumerRuntimeText.DOWNLOAD_STARTED.text(option.displayName),
@@ -5290,6 +5292,9 @@ class ConsumerSessionController(
                 },
                 syncProgressCompletedBytes = progress.completedBytes.coerceAtLeast(0L),
                 syncProgressTotalBytes = progress.totalBytes.coerceAtLeast(0L),
+                syncValidationDeadlineMs = progress.estimatedValidationSeconds?.let {
+                    SystemClock.elapsedRealtime() + it * 1_000
+                },
             )
         }
     }
@@ -5303,6 +5308,7 @@ class ConsumerSessionController(
             copy(
                 syncStatus = status,
                 syncProgressDetail = detail,
+                syncValidationDeadlineMs = null,
                 syncProgressCompletedBytes = 0L,
                 syncProgressTotalBytes = 0L,
                 maintenanceMessage = "",
@@ -5325,6 +5331,7 @@ class ConsumerSessionController(
             copy(
                 syncStatus = if (syncStatus == "syncing" || syncStatus == "bootstrapping") "sync_failed" else syncStatus,
                 syncProgressDetail = "",
+                syncValidationDeadlineMs = null,
                 syncProgressCompletedBytes = 0L,
                 syncProgressTotalBytes = 0L,
                 activeDownloadOptionId = null,

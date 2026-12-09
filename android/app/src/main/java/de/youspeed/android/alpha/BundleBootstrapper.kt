@@ -52,6 +52,7 @@ data class BundleSyncProgress(
     val detail: String,
     val completedBytes: Long,
     val totalBytes: Long,
+    val estimatedValidationSeconds: Long? = null,
 )
 
 data class DownloadedBundleInfo(
@@ -482,7 +483,13 @@ class BundleBootstrapper(
                 onProgress = onProgress,
             )
             installPackedCompanions(manifest, manifestUrl, bundleDir, stagingDir, onProgress)
-            emitProgress(onProgress, BundleSyncStage.VALIDATING, "Checking downloaded map data", 0, 0)
+            onProgress?.invoke(BundleSyncProgress(
+                stage = BundleSyncStage.VALIDATING,
+                detail = "Checking downloaded map data",
+                completedBytes = 0,
+                totalBytes = 0,
+                estimatedValidationSeconds = 5 + dbArtifact.bytes / (64L * 1024 * 1024),
+            ))
             val finalDb = activatePreparedDatabase(stagingDb, bundleDir, manifest, manifestRaw, manifestUrl, dbArtifact)
             emitProgress(
                 onProgress = onProgress,

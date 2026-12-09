@@ -1,6 +1,7 @@
 package de.youspeed.android.alpha
 
 import android.graphics.Bitmap
+import android.os.SystemClock
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
@@ -55,9 +56,20 @@ class OnboardingInstrumentedTest {
         compose.onNodeWithTag("onboarding-map-download-button").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(1, downloadCount); syncing.value = true }
         compose.onNodeWithTag("onboarding-next-button").assertIsNotEnabled()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        compose.runOnIdle {
+            ui.value = ui.value.copy(
+                syncProgressDetail = context.getString(R.string.bundle_validating),
+                syncValidationDeadlineMs = SystemClock.elapsedRealtime() + 30_000,
+            )
+        }
+        val estimatePrefix = context.getString(R.string.bundle_validation_remaining).substringBefore("%1\$s").trim()
+        compose.onNodeWithText(estimatePrefix, substring = true).assertExists()
+        compose.runOnIdle { ui.value = ui.value.copy(syncValidationDeadlineMs = SystemClock.elapsedRealtime() - 1) }
+        compose.onNodeWithText(context.getString(R.string.bundle_validation_longer)).assertExists()
         compose.runOnIdle {
             syncing.value = false
-            ui.value = ui.value.copy(syncStatus = "failed", lastError = "Download interrupted")
+            ui.value = ui.value.copy(syncStatus = "failed", syncValidationDeadlineMs = null, lastError = "Download interrupted")
         }
         compose.onNodeWithTag("onboarding-next-button").assertIsNotEnabled()
         compose.onNodeWithTag("onboarding-map-download-button").performScrollTo().performClick()

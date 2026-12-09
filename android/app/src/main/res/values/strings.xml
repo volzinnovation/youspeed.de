@@ -1,5 +1,7 @@
 <resources>
-    <string name="bundle_validating">Checking downloaded map data…</string>
+    <string name="bundle_validating">Checking map data</string>
+    <string name="bundle_validation_remaining">About %1$s remaining</string>
+    <string name="bundle_validation_longer">Map data check is taking longer than estimated</string>
     <string name="app_name">YouSpeed</string>
     <string name="header_title">YouSpeed</string>
     <string name="header_summary">Live speed-limit assistance with offline map data and advisory speeding-cost estimates.</string>
