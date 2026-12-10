@@ -1979,14 +1979,13 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         for entry in index.matching(urls) {
             let region = normalizedManifestRegion(entry.id.split(separator: "|").last.map(String.init) ?? entry.id)
             let state = bundleMetadataStateByRegion[region] ?? .unknown
-            // Confirmed removals and in-flight checks remain authoritative.
-            guard state != .unavailable else { continue }
+            // The legacy index is a preview until the selected manifest is checked.
+            guard state != .available && state != .unavailable else { continue }
             if !fresh && bundleMetadataByRegion[region] != nil { continue }
             if let currentDate = bundleMetadataByRegion[region]?.packageDate,
                let indexDate = entry.metadata.packageDate, currentDate > indexDate { continue }
             bundleMetadataByRegion[region] = entry.metadata
             expectedBundleBytesByRegion[region] = entry.metadata.bytes
-            if fresh && state != .loading { bundleMetadataStateByRegion[region] = .available }
         }
     }
 
@@ -2069,9 +2068,10 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
                 data.append(byte)
             }
             try Task.checkCancellation()
-            let manifest = try JSONDecoder().decode(V3BundleManifest.self, from: data)
-            try BundleCompatibility.validate(manifest,
-                appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String)
+            let manifest = try await bundleManager.resolvePublishedManifest(
+                from: option.endpoint.manifestURL, requestedData: data
+            ).manifest
+            try Task.checkCancellation()
             guard normalizedManifestRegion(manifest.region) == region else {
                 throw ConsumerAppError.invalidManifest("Manifest region does not match selected region")
             }

@@ -97,8 +97,7 @@ class BundleBootstrapper(
     private val assetReader: AppAssetReader? = null,
     private val deltaDatabase: BundleDeltaDatabase = AndroidBundleDeltaDatabase(),
 ) {
-    private val packedCatalog = PackedBundleCatalogResolver(httpFetcher, clock)
-    private data class LoadedManifest(val url: String, val raw: String, val manifest: V3BundleManifest)
+    private val packedCatalog = PackedBundleCatalogResolver(httpFetcher::fetch, clock)
     private data class CoverageRing(
         val isHole: Boolean,
         val points: List<Pair<Double, Double>>,
@@ -289,26 +288,7 @@ class BundleBootstrapper(
 
     @Throws(IOException::class)
     fun fetchManifest(manifestUrl: String): V3BundleManifest {
-        return loadManifest(manifestUrl).manifest
-    }
-
-    private fun loadManifest(requestedUrl: String): LoadedManifest {
-        val published = packedCatalog.resolve(requestedUrl)
-        val url = published?.artifact?.url ?: requestedUrl
-        val bytes = httpFetcher.fetch(url)
-        if (published != null) {
-            val digest = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-            require(bytes.size.toLong() == published.artifact.bytes && digest.equals(published.artifact.sha256, true)) {
-                "Packed catalog manifest checksum/size mismatch"
-            }
-        }
-        val raw = bytes.toString(Charsets.UTF_8)
-        val manifest = decodeManifestOrThrow(url, raw)
-        if (published != null) require(manifest.format == "youspeed.v4.bundle.manifest" &&
-            manifest.region == published.region && manifest.bundleVersion == published.bundleVersion) {
-            "Packed catalog manifest identity mismatch"
-        }
-        return LoadedManifest(url, raw, manifest)
+        return packedCatalog.loadManifest(manifestUrl).manifest
     }
 
     /** Like iPhone, synchronizes every preferred-country shard and returns the last successful activation. */
@@ -341,10 +321,10 @@ class BundleBootstrapper(
         manifestUrl: String,
         onProgress: ((BundleSyncProgress) -> Unit)? = null,
     ): BundleSyncResult {
-        return syncLoadedManifest(loadManifest(manifestUrl), onProgress)
+        return syncLoadedManifest(packedCatalog.loadManifest(manifestUrl), onProgress)
     }
 
-    private fun syncLoadedManifest(loaded: LoadedManifest, onProgress: ((BundleSyncProgress) -> Unit)?): BundleSyncResult {
+    private fun syncLoadedManifest(loaded: PublishedBundleManifest, onProgress: ((BundleSyncProgress) -> Unit)?): BundleSyncResult {
         ensureRoot()
         val manifestUrl = loaded.url
         val manifestRaw = loaded.raw
@@ -1243,21 +1223,6 @@ class BundleBootstrapper(
             throw IllegalArgumentException("bundle db sha256 mismatch after decompression")
         }
         return MaterializedDatabaseArtifact(bytes = totalBytes, sha256 = actualSha)
-    }
-
-    private fun decodeManifestOrThrow(
-        manifestUrl: String,
-        raw: String,
-    ): V3BundleManifest {
-        return try {
-            ContractJson.decodeBundleManifest(raw).also { it.validateLaunchContract() }
-        } catch (error: Exception) {
-            val excerpt = raw.replace(Regex("\\s+"), " ").take(220)
-            throw IOException(
-                "Invalid bundle manifest from $manifestUrl: ${error.message ?: error.javaClass.simpleName}; body=$excerpt",
-                error,
-            )
-        }
     }
 
     private fun bundleDirectory(region: String, version: String): File {

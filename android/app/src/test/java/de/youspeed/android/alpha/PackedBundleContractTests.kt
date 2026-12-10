@@ -1,7 +1,9 @@
 package de.youspeed.android.alpha
 
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.net.HttpURLConnection
 import java.security.MessageDigest
 import java.util.zip.GZIPOutputStream
 import org.junit.Assert.*
@@ -67,6 +69,36 @@ class PackedBundleContractTests {
         assertFalse(f.requested.contains(f.legacy))
         assertEquals(BundleSyncMode.UP_TO_DATE,f.manager.syncFromManifestUrl(f.legacy).mode)
     }
+
+    @Test fun availablePackageMetadataUsesPackedVersionAndTransferSizeWithoutDownloadingAssets() {
+        val fixture = Fixture(temporary.newFolder())
+        fixture.publishCatalog()
+        fixture.responses[fixture.legacy] = fixture.legacyManifest().toByteArray()
+        val endpoint = V3ManifestEndpoint("germany", "DEU", "fixture", "fixture", null, fixture.legacy)
+        val requested = mutableListOf<String>()
+        val reader = DataManagerManifestReader { url ->
+            requested += url.toString()
+            val payload = fixture.responses[url.toString()]
+            object : HttpURLConnection(url) {
+                override fun connect() {}
+                override fun disconnect() {}
+                override fun usingProxy() = false
+                override fun getResponseCode() = if (payload == null) 404 else 200
+                override fun getInputStream() = ByteArrayInputStream(requireNotNull(payload))
+            }
+        }
+
+        val metadata = reader.read(endpoint)
+        assertEquals("fixture-1", metadata.bundleVersion)
+        assertEquals("2026-10-27T00:00:00Z", metadata.createdAtUTC)
+        val transferBytes = listOf(fixture.contextUrl, fixture.roadsUrl, fixture.nodesUrl)
+            .sumOf { fixture.responses.getValue(it).size.toLong() }
+        assertEquals(transferBytes, metadata.bytes)
+        assertEquals(listOf(PackedBundleCatalogResolver.DEFAULT_URL, fixture.immutable), requested)
+        fixture.responses.remove(fixture.immutable)
+        assertThrows(HttpStatusException::class.java) { reader.read(endpoint) }
+    }
+
     @Test fun packedContextPartsAssembleBeforeActivation() {
         val f = Fixture(temporary.newFolder())
         f.publishDirect()

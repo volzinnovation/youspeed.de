@@ -647,8 +647,7 @@ actor V3BundleManager {
         _ requestedManifestURL: URL,
         onProgress: (@Sendable (BundleSyncProgress) -> Void)? = nil
     ) async throws -> BundleSyncResult {
-        var manifestURL = requestedManifestURL
-        Self.logger.notice("sync manifest begin url=\(manifestURL.absoluteString, privacy: .public)")
+        Self.logger.notice("sync manifest begin url=\(requestedManifestURL.absoluteString, privacy: .public)")
         try? cleanupStagingArtifacts()
         emitProgress(
             onProgress,
@@ -657,30 +656,10 @@ actor V3BundleManager {
             completedBytes: 0,
             totalBytes: 0
         )
-        var manifestData = try await downloadData(from: manifestURL)
-        var manifest = try decoder.decode(V3BundleManifest.self, from: manifestData)
-        // Existing/custom endpoints remain usable. The separate packed catalog
-        // is consulted only for the official repository's legacy manifests.
-        if manifest.packedBase == nil,
-           requestedManifestURL.host?.lowercased() == "github.com",
-           requestedManifestURL.path.lowercased().hasPrefix("/volzinnovation/youspeed.de/"),
-           let entry = try await packedCatalogEntry(region: manifest.region),
-           let candidate = entry.manifest.url.flatMap(URL.init(string:)) {
-            let packedData = try await downloadData(from: candidate)
-            guard packedData.count == entry.manifest.bytes else {
-                throw ConsumerAppError.checksum("Packed catalog manifest byte-count mismatch")
-            }
-            try validateSHA256(data: packedData, expectedHex: entry.manifest.sha256, label: "packed bundle manifest")
-            let packedManifest = try decoder.decode(V3BundleManifest.self, from: packedData)
-            guard packedManifest.region == manifest.region, packedManifest.bundleVersion == entry.bundleVersion,
-                  packedManifest.countryCode?.uppercased() == entry.countryCode.uppercased(), packedManifest.packedBase != nil else {
-                throw ConsumerAppError.invalidManifest("Packed catalog manifest identity mismatch")
-            }
-            manifestURL = candidate
-            manifestData = packedData
-            manifest = packedManifest
-        }
-        try validateManifestCompatibility(manifest)
+        let requestedData = try await downloadData(from: requestedManifestURL)
+        let (manifestURL, manifestData, manifest) = try await resolvePublishedManifest(
+            from: requestedManifestURL, requestedData: requestedData
+        )
         Self.logger.notice(
             "sync manifest loaded version=\(manifest.bundleVersion, privacy: .public) region=\(manifest.region, privacy: .public) has_parts=\((manifest.dbParts?.isEmpty == false), privacy: .public)"
         )
@@ -766,6 +745,33 @@ actor V3BundleManager {
             Self.logger.error("sync manifest failed error=\(String(describing: error), privacy: .public)")
             throw error
         }
+    }
+
+    func resolvePublishedManifest(
+        from requestedURL: URL, requestedData: Data
+    ) async throws -> (url: URL, data: Data, manifest: V3BundleManifest) {
+        let manifest = try decoder.decode(V3BundleManifest.self, from: requestedData)
+        // Consult the packed catalog for the official repository's legacy manifests.
+        guard manifest.packedBase == nil,
+              requestedURL.host?.lowercased() == "github.com",
+              requestedURL.path.lowercased().hasPrefix("/volzinnovation/youspeed.de/"),
+              let entry = try await packedCatalogEntry(region: manifest.region),
+              let candidate = entry.manifest.url.flatMap(URL.init(string:)) else {
+            try validateManifestCompatibility(manifest)
+            return (requestedURL, requestedData, manifest)
+        }
+        let data = try await downloadData(from: candidate)
+        guard data.count == entry.manifest.bytes else {
+            throw ConsumerAppError.checksum("Packed catalog manifest byte-count mismatch")
+        }
+        try validateSHA256(data: data, expectedHex: entry.manifest.sha256, label: "packed bundle manifest")
+        let packed = try decoder.decode(V3BundleManifest.self, from: data)
+        guard packed.region == manifest.region, packed.bundleVersion == entry.bundleVersion,
+              packed.countryCode?.uppercased() == entry.countryCode.uppercased(), packed.packedBase != nil else {
+            throw ConsumerAppError.invalidManifest("Packed catalog manifest identity mismatch")
+        }
+        try validateManifestCompatibility(packed)
+        return (candidate, data, packed)
     }
 
     private func packedCatalogEntry(region: String) async throws -> PackedBundleCatalog.Entry? {

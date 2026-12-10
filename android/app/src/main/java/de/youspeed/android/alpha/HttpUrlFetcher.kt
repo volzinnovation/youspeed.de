@@ -12,7 +12,7 @@ data class GitHubReleaseAssetPath(
     val assetName: String,
 )
 
-class HttpStatusException(val statusCode: Int, url: String, detail: String) : IOException("HTTP $statusCode for $url: $detail")
+class HttpStatusException(val statusCode: Int, val url: String, detail: String) : IOException("HTTP $statusCode for $url: $detail")
 
 class HttpUrlFetcher(
     private val connectionFactory: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },

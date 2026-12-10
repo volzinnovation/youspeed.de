@@ -493,6 +493,7 @@ class ConsumerSessionController(
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
     private val panoramaxStorageWorker = PanoramaxStorageWorker()
     private val dataManagerMetadataExecutor = Executors.newSingleThreadExecutor { task -> Thread(task, "region-metadata") }
+    private val dataManagerManifestReader = DataManagerManifestReader(clock)
     private var dataManagerMetadataIndexInFlight = false
     private var dataManagerMetadataIndexCheckedAt: Long? = null
     private var dataManagerMetadataIndexCacheLoaded = false
@@ -5148,13 +5149,13 @@ class ConsumerSessionController(
         val urls = uiState.bundleDownloadSections.flatMap { it.options }.associate { it.id to it.endpoint.manifestUrl }
         val updates = DataManagerMetadataIndex.matching(entries, urls).mapNotNull { (id, entry) ->
             val previous = uiState.dataManagerMetadataByRegion[id] ?: DataManagerMetadataState()
-            if (previous.status == DataManagerMetadataStatus.UNAVAILABLE || (!fresh && previous.metadata != null)) return@mapNotNull null
+            // The legacy index is a preview until the selected manifest is checked.
+            if (previous.status in setOf(DataManagerMetadataStatus.READY, DataManagerMetadataStatus.UNAVAILABLE) ||
+                (!fresh && previous.metadata != null)) return@mapNotNull null
             val oldDate = previous.metadata?.createdAtUTC?.let { runCatching { java.time.Instant.parse(it) }.getOrNull() }
             val newDate = entry.metadata.createdAtUTC?.let { java.time.Instant.parse(it) }
             if (oldDate != null && newDate != null && oldDate > newDate) return@mapNotNull null
-            id to previous.copy(metadata = entry.metadata,
-                status = if (fresh && previous.status != DataManagerMetadataStatus.LOADING) DataManagerMetadataStatus.READY else previous.status,
-                checkedAtMillis = if (fresh && previous.status != DataManagerMetadataStatus.LOADING) clock.millis() else previous.checkedAtMillis)
+            id to previous.copy(metadata = entry.metadata)
         }.toMap()
         updateState { copy(dataManagerMetadataByRegion = dataManagerMetadataByRegion + updates) }
     }
@@ -5175,7 +5176,7 @@ class ConsumerSessionController(
         try {
             dataManagerMetadataExecutor.execute {
                 val result = runCatching {
-                    val bytes = DataManagerManifestReader().readIndexBytes(url)
+                    val bytes = dataManagerManifestReader.readIndexBytes(url)
                     val entries = DataManagerMetadataIndex.decode(bytes)
                     runCatching { cache.save(bytes) }
                     entries
@@ -5198,7 +5199,7 @@ class ConsumerSessionController(
         if (isDisposed.get() || dataManagerMetadataExecutor.isShutdown) return
         if (uiState.bundleDownloadSections.flatMap { it.options }.none { it.id == option.id }) return
         val previous = uiState.dataManagerMetadataByRegion[option.id]
-        val age = previous?.let { clock.millis() - it.checkedAtMillis }
+        val age = previous?.checkedAtMillis?.takeIf { it != 0L }?.let { clock.millis() - it }
         val lifetime = if (force) 10_000L else if (previous?.status == DataManagerMetadataStatus.ERROR) 60_000L else 900_000L
         if (previous?.status == DataManagerMetadataStatus.LOADING || (age != null && age in 0 until lifetime)) return
         if (dataManagerMetadataInFlight != null) {
@@ -5210,7 +5211,7 @@ class ConsumerSessionController(
             (option.id to DataManagerMetadataState(DataManagerMetadataStatus.LOADING, previous?.metadata))) }
         try {
             dataManagerMetadataExecutor.execute {
-                val result = runCatching { DataManagerManifestReader().read(option.endpoint) }
+                val result = runCatching { dataManagerManifestReader.read(option.endpoint) }
                 mainHandler.post {
                     if (!isDisposed.get()) {
                         val next = DataManagerMetadataState(

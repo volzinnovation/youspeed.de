@@ -1,6 +1,7 @@
 package de.youspeed.android.alpha
 
 import java.io.IOException
+import java.security.MessageDigest
 import java.time.Clock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -11,23 +12,49 @@ internal data class PackedCatalogManifest(
     val region: String, val bundleVersion: String, val artifact: BundleArtifact,
 )
 
+internal data class PublishedBundleManifest(val url: String, val raw: String, val manifest: V3BundleManifest)
+
 /** Called only from an already authorized bundle check/download. The mutable
  * catalog selects a verified immutable manifest; legacy endpoints remain valid
  * when that catalog has no published packed generation for the region. */
 internal class PackedBundleCatalogResolver(
-    private val fetcher: HttpFetcher,
+    private val fetch: (String) -> ByteArray,
     private val clock: Clock,
     private val catalogUrl: String = DEFAULT_URL,
 ) {
     private var loadedAt: Long? = null
     private var entries: Map<String, PackedCatalogManifest> = emptyMap()
 
-    @Synchronized fun resolve(requested: String): PackedCatalogManifest? {
+    fun loadManifest(requestedUrl: String): PublishedBundleManifest {
+        val published = resolve(requestedUrl)
+        val url = published?.artifact?.url ?: requestedUrl
+        val bytes = fetch(url)
+        if (published != null) {
+            val digest = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+            require(bytes.size.toLong() == published.artifact.bytes && digest.equals(published.artifact.sha256, true)) {
+                "Packed catalog manifest checksum/size mismatch"
+            }
+        }
+        val raw = bytes.toString(Charsets.UTF_8)
+        val manifest = try {
+            ContractJson.decodeBundleManifest(raw).also { it.validateLaunchContract() }
+        } catch (error: Exception) {
+            val excerpt = raw.replace(Regex("\\s+"), " ").take(220)
+            throw IOException("Invalid bundle manifest from $url: ${error.message ?: error.javaClass.simpleName}; body=$excerpt", error)
+        }
+        if (published != null) require(manifest.format == "youspeed.v4.bundle.manifest" &&
+            manifest.region == published.region && manifest.bundleVersion == published.bundleVersion) {
+            "Packed catalog manifest identity mismatch"
+        }
+        return PublishedBundleManifest(url, raw, manifest)
+    }
+
+    @Synchronized private fun resolve(requested: String): PackedCatalogManifest? {
         val legacy = HttpUrlFetcher.parseGitHubReleaseAssetUrl(requested) ?: return null
         if (legacy.owner != "volzinnovation" || legacy.repo != "youspeed.de" ||
             "-packed-v1-" in legacy.tag || !legacy.assetName.endsWith("_manifest.json")) return null
         if (loadedAt?.let { clock.millis() - it in 0 until 300_000 } != true) {
-            entries = try { decode(fetcher.fetch(catalogUrl).toString(Charsets.UTF_8)) }
+            entries = try { decode(fetch(catalogUrl).toString(Charsets.UTF_8)) }
                 catch (failure: HttpStatusException) { if (failure.statusCode == 404) emptyMap() else throw failure }
             loadedAt = clock.millis()
         }

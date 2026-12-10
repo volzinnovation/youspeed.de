@@ -4185,7 +4185,9 @@ private struct DataManagerView: View {
                 if let value = dateText(metadata?.packageDate) {
                     LabeledContent(dataManagerText("package_date"), value: value)
                 }
-                if let metadata { LabeledContent(dataManagerText("package_version"), value: metadata.version) }
+                if state == .available, let metadata {
+                    LabeledContent(dataManagerText("package_version"), value: metadata.version)
+                }
                 HStack {
                     if state == .loading { ProgressView() }
                     Text(dataManagerText(metadataStateKey(state))).font(.footnote).foregroundStyle(.secondary)

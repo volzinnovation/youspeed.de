@@ -7,6 +7,7 @@ import java.security.MessageDigest
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.time.Clock
 import java.time.Instant
 import java.util.Locale
 import kotlinx.serialization.json.Json
@@ -137,12 +138,11 @@ data class DataManagerPackageMetadata(
 ) {
     companion object {
         fun fromManifest(manifest: V3BundleManifest): DataManagerPackageMetadata {
-            val parts = manifest.dbParts.orEmpty()
-            val bytes = if (parts.isNotEmpty()) {
-                if (parts.any { it.bytes <= 0 }) null else runCatching {
-                    parts.fold(0L) { total, part -> Math.addExact(total, part.bytes) }
-                }.getOrNull()
-            } else manifest.db.bytes.takeIf { it > 0 }
+            val artifacts = manifest.dbParts.orEmpty().ifEmpty { listOf(manifest.db) } +
+                listOfNotNull(manifest.packedBase?.roads, manifest.packedBase?.nodes)
+            val bytes = if (artifacts.any { it.bytes <= 0 }) null else runCatching {
+                artifacts.fold(0L) { total, artifact -> Math.addExact(total, artifact.bytes) }
+            }.getOrNull()
             return DataManagerPackageMetadata(manifest.bundleVersion,
                 manifest.createdAtUTC.takeIf { runCatching { Instant.parse(it) }.isSuccess }, bytes)
         }
@@ -260,11 +260,20 @@ object DataManagerScopeResolver {
 
 /** Metadata only: no database URLs are followed. Byte, request, and elapsed-time limits are independent. */
 internal class DataManagerManifestReader(
+    clock: Clock = Clock.systemUTC(),
     private val connectionFactory: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
 ) {
+    private val packedCatalog = PackedBundleCatalogResolver(::readBytes, clock)
+
     fun read(endpoint: V3ManifestEndpoint): DataManagerPackageMetadata {
-        val manifest = ContractJson.decodeBundleManifest(readBytes(endpoint.manifestUrl).toString(Charsets.UTF_8))
-        manifest.validateLaunchContract()
+        val manifest = try {
+            packedCatalog.loadManifest(endpoint.manifestUrl).manifest
+        } catch (failure: HttpStatusException) {
+            if (failure.url == endpoint.manifestUrl && failure.statusCode in setOf(404, 410)) {
+                throw DataManagerPackageUnavailable()
+            }
+            throw failure
+        }
         check(manifest.region.substringAfterLast('/') == endpoint.manifestRegion) { "Region metadata mismatch" }
         return DataManagerPackageMetadata.fromManifest(manifest)
     }
@@ -283,7 +292,7 @@ internal class DataManagerManifestReader(
         val deadline = System.nanoTime() + 20_000_000_000L
         try {
             val status = connection.responseCode
-            if (status == 404 || status == 410) throw DataManagerPackageUnavailable()
+            if (status == 404 || status == 410) throw HttpStatusException(status, url, "Package metadata could not be checked")
             check(status in 200..299) { "Package metadata could not be checked" }
             check(connection.contentLengthLong <= MAX_BYTES) { "Package metadata exceeds size limit" }
             return connection.inputStream.use { readBounded(it) {

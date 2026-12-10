@@ -187,6 +187,41 @@ final class PackedBundleRuntimeTests: XCTestCase {
         XCTAssertThrowsError(try BundleCompatibility.validate(manifest(minimum: "1.7", packed: false), appVersion: "1.5"))
     }
 
+    func testAvailablePackageMetadataUsesPublishedPackedManifest() async throws {
+        let manager = V3BundleManager(fileManager: .default, session: Self.session())
+        let legacyURL = URL(string: "https://github.com/volzinnovation/youspeed.de/releases/download/fixture/fixture_manifest.json")!
+        let packedURL = URL(string: "https://packed-runtime.test/manifest.json")!
+        let checksum = String(repeating: "a", count: 64)
+        let legacy = V3BundleManifest(format: "youspeed.v3.bundle.manifest", schemaVersion: 1, variant: "v3",
+            region: "fixture", countryCode: "DEU", bundleVersion: "2026-09-28",
+            createdAtUTC: "2026-09-28T00:00:00Z", minAppVersion: "1.5",
+            db: BundleArtifact(file: "map.sqlite", bytes: 800, sha256: checksum, url: nil),
+            dbParts: nil, deltaIndex: nil)
+        let packed = V3BundleManifest(format: "youspeed.v4.bundle.manifest", schemaVersion: 1, variant: "v4",
+            region: legacy.region, countryCode: "DEU", bundleVersion: "2026-12-09",
+            createdAtUTC: "2026-12-09T00:00:00Z", minAppVersion: "1.6",
+            db: BundleArtifact(file: "context.yspc", bytes: 100, sha256: checksum, url: nil),
+            dbParts: nil, deltaIndex: nil, packedBase: BundlePackedBase(version: 1,
+                roads: BundleArtifact(file: "ways.yspg", bytes: 200, sha256: checksum, url: nil),
+                nodes: BundleArtifact(file: "nodes.yspn", bytes: 30, sha256: checksum, url: nil)))
+        let packedData = try JSONEncoder().encode(packed)
+        let entry: [String: Any] = ["region": packed.region, "country_code": "DEU", "release_tag": "fixture-packed-v1",
+            "bundle_version": packed.bundleVersion, "manifest": ["file": "manifest.json", "url": packedURL.absoluteString,
+                "bytes": packedData.count, "sha256": sha(packedData)]]
+        let catalog: [String: Any] = ["format": "youspeed.v4.bundle.catalog", "schema_version": 1, "variant": "v4", "bundles": [entry]]
+        PackedRuntimeURLProtocol.configure([
+            PackedBundleCatalog.releaseURL.absoluteString: (200, try JSONSerialization.data(withJSONObject: catalog)),
+            packedURL.absoluteString: (200, packedData),
+        ])
+        defer { PackedRuntimeURLProtocol.configure([:]) }
+
+        let resolved = try await manager.resolvePublishedManifest(from: legacyURL, requestedData: JSONEncoder().encode(legacy))
+        let metadata = BundleDisplayMetadata(manifest: resolved.manifest)
+        XCTAssertEqual(resolved.url, packedURL)
+        XCTAssertEqual(metadata.version, packed.bundleVersion)
+        XCTAssertEqual(metadata.bytes, 330)
+    }
+
     func testPackedCompanionGzipInstallIsAtomicAndMissingUpdateKeepsActiveGeneration() async throws {
         guard ConsumerTestHost.isIsolated else {
             throw XCTSkip("This install regression requires a separate unit-test app")
@@ -397,7 +432,9 @@ private final class PackedRuntimeURLProtocol: URLProtocol {
     private static let lock = NSLock()
     private static var responses: [String: (Int, Data)] = [:]
     static func configure(_ value: [String: (Int, Data)]) { lock.lock(); responses = value; lock.unlock() }
-    override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "packed-runtime.test" }
+    override class func canInit(with request: URLRequest) -> Bool {
+        request.url?.host == "packed-runtime.test" || request.url == PackedBundleCatalog.releaseURL
+    }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         Self.lock.lock(); let value = request.url.flatMap { Self.responses[$0.absoluteString] }; Self.lock.unlock()
