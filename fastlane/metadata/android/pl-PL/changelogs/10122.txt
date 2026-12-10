@@ -1,0 +1,2 @@
+• Menedżer danych pokazuje aktualną wersję, datę wydania i rozmiar pobierania map offline.
+• Lista map aktualizuje się po połączeniu z internetem i jest dostępna także offline.

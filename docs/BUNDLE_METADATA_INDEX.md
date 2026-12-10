@@ -1,11 +1,16 @@
 # Data Manager release metadata
 
-Both clients read the fixed GitHub release asset
-`releases/download/bundle-metadata/bundle-metadata.v3.json` in the repository
-specified by their bundled target configuration. This small index gives all
-configured regions their bundle creation dates, versions and download sizes
-before their maps are downloaded. Sizes are compressed transport bytes,
-summed across parts when a database is split.
+Both clients load the region list from
+[`BundleTargets.top10.json`](https://raw.githubusercontent.com/volzinnovation/youspeed.de/HEAD/iphone/SpeedConsumerApp/BundleTargets.top10.json)
+when the Data Manager opens and during first-time map setup. They keep the last
+valid configuration in a local cache and ship a copy for first use offline.
+
+The public [packed catalog](https://github.com/volzinnovation/youspeed.de/releases/download/packed-runtime-v1-latest/catalog.json)
+selects the immutable manifest for each published packed bundle. The selected
+manifest supplies the version, creation date and transfer size used in the
+package details and the download. Transfer size includes the packed companions.
+The release asset `releases/download/bundle-metadata/bundle-metadata.v3.json`
+provides an initial preview for regions in the configured repository.
 
 The contract is `mapdata/spec/v3_bundle_metadata.schema.json`. Entries are keyed
 by the same `country|region` IDs as the apps and matched against each configured
@@ -13,8 +18,8 @@ manifest URL. Missing entries do not prove that a bundle is unavailable.
 Individual manifest checks and installation validation remain authoritative.
 On opening Data Manager, both apps restore a validated snapshot from their
 cache before requesting the release index. Snapshots are isolated by source URL,
-survive app restarts, and remain useful offline. Fresh entries are marked
-available for 15 minutes, avoiding separate manifest checks for every selection.
+survive app restarts, and remain useful offline. Selecting a region checks its
+current manifest independently of the preview.
 The apps preserve existing details when an index request fails and omit absent
 size/date fields instead of displaying “Unknown”. Invalid refreshes cannot
 replace the last valid snapshot, and metadata is accepted only for configured

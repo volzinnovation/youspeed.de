@@ -1,0 +1,2 @@
+• O gerenciador de dados mostra a versão atual, a data de publicação e o tamanho do download dos mapas offline.
+• A lista de mapas é atualizada online e continua disponível offline.

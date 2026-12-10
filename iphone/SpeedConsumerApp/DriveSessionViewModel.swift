@@ -727,6 +727,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         penaltyCountryExpiryTask?.cancel()
         bundleMetadataTask?.cancel()
         bundleMetadataIndexTask?.cancel()
+        bundleTargetsTask?.cancel()
         trafficSignSupplementaryExpiryTask?.cancel()
     }
     @Published var driveStatus: String = "stopped"
@@ -1253,8 +1254,13 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     private let locationManager = CLLocationManager()
     private let speechSynthesizer = AVSpeechSynthesizer()
     private let captureConfirmationTonePlayer = ConfirmationTonePlayer()
-    private let bundledTargetsConfig: V3BundleTargetsConfig?
-    private let manifestEndpoints: [V3ManifestEndpoint]
+    private let bundleTargetsSource = BundleTargetsSource()
+    private var bundleTargetsConfig: V3BundleTargetsConfig?
+    private var bundleTargetsTask: Task<Void, Never>?
+    private var bundleTargetsCheckedAt: Date?
+    private var manifestEndpoints: [V3ManifestEndpoint] {
+        Self.manifestEndpoints(config: bundleTargetsConfig, bundle: .main, preferredCountryCode: "DEU")
+    }
     let panoramaxAccount: PanoramaxAccountModel
     private var panoramaxQueueStore: PanoramaxQueueStore?
     private var speedLimitService: V3SpeedLimitService?
@@ -1821,10 +1827,14 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         bundle: Bundle = .main,
         preferredCountryCode: String? = "DEU"
     ) -> [V3ManifestEndpoint] {
-        var endpoints: [V3ManifestEndpoint] = []
-        if let config = try? V3BundleTargetsConfig.loadBundled(bundle: bundle) {
-            endpoints.append(contentsOf: config.manifestEndpoints(preferredCountryCode: preferredCountryCode))
-        }
+        manifestEndpoints(config: try? V3BundleTargetsConfig.loadBundled(bundle: bundle), bundle: bundle,
+                          preferredCountryCode: preferredCountryCode)
+    }
+
+    private static func manifestEndpoints(
+        config: V3BundleTargetsConfig?, bundle: Bundle, preferredCountryCode: String?
+    ) -> [V3ManifestEndpoint] {
+        var endpoints = config?.manifestEndpoints(preferredCountryCode: preferredCountryCode) ?? []
         if let explicitURL = defaultManifestURL(bundle: bundle) {
             endpoints.append(
                 V3ManifestEndpoint(
@@ -1886,15 +1896,16 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     }
 
     private func buildBundleDownloadSections() -> [BundleDownloadCountrySection] {
-        guard let config = bundledTargetsConfig else {
+        guard let config = bundleTargetsConfig else {
             return []
         }
         var sections: [BundleDownloadCountrySection] = []
         let locale = Locale.current
+        let configuredEndpoints = manifestEndpoints
         for country in config.countries {
             let countryCode = country.countryCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
             let countryName = localizedCountryName(for: country, locale: locale)
-            let endpointsForCountry = manifestEndpoints.filter {
+            let endpointsForCountry = configuredEndpoints.filter {
                 $0.countryID.lowercased() == country.countryID.lowercased()
             }
             guard !endpointsForCountry.isEmpty else {
@@ -1962,16 +1973,44 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
 
     func prepareDataManager() {
         guard !isScreenshotMode else { return }
-        requestDataManagerMetadataIndex()
-        if dataManagerSelectedOptionID == nil {
-            dataManagerSelectedOptionID = recommendedBundleOptionID
-        }
-        if let option = bundleDownloadSections.flatMap(\.options).first(where: { $0.id == dataManagerSelectedOptionID }) {
-            requestDataManagerMetadata(for: option)
-        }
         Task { @MainActor [weak self] in
-            await self?.refreshDownloadedBundleInventory()
+            guard let self else { return }
+            await refreshBundleTargets()
+            requestDataManagerMetadataIndex()
+            if dataManagerSelectedOptionID == nil { dataManagerSelectedOptionID = recommendedBundleOptionID }
+            if let option = bundleDownloadSections.flatMap(\.options).first(where: { $0.id == dataManagerSelectedOptionID }) {
+                requestDataManagerMetadata(for: option)
+            }
+            await refreshDownloadedBundleInventory()
         }
+    }
+
+    private func refreshBundleTargets() async {
+        guard !isScreenshotMode else { return }
+        if let bundleTargetsTask {
+            await bundleTargetsTask.value
+            return
+        }
+        guard bundleTargetsCheckedAt.map({ Date().timeIntervalSince($0) < 300 }) != true else { return }
+        let source = bundleTargetsSource
+        let task = Task { @MainActor [weak self] in
+            let config = try? await source.refresh()
+            guard let self, !Task.isCancelled else { return }
+            bundleTargetsCheckedAt = Date()
+            guard let config else { return }
+            bundleTargetsConfig = config
+            let sections = buildBundleDownloadSections()
+            guard sections != bundleDownloadSections else { return }
+            bundleDownloadSections = sections
+            if let selected = dataManagerSelectedOptionID,
+               !sections.flatMap(\.options).contains(where: { $0.id == selected }) {
+                dataManagerSelectedOptionID = nil
+            }
+            continueFirstLocationSetup()
+        }
+        bundleTargetsTask = task
+        await task.value
+        bundleTargetsTask = nil
     }
 
     private func applyDataManagerMetadataIndex(_ index: BundleMetadataIndex, fresh: Bool) {
@@ -1990,7 +2029,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     }
 
     private func requestDataManagerMetadataIndex() {
-        guard let owner = bundledTargetsConfig?.githubOwner, let repo = bundledTargetsConfig?.githubRepo,
+        guard let owner = bundleTargetsConfig?.githubOwner, let repo = bundleTargetsConfig?.githubRepo,
               let url = BundleMetadataIndex.releaseURL(owner: owner, repo: repo) else { return }
         let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first.map {
             BundleMetadataIndexCache(directory: $0, sourceURL: url)
@@ -2043,34 +2082,10 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         guard !Task.isCancelled else { return }
         bundleMetadataStateByRegion[region] = .loading
         do {
-            var request = URLRequest(url: option.endpoint.manifestURL)
-            request.timeoutInterval = 15
-            let configuration = URLSessionConfiguration.ephemeral
-            configuration.timeoutIntervalForRequest = 15
-            configuration.timeoutIntervalForResource = 20
-            let metadataSession = URLSession(configuration: configuration)
-            defer { metadataSession.invalidateAndCancel() }
-            let (bytes, response) = try await metadataSession.bytes(for: request)
-            try Task.checkCancellation()
-            guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
-            if http.statusCode == 404 || http.statusCode == 410 {
-                bundleMetadataByRegion.removeValue(forKey: region)
-                expectedBundleBytesByRegion.removeValue(forKey: region)
-                bundleMetadataStateByRegion[region] = .unavailable
-                return
-            }
-            guard (200...299).contains(http.statusCode), response.expectedContentLength <= 2_000_000 else {
-                throw URLError(.badServerResponse)
-            }
-            var data = Data()
-            for try await byte in bytes {
-                guard data.count < 2_000_000 else { throw URLError(.dataLengthExceedsMaximum) }
-                data.append(byte)
-            }
-            try Task.checkCancellation()
-            let manifest = try await bundleManager.resolvePublishedManifest(
-                from: option.endpoint.manifestURL, requestedData: data
-            ).manifest
+            let url = option.endpoint.manifestURL
+            let manifest = try await bundleManager.resolvePublishedManifest(from: url) {
+                try await Self.readLegacyPackageMetadata(at: url)
+            }.manifest
             try Task.checkCancellation()
             guard normalizedManifestRegion(manifest.region) == region else {
                 throw ConsumerAppError.invalidManifest("Manifest region does not match selected region")
@@ -2079,6 +2094,11 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
             bundleMetadataByRegion[region] = metadata
             expectedBundleBytesByRegion[region] = metadata.bytes
             bundleMetadataStateByRegion[region] = .available
+        } catch is LegacyPackageUnavailable {
+            guard !Task.isCancelled else { return }
+            bundleMetadataByRegion.removeValue(forKey: region)
+            expectedBundleBytesByRegion.removeValue(forKey: region)
+            bundleMetadataStateByRegion[region] = .unavailable
         } catch {
             guard !Task.isCancelled else { return }
             // A network error says nothing about whether a release exists.
@@ -2086,6 +2106,28 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
             bundleMetadataStateByRegion[region] = .failed
         }
     }
+
+    private nonisolated static func readLegacyPackageMetadata(at url: URL) async throws -> Data {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 15
+        configuration.timeoutIntervalForResource = 20
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+        let (bytes, response) = try await session.bytes(from: url)
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        if http.statusCode == 404 || http.statusCode == 410 { throw LegacyPackageUnavailable() }
+        guard (200...299).contains(http.statusCode), response.expectedContentLength <= 2_000_000 else {
+            throw URLError(.badServerResponse)
+        }
+        var data = Data()
+        for try await byte in bytes {
+            guard data.count < 2_000_000 else { throw URLError(.dataLengthExceedsMaximum) }
+            data.append(byte)
+        }
+        return data
+    }
+
+    private struct LegacyPackageUnavailable: Error {}
 
     func dataManagerDownloadState(for option: BundleDownloadOption) -> DataManagerDownloadState {
         DataManagerDownloadState.resolve(optionID: option.id,
@@ -2424,12 +2466,12 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         panoramaxStorageLimitMB = min(max(storedStorageLimit ?? 1000, 100), 10_000)
         panoramaxDeleteUploadedImages = storedDeleteUploadedImages ?? false
         matcherDebugProfile = initialMatcherProfile
-        bundledTargetsConfig = try? V3BundleTargetsConfig.loadBundled()
-        manifestEndpoints = Self.defaultManifestEndpoints()
+        let cachedTargets = AppScreenshotState.current() == nil ? bundleTargetsSource.cached() : nil
+        bundleTargetsConfig = cachedTargets ?? (try? V3BundleTargetsConfig.loadBundled())
         panoramaxAccount = PanoramaxAccountModel()
+        super.init()
         let endpointCount = manifestEndpoints.count
         Self.logger.notice("sync endpoints configured count=\(endpointCount, privacy: .public)")
-        super.init()
         #if DEBUG
         if ProcessInfo.processInfo.environment["LANE_FULL_WORKLOAD_RUN_ID"] != nil { Self.testActiveInstance = self }
         #endif
@@ -2549,6 +2591,9 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         defaults.set(onboardingStep, forKey: "youspeed.onboarding.step")
         refreshOnboardingLocationPermission()
         onboardingStateLoaded = true
+        if !hasOnboardingMap, !isScreenshotMode {
+            Task { @MainActor [weak self] in await self?.refreshBundleTargets() }
+        }
     }
 
     func normalizeOnboardingState() {
@@ -6917,7 +6962,9 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
                     "sync bootstrap_ready version=\(bootstrap.bundleVersion, privacy: .public) db=\(bootstrap.dbPath, privacy: .public)"
                 )
 
-                guard !manifestEndpoints.isEmpty else {
+                await refreshBundleTargets()
+                let endpoints = manifestEndpoints
+                guard !endpoints.isEmpty else {
                     syncStatus = "seed_only"
                     if !activeDBPath.isEmpty {
                         await applyCountryContextForActiveBundle()
@@ -6932,10 +6979,10 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
                     ?? inferCountryCodeFromDBPath(activeDBPath)
                     ?? "DEU"
                 Self.logger.notice(
-                    "sync endpoints run preferred_country=\(preferredCountryCode, privacy: .public) endpoint_count=\(manifestEndpoints.count, privacy: .public)"
+                    "sync endpoints run preferred_country=\(preferredCountryCode, privacy: .public) endpoint_count=\(endpoints.count, privacy: .public)"
                 )
                 let sync = try await bundleManager.syncFromManifestEndpoints(
-                    manifestEndpoints,
+                    endpoints,
                     preferredCountryCode: preferredCountryCode
                 ) { progress in
                     Task { @MainActor [weak self] in

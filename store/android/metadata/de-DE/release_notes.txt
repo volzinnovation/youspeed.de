@@ -1,5 +1,2 @@
-• Vorausliegende niedrigere Tempolimits für effizienteres Fahren werden eingeblendet
-• Zusatzschilder werden berücksichtigt. Gilt das Tempolimit gerade nicht, erscheint sein Rand grau.
-• Fahrtenbuch auf dem Gerät führen.
-• Verbesserte Erkennung deutscher Verkehrszeichen.
-• Zahlreiche weitere Verbesserungen.
+• Der Datenmanager zeigt aktuelle Versionen, Paketdaten und Downloadgrößen für Offline-Karten.
+• Die Kartenliste wird online aktualisiert und bleibt auch offline verfügbar.

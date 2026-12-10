@@ -793,6 +793,25 @@ final class SpeedConsumerTests: XCTestCase {
         }
     }
 
+    func testWebBundleTargetsReplaceTheCachedRegionListOnlyWhenValid() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = BundleTargetsSource(cacheDirectory: directory)
+        let config = try V3BundleTargetsConfig.loadBundled()
+        var fixture = try XCTUnwrap(try JSONSerialization.jsonObject(with: JSONEncoder().encode(config)) as? [String: Any])
+        fixture["countries"] = [[
+            "rank": 1, "country_id": "new-region", "country_code": "NOR", "mode": "single_country", "regions": []
+        ]]
+        let data = try JSONSerialization.data(withJSONObject: fixture)
+        XCTAssertNil(store.cached())
+        XCTAssertEqual(try store.accept(data).manifestEndpoints().map(\.manifestRegion), ["new-region"])
+        fixture["schema_version"] = 99
+        let invalid = try JSONSerialization.data(withJSONObject: fixture)
+        XCTAssertThrowsError(try store.accept(invalid))
+        XCTAssertEqual(BundleTargetsSource(cacheDirectory: directory).cached()?.manifestEndpoints().map(\.manifestRegion), ["new-region"])
+    }
+
     func testDataManagerIndexCacheSurvivesRestartAndRejectsOtherSourcesAndCorruption() throws {
         let payload = Data("""
         {"format":"youspeed.v3.bundle.metadata","schema_version":1,"bundles":[

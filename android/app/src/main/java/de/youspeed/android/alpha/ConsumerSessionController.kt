@@ -494,6 +494,9 @@ class ConsumerSessionController(
     private val panoramaxStorageWorker = PanoramaxStorageWorker()
     private val dataManagerMetadataExecutor = Executors.newSingleThreadExecutor { task -> Thread(task, "region-metadata") }
     private val dataManagerManifestReader = DataManagerManifestReader(clock)
+    private val bundleTargetsSource = BundleTargetsSource(appContext.cacheDir)
+    private var bundleTargetsInFlight = false
+    private var bundleTargetsCheckedAt: Long? = null
     private var dataManagerMetadataIndexInFlight = false
     private var dataManagerMetadataIndexCheckedAt: Long? = null
     private var dataManagerMetadataIndexCacheLoaded = false
@@ -519,10 +522,10 @@ class ConsumerSessionController(
         assetReader = assetReader,
     )
     private val locationManager = appContext.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-    private val targetsConfig = runCatching {
+    @Volatile private var targetsConfig = (if (launchScreenshotState == null) bundleTargetsSource.cached() else null) ?: runCatching {
         ContractJson.decodeBundleTargets(assetReader.readText("BundleTargets.top10.json"))
     }.getOrNull()
-    private val manifestEndpoints = targetsConfig?.manifestEndpoints(preferredCountryCode = "DEU").orEmpty()
+    private val manifestEndpoints get() = targetsConfig?.manifestEndpoints(preferredCountryCode = "DEU").orEmpty()
     private data class BundleDownloadRequest(
         val option: BundleDownloadOption,
         val initialDownloader: BundleBootstrapper?,
@@ -5161,6 +5164,7 @@ class ConsumerSessionController(
     }
 
     fun prepareDataManagerMetadata() {
+        prepareBundleTargets()
         if (isDisposed.get() || dataManagerMetadataExecutor.isShutdown) return
         val config = targetsConfig ?: return
         val owner = config.githubOwner ?: return
@@ -5191,6 +5195,38 @@ class ConsumerSessionController(
             }
         } catch (_: RejectedExecutionException) {
             dataManagerMetadataIndexInFlight = false
+        }
+    }
+
+    fun prepareBundleTargets() {
+        if (isDisposed.get() || dataManagerMetadataExecutor.isShutdown || uiState.appScreenshotState != null ||
+            bundleTargetsInFlight || bundleTargetsCheckedAt?.let { clock.millis() - it in 0 until 300_000L } == true) return
+        bundleTargetsInFlight = true
+        try {
+            dataManagerMetadataExecutor.execute {
+                val config = runCatching {
+                    bundleTargetsSource.accept(dataManagerManifestReader.readIndexBytes(BundleTargetsSource.WEB_URL))
+                }.getOrNull()
+                mainHandler.post {
+                    bundleTargetsInFlight = false
+                    bundleTargetsCheckedAt = clock.millis()
+                    if (config != null && !isDisposed.get()) {
+                        targetsConfig = config
+                        val sections = buildBundleDownloadSections()
+                        val ids = sections.flatMap { it.options }.map { it.id }.toSet()
+                        updateState {
+                            copy(bundleDownloadSections = sections,
+                                configuredManifestEndpointCount = manifestEndpoints.size,
+                                configuredManifestCountryCodes = manifestCountryCodes(),
+                                dataManagerSelectedRegionId = dataManagerSelectedRegionId?.takeIf(ids::contains),
+                                onboardingSelectedMapId = onboardingSelectedMapId?.takeIf(ids::contains),
+                                onboardingSuggestedMapId = onboardingSuggestedMapId?.takeIf(ids::contains))
+                        }
+                    }
+                }
+            }
+        } catch (_: RejectedExecutionException) {
+            bundleTargetsInFlight = false
         }
     }
 
@@ -5378,11 +5414,12 @@ class ConsumerSessionController(
     private fun buildBundleDownloadSections(): List<BundleDownloadCountrySection> {
         val config = targetsConfig ?: return emptyList()
         val locale = Locale.getDefault()
+        val endpoints = config.manifestEndpoints()
         return config.countries.map { country ->
             val countryName = locale.getDisplayCountryForCode(country.iso2 ?: country.countryCode.take(2)).ifBlank {
                 country.countryId.replace('-', ' ').replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
             }
-            val options = config.manifestEndpoints(preferredCountryCode = null)
+            val options = endpoints
                 .filter { it.countryId.lowercase(Locale.US) == country.countryId.lowercase(Locale.US) }
                 .map { endpoint ->
                     BundleDownloadOption(

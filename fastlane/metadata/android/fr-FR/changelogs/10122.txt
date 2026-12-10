@@ -1,0 +1,2 @@
+• Le gestionnaire de données affiche la version actuelle, la date de publication et la taille de téléchargement des cartes hors ligne.
+• La liste des cartes se met à jour en ligne et reste disponible hors connexion.

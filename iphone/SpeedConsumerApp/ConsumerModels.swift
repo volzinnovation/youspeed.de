@@ -448,6 +448,70 @@ struct V3BundleTargetCountryConfig: Codable, Sendable {
     }
 }
 
+struct BundleTargetsSource {
+    static let webURL = URL(string: "https://raw.githubusercontent.com/volzinnovation/youspeed.de/HEAD/iphone/SpeedConsumerApp/BundleTargets.top10.json")!
+    static let maximumBytes = 512 * 1024
+    let cacheURL: URL?
+
+    init(cacheDirectory: URL? = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first) {
+        cacheURL = cacheDirectory?.appendingPathComponent("youspeed-bundle-targets.v3.json")
+    }
+
+    func cached() -> V3BundleTargetsConfig? {
+        guard let cacheURL,
+              let size = try? cacheURL.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+              size <= Self.maximumBytes else { return nil }
+        return try? Self.decode(Data(contentsOf: cacheURL))
+    }
+
+    func refresh() async throws -> V3BundleTargetsConfig {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 10
+        configuration.timeoutIntervalForResource = 20
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+        let (bytes, response) = try await session.bytes(from: Self.webURL)
+        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
+              response.expectedContentLength <= Self.maximumBytes else { throw URLError(.badServerResponse) }
+        var data = Data()
+        for try await byte in bytes {
+            guard data.count < Self.maximumBytes else { throw URLError(.dataLengthExceedsMaximum) }
+            data.append(byte)
+        }
+        try Task.checkCancellation()
+        return try accept(data)
+    }
+
+    func accept(_ data: Data) throws -> V3BundleTargetsConfig {
+        let config = try Self.decode(data)
+        if let cacheURL { try? data.write(to: cacheURL, options: .atomic) }
+        return config
+    }
+
+    private static func decode(_ data: Data) throws -> V3BundleTargetsConfig {
+        guard data.count <= maximumBytes else { throw URLError(.dataLengthExceedsMaximum) }
+        let config = try JSONDecoder().decode(V3BundleTargetsConfig.self, from: data)
+        func matches(_ value: String, _ pattern: String) -> Bool {
+            value.range(of: pattern, options: .regularExpression).map { $0 == value.startIndex..<value.endIndex } ?? false
+        }
+        let countries = config.countries
+        let expectedEndpoints = countries.reduce(0) { $0 + ($1.mode == "regional_shards" ? $1.regions.count : 1) }
+        guard config.format == "youspeed.v3.bundle.targets", config.schemaVersion == 1, config.variant == "v3",
+              matches(config.githubOwner ?? "", "[A-Za-z0-9-]+"),
+              matches(config.githubRepo ?? "", "[A-Za-z0-9_-][A-Za-z0-9._-]*"),
+              !countries.isEmpty, Set(countries.map(\.countryID)).count == countries.count,
+              Set(countries.map(\.countryCode)).count == countries.count,
+              countries.allSatisfy({ country in
+                  matches(country.countryID, "[a-z0-9]+(?:-[a-z0-9]+)*") && matches(country.countryCode, "[A-Z]{3}")
+                    && (country.mode == "single_country" || country.mode == "regional_shards" && !country.regions.isEmpty)
+                    && country.regions.allSatisfy { matches($0.regionID, "[a-z0-9-]+(?:/[a-z0-9-]+)*") }
+              }), config.manifestEndpoints().count == expectedEndpoints else {
+            throw ConsumerAppError.invalidManifest("Invalid bundle targets configuration")
+        }
+        return config
+    }
+}
+
 struct V3BundleTargetsConfig: Codable, Sendable {
     let format: String
     let schemaVersion: Int

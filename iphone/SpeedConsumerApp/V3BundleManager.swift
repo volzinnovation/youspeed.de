@@ -656,9 +656,8 @@ actor V3BundleManager {
             completedBytes: 0,
             totalBytes: 0
         )
-        let requestedData = try await downloadData(from: requestedManifestURL)
         let (manifestURL, manifestData, manifest) = try await resolvePublishedManifest(
-            from: requestedManifestURL, requestedData: requestedData
+            from: requestedManifestURL
         )
         Self.logger.notice(
             "sync manifest loaded version=\(manifest.bundleVersion, privacy: .public) region=\(manifest.region, privacy: .public) has_parts=\((manifest.dbParts?.isEmpty == false), privacy: .public)"
@@ -748,17 +747,23 @@ actor V3BundleManager {
     }
 
     func resolvePublishedManifest(
-        from requestedURL: URL, requestedData: Data
+        from requestedURL: URL, readLegacy: (@Sendable () async throws -> Data)? = nil
     ) async throws -> (url: URL, data: Data, manifest: V3BundleManifest) {
-        let manifest = try decoder.decode(V3BundleManifest.self, from: requestedData)
-        // Consult the packed catalog for the official repository's legacy manifests.
-        guard manifest.packedBase == nil,
-              requestedURL.host?.lowercased() == "github.com",
-              requestedURL.path.lowercased().hasPrefix("/volzinnovation/youspeed.de/"),
-              let entry = try await packedCatalogEntry(region: manifest.region),
+        let path = requestedURL.pathComponents
+        let suffix = "_manifest.json"
+        // The conventional release endpoint identifies the region even when only a packed generation exists.
+        guard requestedURL.host?.lowercased() == "github.com", path.count == 7,
+              path[1].lowercased() == "volzinnovation", path[2].lowercased() == "youspeed.de",
+              path[3] == "releases", path[4] == "download", !path[5].contains("-packed-v1-"),
+              path[6].hasSuffix(suffix),
+              let entry = try await packedCatalogEntry(region: String(path[6].dropLast(suffix.count))),
               let candidate = entry.manifest.url.flatMap(URL.init(string:)) else {
+            let data: Data
+            if let readLegacy { data = try await readLegacy() }
+            else { data = try await downloadData(from: requestedURL) }
+            let manifest = try decoder.decode(V3BundleManifest.self, from: data)
             try validateManifestCompatibility(manifest)
-            return (requestedURL, requestedData, manifest)
+            return (requestedURL, data, manifest)
         }
         let data = try await downloadData(from: candidate)
         guard data.count == entry.manifest.bytes else {
@@ -766,7 +771,7 @@ actor V3BundleManager {
         }
         try validateSHA256(data: data, expectedHex: entry.manifest.sha256, label: "packed bundle manifest")
         let packed = try decoder.decode(V3BundleManifest.self, from: data)
-        guard packed.region == manifest.region, packed.bundleVersion == entry.bundleVersion,
+        guard packed.region == entry.region, packed.bundleVersion == entry.bundleVersion,
               packed.countryCode?.uppercased() == entry.countryCode.uppercased(), packed.packedBase != nil else {
             throw ConsumerAppError.invalidManifest("Packed catalog manifest identity mismatch")
         }

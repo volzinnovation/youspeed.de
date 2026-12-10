@@ -1,0 +1,2 @@
+• El gestor de datos muestra la versión actual, la fecha de publicación y el tamaño de descarga de los mapas sin conexión.
+• La lista de mapas se actualiza al conectarte y sigue disponible sin conexión.

@@ -7,6 +7,8 @@ import java.security.MessageDigest
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.time.Clock
 import java.time.Instant
 import java.util.Locale
@@ -235,6 +237,54 @@ fun dataManagerDisplayState(installed: Boolean, metadata: DataManagerMetadataSta
 }
 
 internal class DataManagerPackageUnavailable : IOException("Package is not published")
+
+internal class BundleTargetsSource(directory: File) {
+    private val cache = File(directory, "youspeed-bundle-targets.v3.json")
+
+    fun cached(): V3BundleTargetsConfig? = runCatching {
+        require(cache.length() <= DataManagerManifestReader.MAX_BYTES)
+        decode(cache.inputStream().use { DataManagerManifestReader.readBounded(it) })
+    }.getOrNull()
+
+    fun accept(bytes: ByteArray): V3BundleTargetsConfig {
+        val config = decode(bytes)
+        runCatching {
+            val temporary = File.createTempFile("bundle-targets-", ".tmp", cache.parentFile)
+            try {
+                temporary.writeBytes(bytes)
+                Files.move(temporary.toPath(), cache.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            } finally {
+                temporary.delete()
+            }
+        }
+        return config
+    }
+
+    private fun decode(bytes: ByteArray): V3BundleTargetsConfig {
+        require(bytes.size <= DataManagerManifestReader.MAX_BYTES)
+        val config = ContractJson.decodeBundleTargets(bytes.toString(Charsets.UTF_8))
+        val countries = config.countries
+        val expectedEndpoints = countries.sumOf { if (it.mode == "regional_shards") it.regions.size else 1 }
+        require(config.format == "youspeed.v3.bundle.targets" && config.schemaVersion == 1 && config.variant == "v3" &&
+            OWNER.matches(config.githubOwner.orEmpty()) && REPO.matches(config.githubRepo.orEmpty()) &&
+            countries.isNotEmpty() && countries.map { it.countryId }.toSet().size == countries.size &&
+            countries.map { it.countryCode }.toSet().size == countries.size && countries.all { country ->
+                COUNTRY_ID.matches(country.countryId) && COUNTRY_CODE.matches(country.countryCode) &&
+                    (country.mode == "single_country" || country.mode == "regional_shards" && country.regions.isNotEmpty()) &&
+                    country.regions.all { REGION_ID.matches(it.regionId) }
+            } && config.manifestEndpoints().size == expectedEndpoints) { "Invalid bundle targets configuration" }
+        return config
+    }
+
+    companion object {
+        const val WEB_URL = "https://raw.githubusercontent.com/volzinnovation/youspeed.de/HEAD/iphone/SpeedConsumerApp/BundleTargets.top10.json"
+        private val OWNER = Regex("[A-Za-z0-9-]+")
+        private val REPO = Regex("[A-Za-z0-9_-][A-Za-z0-9._-]*")
+        private val COUNTRY_ID = Regex("[a-z0-9]+(?:-[a-z0-9]+)*")
+        private val COUNTRY_CODE = Regex("[A-Z]{3}")
+        private val REGION_ID = Regex("[a-z0-9-]+(?:/[a-z0-9-]+)*")
+    }
+}
 
 data class DataManagerInstalledRegion(
     val versionCount: Int,

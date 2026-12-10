@@ -1,5 +1,2 @@
-• Les limitations de vitesse plus basses à venir s’affichent pour vous aider à conduire plus efficacement.
-• Les panonceaux sont pris en compte. Lorsqu’une limitation ne s’applique pas, son contour est gris.
-• Tenez un carnet de trajets sur votre appareil.
-• Meilleure reconnaissance des panneaux de signalisation allemands.
-• De nombreuses autres améliorations.
+• Le gestionnaire de données affiche la version actuelle, la date de publication et la taille de téléchargement des cartes hors ligne.
+• La liste des cartes se met à jour en ligne et reste disponible hors connexion.

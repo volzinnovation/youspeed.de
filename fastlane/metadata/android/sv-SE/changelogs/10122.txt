@@ -1,0 +1,2 @@
+• Datahanteraren visar aktuell version, publiceringsdatum och nedladdningsstorlek för offlinekartor.
+• Kartlistan uppdateras online och är även tillgänglig offline.

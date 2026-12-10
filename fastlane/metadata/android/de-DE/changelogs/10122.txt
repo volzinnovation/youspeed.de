@@ -1,0 +1,2 @@
+• Der Datenmanager zeigt aktuelle Versionen, Paketdaten und Downloadgrößen für Offline-Karten.
+• Die Kartenliste wird online aktualisiert und bleibt auch offline verfügbar.

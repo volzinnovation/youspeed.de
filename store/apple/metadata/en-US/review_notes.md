@@ -1,4 +1,4 @@
-YouSpeed 1.5 (10119) provides driving assistance, optional dashcam recording and street-photo capture. Recognition, maps and advisory penalty estimates can be wrong; road signs and traffic law take precedence. No enforcement tolerance is automatically deducted.
+YouSpeed 1.5.1 (10122) provides driving assistance, optional dashcam recording and street-photo capture. Recognition, maps and advisory penalty estimates can be wrong; road signs and traffic law take precedence. No enforcement tolerance is automatically deducted.
 
 Review flow:
 1. Complete Setup while parked. Download a regional map and the relevant recognition model in Settings / Data Manager; downloads require internet. Driving then uses the installed maps offline. Precise location while using the app supports speed and map matching. There is no persistent background driving service, and camera capture stops when inactive.

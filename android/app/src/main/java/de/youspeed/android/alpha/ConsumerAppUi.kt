@@ -298,6 +298,9 @@ internal fun ConsumerApp(controller: ConsumerSessionController, reviewPrompt: Ap
     }
 
     val showingOnboarding = controller.shouldPresentOnboarding()
+    LaunchedEffect(showingOnboarding, ui.onboardingStep) {
+        if (showingOnboarding && ui.onboardingStep == 0) controller.prepareBundleTargets()
+    }
     LaunchedEffect(ui.appScreenshotState, ui.startupLogReviewState, showingOnboarding, ui.startupDataState) {
         if(ui.appScreenshotState==null && ui.startupLogReviewState==StartupLogReviewState.COMPLETE && !showingOnboarding) controller.startJournalDrivingUse()
     }

@@ -1,0 +1,2 @@
+• Databeheer toont de huidige versie, publicatiedatum en downloadgrootte van offlinekaarten.
+• De kaartenlijst wordt online bijgewerkt en blijft ook offline beschikbaar.

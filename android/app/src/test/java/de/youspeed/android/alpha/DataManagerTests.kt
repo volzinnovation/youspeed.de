@@ -151,6 +151,25 @@ class DataManagerTests {
         }
     }
 
+    @Test fun webBundleTargetsReplaceTheCachedRegionListOnlyWhenValid() {
+        val directory = java.nio.file.Files.createTempDirectory("bundle-targets").toFile()
+        try {
+            val store = BundleTargetsSource(directory)
+            val payload = """{"format":"youspeed.v3.bundle.targets","schema_version":1,"variant":"v3",
+                "max_country_pbf_bytes":1000000000,"github_owner":"volzinnovation","github_repo":"youspeed.de",
+                "countries":[{"rank":1,"country_id":"new-region","country_code":"NOR",
+                "mode":"single_country","regions":[]}]}"""
+            assertNull(store.cached())
+            assertEquals(listOf("new-region"), store.accept(payload.toByteArray()).manifestEndpoints().map { it.manifestRegion })
+            assertThrows(IllegalArgumentException::class.java) {
+                store.accept(payload.replace("\"schema_version\":1", "\"schema_version\":99").toByteArray())
+            }
+            assertEquals(listOf("new-region"), BundleTargetsSource(directory).cached()?.manifestEndpoints()?.map { it.manifestRegion })
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     @Test fun releaseIndexCacheSurvivesRestartAndRejectsOtherSourcesAndCorruption() {
         val payload = """{"format":"youspeed.v3.bundle.metadata","schema_version":1,"bundles":[
             {"id":"germany|berlin","manifest_url":"https://fixture.test/berlin_manifest.json",

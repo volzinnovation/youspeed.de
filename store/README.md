@@ -1,8 +1,8 @@
 # YouSpeed store handoff
 
-## Version 1.5 (10119)
+## Version 1.5.1 (10122)
 
-The approved release notes are in the [App Store metadata](apple/metadata/) and [Google Play metadata](android/metadata/). The [additional store captures](artwork/release-1.5/) show the upcoming speed limit, a wildlife warning next to the current limit, and the gray 30 km/h sign with its 22–06 h restriction. They were captured from the native apps with simulated driving inputs. The filenames give their intended gallery positions. On Google Play, the three captures follow the five existing feature images. The traffic-sign overview is available in the reference collection.
+The [App Store metadata](apple/metadata/) and [Google Play metadata](android/metadata/) describe the updated package details and the online map list with its offline cache. The existing [1.5 store captures](artwork/release-1.5/) show the upcoming speed limit, a wildlife warning next to the current limit, and the gray 30 km/h sign with its 22–06 h restriction. They were captured from the native apps with simulated driving inputs. The filenames give their intended gallery positions. On Google Play, the three captures follow the five existing feature images. The traffic-sign overview is available in the reference collection.
 
 ## Version 1.4 (10056)
 

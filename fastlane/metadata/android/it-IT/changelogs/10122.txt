@@ -1,0 +1,2 @@
+• Il gestore dati mostra la versione attuale, la data di pubblicazione e le dimensioni del download delle mappe offline.
+• L’elenco delle mappe si aggiorna online e rimane disponibile offline.

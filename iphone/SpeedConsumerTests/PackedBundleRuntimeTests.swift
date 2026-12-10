@@ -215,11 +215,16 @@ final class PackedBundleRuntimeTests: XCTestCase {
         ])
         defer { PackedRuntimeURLProtocol.configure([:]) }
 
-        let resolved = try await manager.resolvePublishedManifest(from: legacyURL, requestedData: JSONEncoder().encode(legacy))
+        let resolved = try await manager.resolvePublishedManifest(from: legacyURL) {
+            throw URLError(.fileDoesNotExist)
+        }
         let metadata = BundleDisplayMetadata(manifest: resolved.manifest)
         XCTAssertEqual(resolved.url, packedURL)
         XCTAssertEqual(metadata.version, packed.bundleVersion)
         XCTAssertEqual(metadata.bytes, 330)
+        let otherURL = legacyURL.deletingLastPathComponent().appendingPathComponent("other_manifest.json")
+        let fallback = try await manager.resolvePublishedManifest(from: otherURL) { try JSONEncoder().encode(legacy) }
+        XCTAssertEqual(fallback.manifest.bundleVersion, legacy.bundleVersion)
     }
 
     func testPackedCompanionGzipInstallIsAtomicAndMissingUpdateKeepsActiveGeneration() async throws {

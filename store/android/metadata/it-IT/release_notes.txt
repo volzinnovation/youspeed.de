@@ -1,5 +1,2 @@
-• Visualizza in anticipo i limiti di velocità più bassi per guidare in modo più efficiente.
-• L’app tiene conto dei pannelli integrativi. Se un limite non è in vigore, il bordo del segnale è grigio.
-• Tieni un diario dei viaggi sul dispositivo.
-• Migliore riconoscimento dei segnali stradali tedeschi.
-• Molti altri miglioramenti.
+• Il gestore dati mostra la versione attuale, la data di pubblicazione e le dimensioni del download delle mappe offline.
+• L’elenco delle mappe si aggiorna online e rimane disponibile offline.

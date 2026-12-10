@@ -1,5 +1,2 @@
-• Zobacz z wyprzedzeniem niższe ograniczenia prędkości i jedź efektywniej.
-• Aplikacja uwzględnia tabliczki uzupełniające. Gdy ograniczenie nie obowiązuje, obwódka znaku jest szara.
-• Prowadź dziennik przejazdów na swoim urządzeniu.
-• Lepsze rozpoznawanie niemieckich znaków drogowych.
-• Wiele innych ulepszeń.
+• Menedżer danych pokazuje aktualną wersję, datę wydania i rozmiar pobierania map offline.
+• Lista map aktualizuje się po połączeniu z internetem i jest dostępna także offline.
