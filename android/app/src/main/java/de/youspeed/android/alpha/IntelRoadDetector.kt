@@ -33,7 +33,7 @@ internal class IntelRoadDetector(assets: AssetManager) : AutoCloseable {
     }
 
     /** Inference and close run on the camera backend's serial worker. */
-    fun mask(source: Bitmap): IntArray {
+    fun outline(source: Bitmap): RoadMaskOutline? {
         canvas.drawBitmap(source, null, destination, paint)
         resized.getPixels(pixels, 0, WIDTH, 0, 0, WIDTH, HEIGHT)
         input.rewind()
@@ -45,10 +45,11 @@ internal class IntelRoadDetector(assets: AssetManager) : AutoCloseable {
         input.rewind()
         output.rewind()
         interpreter.run(input, output)
-        return IntArray(PIXELS) { pixel ->
+        return RoadMaskOutline.trace(WIDTH, HEIGHT) { x, y ->
+            val pixel = y * WIDTH + x
             val road = maxOf(scores[pixel + PIXELS], scores[pixel + 3 * PIXELS])
             val other = maxOf(scores[pixel], scores[pixel + 2 * PIXELS])
-            if (road > other) PREVIEW_GREEN else 0
+            road > other
         }
     }
 
@@ -62,7 +63,6 @@ internal class IntelRoadDetector(assets: AssetManager) : AutoCloseable {
         const val HEIGHT = 512
         const val BUDGET_NANOS = 200_000_000L
         private const val PIXELS = WIDTH * HEIGHT
-        private const val PREVIEW_GREEN = 0x481CC671
 
         private fun directFloats(count: Int): ByteBuffer =
             ByteBuffer.allocateDirect(count * Float.SIZE_BYTES).order(ByteOrder.nativeOrder())
@@ -78,8 +78,60 @@ internal class IntelRoadDetector(assets: AssetManager) : AutoCloseable {
 }
 
 internal data class IntelRoadPreviewFrame(
-    val bitmap: Bitmap,
+    val outline: RoadMaskOutline?,
     val geometry: LaneImageGeometry,
     val scope: Long,
     val capturedAtNanos: Long,
 )
+
+/** The sides and midpoint of the road connected to the lower camera view. */
+internal data class RoadMaskOutline(val rows: List<Row>) {
+    data class Row(val left: LanePoint, val right: LanePoint) {
+        val center get() = LanePoint((left.x + right.x) / 2, left.y)
+    }
+
+    companion object {
+        inline fun trace(width: Int, height: Int, isRoad: (Int, Int) -> Boolean): RoadMaskOutline? {
+            if (width < 2 || height < 3) return null
+            val minimumSpan = maxOf(2, width / 100)
+            val step = maxOf(1, height / 64)
+            val center = width / 2
+            val rows = mutableListOf<Row>()
+            var previous: IntRange? = null
+
+            for (y in (height - 1) downTo 0 step step) {
+                var selected: IntRange? = null
+                var bestDistance = width
+                var x = 0
+                while (x < width) {
+                    if (!isRoad(x, y)) {
+                        x++
+                        continue
+                    }
+                    val start = x
+                    do { x++ } while (x < width && isRoad(x, y))
+                    if (x - start < minimumSpan) continue
+                    if (previous != null) {
+                        if (start > previous.last || x <= previous.first) continue
+                        selected = (selected?.first ?: start) until x
+                    } else {
+                        val distance = maxOf(0, start - center, center - (x - 1))
+                        if (distance < bestDistance) {
+                            selected = start until x
+                            bestDistance = distance
+                        }
+                    }
+                }
+                if (selected == null || (previous == null && (y < height * 2 / 3 || bestDistance > width / 6))) {
+                    if (previous != null || y < height * 2 / 3) break
+                    continue
+                }
+                val rowY = y.toDouble() / (height - 1)
+                rows += Row(LanePoint(selected.first.toDouble() / width, rowY),
+                    LanePoint((selected.last + 1).toDouble() / width, rowY))
+                previous = selected
+            }
+            return rows.takeIf { it.size >= 3 }?.let(::RoadMaskOutline)
+        }
+    }
+}

@@ -957,13 +957,13 @@ internal class AndroidLiteRtTrafficSignBackend(
             return
         }
         runCatching {
-            val mask = roadDetector.value?.mask(bitmap) ?: return
+            val detector = roadDetector.value ?: return
+            val outline = detector.outline(bitmap)
             val elapsed = android.os.SystemClock.elapsedRealtimeNanos() - captured
             val withinBudget = elapsed in 0L..IntelRoadDetector.BUDGET_NANOS
             android.util.Log.d("IntelRoad", "within_budget=$withinBudget sign_ms=$signMs both_ms=${elapsed / 1e6} classifier_calls=$classifierCalls")
             if (withinBudget && !closed.get() && roadPreviewScope() == scope) {
-                val image = Bitmap.createBitmap(mask, IntelRoadDetector.WIDTH, IntelRoadDetector.HEIGHT, Bitmap.Config.ARGB_8888)
-                publishRoadPreview(IntelRoadPreviewFrame(image,
+                publishRoadPreview(IntelRoadPreviewFrame(outline,
                     LaneImageGeometry(path.rawWidth, path.rawHeight, path.rotationDegrees, path.sensorToBuffer), scope, captured))
             }
         }.onFailure { android.util.Log.w("IntelRoad", "Road mask inference failed", it) }

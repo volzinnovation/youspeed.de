@@ -4,6 +4,23 @@ import XCTest
 final class RoadBoundaryDetectorTests: XCTestCase {
     private let detector = RoadBoundaryDetector()
 
+    func testRoadOutlineUsesBottomConnectedEdgesAndTheirMidpoint() throws {
+        let outline = try XCTUnwrap(RoadMaskOutline.trace(width: 20, height: 12) { x, y in
+            if (0..<2).contains(x) { return true }  // Disconnected strip.
+            if y == 5 { return false }
+            if y == 8 { return (4..<8).contains(x) || (10..<16).contains(x) }
+            return (4..<16).contains(x)
+        })
+        XCTAssertEqual(outline.rows.count, 6)
+        for row in outline.rows {
+            XCTAssertEqual(row.left.x, 0.2, accuracy: 1e-9)
+            XCTAssertEqual(row.right.x, 0.8, accuracy: 1e-9)
+            XCTAssertEqual(row.center.x, 0.5, accuracy: 1e-9)
+            XCTAssertEqual(row.center.y, row.left.y)
+        }
+        XCTAssertNil(RoadMaskOutline.trace(width: 20, height: 12) { x, _ in x < 2 })
+    }
+
     func testTracePreservesAllDetectionFieldsAndCancellationChecks() throws {
         for kind in ["straight","curve","fork","clutter","edge"] {
             for options in [RoadBoundaryDetectionOptions(),RoadBoundaryDetectionOptions(useSearchBands:true),

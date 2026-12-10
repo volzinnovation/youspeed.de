@@ -43,7 +43,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -374,151 +373,66 @@ internal fun RecorderPreviewWorkspace(
     }
 }
 
-private fun drawIntelRoadMask(canvas: android.graphics.Canvas, mask: IntelRoadPreviewFrame, preview: LanePreviewGeometry) {
-    val topLeft = LaneOverlayGeometry.project(LanePoint(0.0, 0.0), mask.geometry, preview) ?: return
-    val topRight = LaneOverlayGeometry.project(LanePoint(1.0, 0.0), mask.geometry, preview) ?: return
-    val bottomLeft = LaneOverlayGeometry.project(LanePoint(0.0, 1.0), mask.geometry, preview) ?: return
-    val bitmap = mask.bitmap
-    val matrix = android.graphics.Matrix()
-    if (matrix.setPolyToPoly(floatArrayOf(0f, 0f, bitmap.width.toFloat(), 0f, 0f, bitmap.height.toFloat()), 0,
-            floatArrayOf(topLeft.x.toFloat(), topLeft.y.toFloat(), topRight.x.toFloat(), topRight.y.toFloat(),
-                bottomLeft.x.toFloat(), bottomLeft.y.toFloat()), 0, 3)) {
-        canvas.drawBitmap(bitmap, matrix, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
-    }
-}
-
 private object LanePreviewStyle {
     val color = Color(0xFF39FF14)
-    // The camera eye and outer sign ring are about 4–6 dp on the dashboard.
-    val strokeWidth = 5.dp
+    val strokeWidth = 2.5.dp
     val outlineWidth = 1.dp
 }
 
 @Composable
 private fun BoxScope.LanePreviewOverlay(controller: ConsumerSessionController) {
-    val snapshot = controller.laneRuntimeSnapshot
     val preview = controller.lanePreviewGeometry
+    val source = controller.lanePreviewSource
     var nowNanos by remember { mutableLongStateOf(SystemClock.elapsedRealtimeNanos()) }
     LaunchedEffect(Unit) {
         while (true) { nowNanos = SystemClock.elapsedRealtimeNanos(); delay(50) }
     }
-    // A new camera result may arrive between the 50 ms fading ticks. Use the
-    // current clock too, avoiding a one-tick false future timestamp/flicker.
-    val opacity = snapshot.opacity(maxOf(nowNanos, SystemClock.elapsedRealtimeNanos()))
-    val state = if (snapshot.state == LanePresentationState.PAUSED) LanePresentationState.PAUSED
-        else if (opacity <= 0f) LanePresentationState.UNAVAILABLE else snapshot.state
-    val label = when (state) {
-        LanePresentationState.RELIABLE -> parityText("Reliable", "Zuverlässig", "Fiable", "Betrouwbaar")
-        LanePresentationState.UNCERTAIN -> parityText("Uncertain", "Unsicher", "Incertain", "Onzeker")
-        LanePresentationState.UNAVAILABLE -> parityText("Unavailable", "Nicht verfügbar", "Indisponible", "Niet beschikbaar")
-        LanePresentationState.PAUSED -> parityText("Paused", "Pausiert", "En pause", "Gepauzeerd")
+    val now = maxOf(nowNanos, SystemClock.elapsedRealtimeNanos())
+    val frame = controller.roadPreview()?.takeIf {
+        it.outline != null && it.geometry == source?.geometry &&
+            source?.thermalPaused != true && now - it.capturedAtNanos in 0L..<750_000_000L
     }
-    val pathOverlay = controller.lanePreviewSession.overlay()
-    val pathAge = pathOverlay?.let { System.currentTimeMillis() / 1000.0 - it.capturedAtSeconds }
-    val source = controller.lanePreviewSource
-    val compatibleCalibration = controller.visualRoadCalibration?.takeIf { profile -> source != null &&
-        profile.compatible(source.geometry.uprightWidth, source.geometry.uprightHeight, source.orientationKey) }
-    val freshPath = pathOverlay?.takeIf { pathAge != null && pathAge >= 0 && pathAge < 0.75 && it.geometry == source?.geometry &&
-        it.visualCalibrationRevision == compatibleCalibration?.revision }
-    val useRoadPath = true // Camera preview has its own tracking session, independent of TSR.
-    val observedCount = if (useRoadPath) freshPath?.boundaries?.size ?: 0 else
-        if (opacity > 0f && state != LanePresentationState.PAUSED && snapshot.geometry == source?.geometry)
-            listOfNotNull(snapshot.estimate?.left, snapshot.estimate?.right).size else 0
-    val presentation = controller.lanePresentationDecision(source, observedCount,
-        useRoadPath && freshPath == null, maxOf(nowNanos, SystemClock.elapsedRealtimeNanos()))
+    val count = if (frame == null || preview == null) 0 else 2
+    val presentation = controller.lanePresentationDecision(source, count, count == 0, now)
     Canvas(Modifier.fillMaxSize().testTag("detected-lanes-overlay")) {
-        controller.onLanePresentationPainted(presentation, source, observedCount)
-        val mask = controller.roadPreview()
-        if (mask != null && preview != null && source?.geometry == mask.geometry &&
-            SystemClock.elapsedRealtimeNanos() - mask.capturedAtNanos in 0L..<750_000_000L &&
-            state != LanePresentationState.PAUSED) {
-            drawIntelRoadMask(drawContext.canvas.nativeCanvas, mask, preview)
-        }
-        if (presentation.mode == LanePreviewPresentationMode.HIDDEN || preview == null || source == null) return@Canvas
-        val strokeWidth = LanePreviewStyle.strokeWidth.toPx()
-        val outlineWidth = LanePreviewStyle.outlineWidth.toPx()
-        fun drawBoundary(points: List<LanePoint>, opacity: Float, geometry: LaneImageGeometry) {
-            val outline = Path().apply {
-                var last: LanePoint? = null
-                for (curve in LaneBoundaryBezier.fit(points)) {
-                    val projected = listOf(curve.start, curve.control1, curve.control2, curve.end)
-                        .map { LaneOverlayGeometry.project(it, geometry, preview) }
-                    if (projected.any { it == null }) { last = null; continue }
-                    val (start, c1, c2, end) = projected.map { requireNotNull(it) }
-                    if (last != curve.start) moveTo(start.x.toFloat(), start.y.toFloat())
-                    cubicTo(c1.x.toFloat(), c1.y.toFloat(), c2.x.toFloat(), c2.y.toFloat(), end.x.toFloat(), end.y.toFloat())
-                    last = curve.end
-                }
-            }
-            val halo = Color.Black.copy(alpha = opacity * 0.8f)
-            val color = LanePreviewStyle.color.copy(alpha = opacity)
-            drawPath(outline, halo, style = Stroke(width = strokeWidth + outlineWidth * 2,
-                cap = StrokeCap.Round, join = StrokeJoin.Round))
-            drawPath(outline, color, style = Stroke(width = strokeWidth,
-                cap = StrokeCap.Round, join = StrokeJoin.Round))
-        }
-        if (presentation.mode == LanePreviewPresentationMode.CALIBRATION_REFERENCE) {
-            presentation.referenceLines.forEach { line ->
-                val points = line.mapNotNull { LaneOverlayGeometry.project(it, source.geometry, preview) }
-                if (points.size == 2) {
-                    val guide = Path().apply { moveTo(points[0].x.toFloat(), points[0].y.toFloat())
-                        lineTo(points[1].x.toFloat(), points[1].y.toFloat()) }
-                    drawPath(guide, LanePreviewStyle.color.copy(alpha = presentation.referenceOpacity),
-                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round,
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(14.dp.toPx(), 10.dp.toPx()))))
-                }
-            }
-            return@Canvas
-        }
-        if (useRoadPath && freshPath != null) {
-            // At the observed ~2 Hz cadence, fading at 300 ms makes every valid
-            // update pulse. Keep it bright through a normal interval; expiry stays 750 ms.
-            val fade = if (pathAge!! <= 0.6) 1f else ((0.75-pathAge)/0.15).toFloat()
-            freshPath.boundaries.forEach { boundary ->
-                // Keep visible paint separate from the fitted border; never bridge a dashed gap.
-                val segments = boundary.observedSegments.ifEmpty { listOf(boundary.points) }
-                segments.filter { it.size >= 2 }.forEach { drawBoundary(it, fade, freshPath.geometry) }
-            }
-            return@Canvas
-        }
-        if (useRoadPath) return@Canvas
-        val geometry = snapshot.geometry ?: return@Canvas
-        val estimate = snapshot.estimate ?: return@Canvas
-        val destination = preview
-        if (opacity <= 0f || state == LanePresentationState.PAUSED) return@Canvas
-        fun points(boundary: LaneBoundary?): List<LanePoint> = boundary?.points?.mapNotNull {
-            LaneOverlayGeometry.project(it, geometry, destination)
-        }.orEmpty()
-        fun path(points: List<LanePoint>): Path = Path().apply {
-            points.forEachIndexed { index, point ->
-                if (index == 0) moveTo(point.x.toFloat(), point.y.toFloat()) else lineTo(point.x.toFloat(), point.y.toFloat())
+        controller.onLanePresentationPainted(presentation, source, count)
+        val current = frame ?: return@Canvas
+        val destination = preview ?: return@Canvas
+        val rows = current.outline?.rows ?: return@Canvas
+        if (presentation.mode != LanePreviewPresentationMode.OBSERVED) return@Canvas
+
+        fun Path.add(point: (RoadMaskOutline.Row) -> LanePoint) {
+            for ((index, row) in rows.withIndex()) {
+                val p = LaneOverlayGeometry.project(point(row), current.geometry, destination) ?: break
+                if (index == 0) moveTo(p.x.toFloat(), p.y.toFloat()) else lineTo(p.x.toFloat(), p.y.toFloat())
             }
         }
-        val left = points(estimate.left)
-        val right = points(estimate.right)
-        val color = LanePreviewStyle.color
-        val corridor = estimate.corridorPoints.mapNotNull { LaneOverlayGeometry.project(it, geometry, destination) }
-        if (corridor.size >= 4) {
-            val area = path(corridor).apply { close() }
-            drawPath(area, color.copy(alpha = opacity * 0.10f))
+        val edges = Path().apply {
+            add(RoadMaskOutline.Row::left)
+            add(RoadMaskOutline.Row::right)
         }
-        listOf(left to estimate.left, right to estimate.right).forEach { (points, boundary) ->
-            if (points.size >= 2 && boundary != null) drawBoundary(boundary.points, opacity, geometry)
+        val center = Path().apply { add(RoadMaskOutline.Row::center) }
+        val width = LanePreviewStyle.strokeWidth.toPx()
+        val halo = width + 2 * LanePreviewStyle.outlineWidth.toPx()
+        val dashed = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))
+        val fade = ((750_000_000L - (now - current.capturedAtNanos)) / 150_000_000.0).coerceIn(0.0, 1.0).toFloat()
+        fun paint(path: Path, dash: PathEffect? = null) {
+            drawPath(path, Color.Black.copy(alpha = 0.8f * fade),
+                style = Stroke(width = halo, cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = dash))
+            drawPath(path, LanePreviewStyle.color.copy(alpha = fade),
+                style = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = dash))
         }
-        if (left.size >= 2 || right.size >= 2) controller.onLaneOverlayPainted(snapshot)
+        paint(edges)
+        paint(center, dashed)
     }
-    Text(parityText("Detected lanes", "Erkannte Fahrspuren", "Voies détectées", "Gedetecteerde rijstroken") + ": " +
-        when (presentation.mode) {
-            LanePreviewPresentationMode.CALIBRATION_REFERENCE -> parityText("Calibration reference", "Kalibrierungsreferenz", "Repère de calibration", "Kalibratiereferentie")
-            LanePreviewPresentationMode.OBSERVED -> if (useRoadPath) parityText("Experimental", "Experimentell", "Expérimental", "Experimenteel") + " ($observedCount)" else label
-            LanePreviewPresentationMode.HIDDEN -> if (presentation.reason in listOf("thermal_paused", "activity_paused"))
-                parityText("Paused", "Pausiert", "En pause", "Gepauzeerd") else
-                parityText("Unavailable", "Nicht verfügbar", "Indisponible", "Niet beschikbaar")
-        },
-        modifier = Modifier.align(Alignment.BottomStart).padding(10.dp)
+    if (presentation.mode != LanePreviewPresentationMode.OBSERVED) {
+        val text = if (presentation.reason in listOf("thermal_paused", "activity_paused"))
+            parityText("Paused", "Pausiert", "En pause", "Gepauzeerd")
+        else parityText("Unavailable", "Nicht verfügbar", "Indisponible", "Niet beschikbaar")
+        Text(text, modifier = Modifier.align(Alignment.BottomStart).padding(10.dp)
             .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(8.dp)).padding(6.dp)
-            .testTag("detected-lanes-state"),
-        color = Color.White, style = MaterialTheme.typography.labelSmall)
+            .testTag("detected-lanes-state"), color = Color.White, style = MaterialTheme.typography.labelSmall)
+    }
 }
 
 @Composable

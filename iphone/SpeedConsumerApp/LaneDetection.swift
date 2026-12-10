@@ -6,6 +6,61 @@ struct LanePoint: Equatable, Sendable {
     let y: Double
 }
 
+/// The sides and midpoint of the road connected to the lower camera view.
+struct RoadMaskOutline: Equatable, Sendable {
+    struct Row: Equatable, Sendable {
+        let left: LanePoint
+        let right: LanePoint
+        var center: LanePoint { LanePoint(x: (left.x + right.x) / 2, y: left.y) }
+    }
+
+    let rows: [Row]
+
+    static func trace(width: Int, height: Int, isRoad: (Int, Int) -> Bool) -> Self? {
+        guard width >= 2, height >= 3 else { return nil }
+        let minimumSpan = max(2, width / 100)
+        let step = max(1, height / 64)
+        let center = width / 2
+        var previous: Range<Int>?
+        var rows: [Row] = []
+
+        for y in stride(from: height - 1, through: 0, by: -step) {
+            var selected: Range<Int>?
+            var bestDistance = width
+            var x = 0
+            while x < width {
+                guard isRoad(x, y) else { x += 1; continue }
+                let start = x
+                repeat { x += 1 } while x < width && isRoad(x, y)
+                let span = start..<x
+                guard span.count >= minimumSpan else { continue }
+                if let previous {
+                    guard span.overlaps(previous) else { continue }
+                    // Gaps caused by markings or vehicles may split the connected road row.
+                    selected = (selected?.lowerBound ?? start)..<x
+                } else {
+                    let distance = max(0, max(start - center, center - (x - 1)))
+                    if distance < bestDistance {
+                        selected = span
+                        bestDistance = distance
+                    }
+                }
+            }
+
+            guard let span = selected, previous != nil || (y >= height * 2 / 3 && bestDistance <= width / 6) else {
+                if previous != nil || y < height * 2 / 3 { break }
+                continue
+            }
+            let rowY = Double(y) / Double(height - 1)
+            rows.append(Row(left: LanePoint(x: Double(span.lowerBound) / Double(width), y: rowY),
+                            right: LanePoint(x: Double(span.upperBound) / Double(width), y: rowY)))
+            previous = span
+        }
+        guard rows.count >= 3 else { return nil }
+        return Self(rows: rows)
+    }
+}
+
 struct LaneBoundary: Equatable, Sendable {
     let points: [LanePoint]
     let confidence: Double

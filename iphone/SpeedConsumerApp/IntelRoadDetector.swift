@@ -30,7 +30,7 @@ final class IntelRoadDetector {
     }
 
     /// Call on the same serial executor for every frame because the input buffer is reused.
-    func mask(in source: CIImage, orientation: CGImagePropertyOrientation) throws -> Data {
+    func outline(in source: CIImage, orientation: CGImagePropertyOrientation) throws -> RoadMaskOutline? {
         let upright = source.oriented(orientation)
         let extent = upright.extent
         guard extent.width > 0, extent.height > 0 else { throw DetectorError.invalidInput }
@@ -46,50 +46,20 @@ final class IntelRoadDetector {
         return margin.withUnsafeBufferPointer(ofType: Float.self) { marginBuffer in
             let rowStride = margin.strides[2].intValue
             let columnStride = margin.strides[3].intValue
-            var mask = Data(count: Self.width * Self.height)
-            mask.withUnsafeMutableBytes { (bytes: UnsafeMutableRawBufferPointer) in
-                for row in 0..<Self.height {
-                    for column in 0..<Self.width {
-                        bytes[row * Self.width + column] =
-                            marginBuffer[row * rowStride + column * columnStride] > 0 ? 255 : 0
-                    }
-                }
+            return RoadMaskOutline.trace(width: Self.width, height: Self.height) { x, y in
+                marginBuffer[y * rowStride + x * columnStride] > 0
             }
-            return mask
         }
     }
 
     private enum DetectorError: Error { case missingModel, invalidInput, invalidOutput }
 }
 
-
 struct IntelRoadPreviewFrame {
-    let image: CGImage
+    let outline: RoadMaskOutline?
     let captureSessionID: String
     let captureHostSeconds: Double
     let rawWidth: Int
     let rawHeight: Int
     let rotationDegrees: Int
-
-    static func tintedImage(mask: Data) -> CGImage? {
-        let width = IntelRoadDetector.width, height = IntelRoadDetector.height
-        guard mask.count == width * height else { return nil }
-        var rgba = Data(count: width * height * 4)
-        rgba.withUnsafeMutableBytes { (output: UnsafeMutableRawBufferPointer) in
-            mask.withUnsafeBytes { (input: UnsafeRawBufferPointer) in
-                for index in 0..<input.count where input[index] != 0 {
-                    let offset = index * 4
-                    output[offset] = 8
-                    output[offset + 1] = 56
-                    output[offset + 2] = 32
-                    output[offset + 3] = 72
-                }
-            }
-        }
-        guard let provider = CGDataProvider(data: rgba as CFData) else { return nil }
-        return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
-            bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
-            provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
-    }
 }

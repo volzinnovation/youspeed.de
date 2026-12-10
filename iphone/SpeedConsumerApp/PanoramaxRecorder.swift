@@ -2211,24 +2211,21 @@ typealias PanoramaxRecorder = DriveCaptureCoordinator
 @MainActor
 private enum LanePreviewStyle {
     static let color = UIColor(red: 57 / 255.0, green: 1, blue: 20 / 255.0, alpha: 1)
-    // The camera eye and outer sign ring are about 4–6 points on the dashboard.
-    static let strokeWidth: CGFloat = 5
+    static let strokeWidth: CGFloat = 2.5
     static let outlineWidth: CGFloat = 1
+    static let dashPattern: [NSNumber] = [8, 6]
 }
 
 struct DriveCameraPreview: UIViewRepresentable {
     let session: AVCaptureSession
     var orientation: ScreenOrientation = .portrait
     var laneRuntime: LaneDetectionRuntime? = nil
-    var roadPathSession: RoadPathSession? = nil
     var roadMaskSession: RoadPathSession? = nil
     var calibrationStore: VisualRoadCalibrationStore? = nil
     var sourceGeometryProvider: (() -> LanePreviewSourceGeometry?)? = nil
     var activityAllowedProvider: (() -> Bool)? = nil
-    var contextAvailableProvider: (() -> Bool)? = nil
     var onLanePresentation: ((LanePreviewPresentationDiagnostic) -> Void)? = nil
     var showDetectedLanes = false
-    var legacyLanesAllowed = false
     var previewVisible = false
 
     func makeUIView(context: Context) -> PreviewView {
@@ -2237,8 +2234,8 @@ struct DriveCameraPreview: UIViewRepresentable {
         view.videoPreviewLayer.session = session
         view.videoPreviewLayer.videoGravity = .resizeAspectFill
         view.setLanePresentation(calibrationStore: calibrationStore, source: sourceGeometryProvider,
-            active: activityAllowedProvider, context: contextAvailableProvider, diagnostic: onLanePresentation)
-        view.setLanePreview(runtime: laneRuntime, pathSession: roadPathSession, maskSession: roadMaskSession, enabled: showDetectedLanes, visible: previewVisible, legacyAllowed: legacyLanesAllowed)
+            active: activityAllowedProvider, diagnostic: onLanePresentation)
+        view.setLanePreview(runtime: laneRuntime, maskSession: roadMaskSession, enabled: showDetectedLanes, visible: previewVisible)
         view.updateVideoRotation()
         return view
     }
@@ -2249,30 +2246,26 @@ struct DriveCameraPreview: UIViewRepresentable {
             uiView.videoPreviewLayer.session = session
         }
         uiView.setLanePresentation(calibrationStore: calibrationStore, source: sourceGeometryProvider,
-            active: activityAllowedProvider, context: contextAvailableProvider, diagnostic: onLanePresentation)
-        uiView.setLanePreview(runtime: laneRuntime, pathSession: roadPathSession, maskSession: roadMaskSession, enabled: showDetectedLanes, visible: previewVisible, legacyAllowed: legacyLanesAllowed)
+            active: activityAllowedProvider, diagnostic: onLanePresentation)
+        uiView.setLanePreview(runtime: laneRuntime, maskSession: roadMaskSession, enabled: showDetectedLanes, visible: previewVisible)
         uiView.updateVideoRotation()
     }
 
     static func dismantleUIView(_ uiView: PreviewView, coordinator: Void) {
-        uiView.setLanePreview(runtime: nil, pathSession: nil, enabled: false, visible: false)
-        uiView.setLanePresentation(calibrationStore: nil, source: nil, active: nil, context: nil, diagnostic: nil)
+        uiView.setLanePreview(runtime: nil, maskSession: nil, enabled: false, visible: false)
+        uiView.setLanePresentation(calibrationStore: nil, source: nil, active: nil, diagnostic: nil)
         uiView.videoPreviewLayer.session = nil
     }
 
     final class PreviewView: UIView {
         var orientation: ScreenOrientation = .portrait
         private var laneRuntime: LaneDetectionRuntime?
-        private var roadPathSession: RoadPathSession?
         private var roadMaskSession: RoadPathSession?
-        private let roadMaskLayer = CALayer()
         private var calibrationStore: VisualRoadCalibrationStore?
         private var sourceGeometryProvider: (() -> LanePreviewSourceGeometry?)?
         private var activityAllowedProvider: (() -> Bool)?
-        private var contextAvailableProvider: (() -> Bool)?
         private var onLanePresentation: ((LanePreviewPresentationDiagnostic) -> Void)?
         private var lanesEnabled = false
-        private var legacyLanesAllowed = false
         private var previewVisible = false
         #if DEBUG
         var testIsLanePreviewVisible: Bool { lanesEnabled && testIsCameraPreviewVisible }
@@ -2286,42 +2279,29 @@ struct DriveCameraPreview: UIViewRepresentable {
             return window.bounds.intersects(convert(bounds,to:window))
         }
         #endif
-        private let laneOutline = CAShapeLayer()
-        private let laneLines = CAShapeLayer()
-        private let laneFill = CAShapeLayer()
-        private let calibrationReferenceLines = CAShapeLayer()
-        private let referenceHysteresis = LaneReferenceHysteresis()
+        private let roadEdgeHalo = CAShapeLayer()
+        private let roadEdges = CAShapeLayer()
+        private let roadCenterHalo = CAShapeLayer()
+        private let roadCenter = CAShapeLayer()
         private let laneStatus = UILabel()
         private var laneTimer: Timer?
-        private let legacyPresentationGate = RoadBoundaryPresentationGate()
-        private var legacyPresentationKey: String?
-        private var legacyPresentedFrameID: UInt64?
-        private var legacyVisibleIndices: [Int] = []
 
         override init(frame: CGRect) {
             super.init(frame: frame)
-            laneLines.fillColor = UIColor.clear.cgColor
-            laneLines.strokeColor = LanePreviewStyle.color.cgColor
-            laneLines.lineWidth = LanePreviewStyle.strokeWidth
-            laneLines.lineJoin = .round
-            laneLines.lineCap = .round
-            laneOutline.fillColor = UIColor.clear.cgColor
-            laneOutline.strokeColor = UIColor.black.withAlphaComponent(0.8).cgColor
-            laneOutline.lineWidth = LanePreviewStyle.strokeWidth + LanePreviewStyle.outlineWidth * 2
-            laneOutline.lineJoin = .round
-            laneOutline.lineCap = .round
-            calibrationReferenceLines.fillColor = UIColor.clear.cgColor
-            calibrationReferenceLines.strokeColor = LanePreviewStyle.color.cgColor
-            calibrationReferenceLines.lineWidth = LanePreviewStyle.strokeWidth
-            calibrationReferenceLines.lineDashPattern = [14,10]
-            calibrationReferenceLines.lineDashPattern = [14, 10]
-            calibrationReferenceLines.lineCap = .round
-            calibrationReferenceLines.opacity = 0.28
-            layer.addSublayer(roadMaskLayer)
-            layer.addSublayer(calibrationReferenceLines)
-            layer.addSublayer(laneFill)
-            layer.addSublayer(laneOutline)
-            layer.addSublayer(laneLines)
+            for marker in [roadEdgeHalo, roadCenterHalo, roadEdges, roadCenter] {
+                marker.fillColor = UIColor.clear.cgColor
+                marker.strokeColor = LanePreviewStyle.color.cgColor
+                marker.lineWidth = LanePreviewStyle.strokeWidth
+                marker.lineJoin = .round
+                marker.lineCap = .round
+                layer.addSublayer(marker)
+            }
+            for halo in [roadEdgeHalo, roadCenterHalo] {
+                halo.strokeColor = UIColor.black.withAlphaComponent(0.8).cgColor
+                halo.lineWidth = LanePreviewStyle.strokeWidth + 2 * LanePreviewStyle.outlineWidth
+            }
+            roadCenter.lineDashPattern = LanePreviewStyle.dashPattern
+            roadCenterHalo.lineDashPattern = LanePreviewStyle.dashPattern
             laneStatus.font = .preferredFont(forTextStyle: .caption2)
             laneStatus.textColor = .white
             laneStatus.backgroundColor = UIColor.black.withAlphaComponent(0.65)
@@ -2335,22 +2315,17 @@ struct DriveCameraPreview: UIViewRepresentable {
         required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
         func setLanePresentation(calibrationStore: VisualRoadCalibrationStore?, source: (() -> LanePreviewSourceGeometry?)?,
-                                 active: (() -> Bool)?, context: (() -> Bool)?,
-                                 diagnostic: ((LanePreviewPresentationDiagnostic) -> Void)?) {
+                                 active: (() -> Bool)?, diagnostic: ((LanePreviewPresentationDiagnostic) -> Void)?) {
             self.calibrationStore = calibrationStore; sourceGeometryProvider = source
-            activityAllowedProvider = active; contextAvailableProvider = context; onLanePresentation = diagnostic
+            activityAllowedProvider = active; onLanePresentation = diagnostic
         }
 
-        func setLanePreview(runtime: LaneDetectionRuntime?, pathSession: RoadPathSession?,
-                            maskSession: RoadPathSession? = nil, enabled: Bool, visible: Bool, legacyAllowed: Bool = false) {
+        func setLanePreview(runtime: LaneDetectionRuntime?, maskSession: RoadPathSession?, enabled: Bool, visible: Bool) {
             if laneRuntime !== runtime { laneRuntime?.setPreview(visible: false, rotation: 90) }
             laneRuntime = runtime
-            roadPathSession = pathSession
             if roadMaskSession !== maskSession { roadMaskSession?.setRoadMaskPreviewEnabled(false) }
             roadMaskSession = maskSession
             lanesEnabled = enabled
-            if legacyLanesAllowed != legacyAllowed { resetLegacyPresentation() }
-            legacyLanesAllowed = legacyAllowed
             previewVisible = visible
             updateLaneActivity()
         }
@@ -2366,188 +2341,73 @@ struct DriveCameraPreview: UIViewRepresentable {
                 RunLoop.main.add(timer, forMode: .common)
                 laneTimer = timer
             } else if !visible {
-                resetLegacyPresentation()
                 laneTimer?.invalidate()
                 laneTimer = nil
             }
             drawLanes()
         }
 
-        private func showLaneCurves(lines: UIBezierPath, opacity: Float) {
-            laneLines.path = lines.cgPath
-            laneOutline.path = lines.cgPath
-            for marker in [laneLines, laneOutline] { marker.opacity = opacity }
-        }
-
-        private func appendSmoothBoundary(_ points: [LanePoint], to path: UIBezierPath,
-                                          project: (LanePoint) -> CGPoint) {
-            var last: LanePoint?
-            for curve in LaneBoundaryBezier.fit(points) {
-                if last != curve.start { path.move(to: project(curve.start)) }
-                path.addCurve(to: project(curve.end), controlPoint1: project(curve.control1), controlPoint2: project(curve.control2))
-                last = curve.end
-            }
-        }
-
-        private func resetLegacyPresentation() {
-            legacyPresentationGate.reset(); legacyPresentationKey = nil
-            legacyPresentedFrameID = nil; legacyVisibleIndices = []
-        }
-
-        private func matureLegacyBoundaries(_ frame: LaneOverlayFrame, source: LanePreviewSourceGeometry,
-                                            calibrationRevision: String?) -> [LaneBoundary] {
-            let key = "\(source.geometryKey):\(frame.generation):\(calibrationRevision ?? "none")"
-            if legacyPresentationKey != key {
-                resetLegacyPresentation(); legacyPresentationKey = key
-            }
-            let boundaries = [frame.estimate.left, frame.estimate.right].compactMap { $0 }
-            if legacyPresentedFrameID != frame.frameID {
-                let evidence = boundaries.map { RoadBoundaryEvidence(points: $0.points,
-                    confidence: $0.confidence, cue: .paint, supportRows: $0.points.count) }
-                let snapshot = legacyPresentationGate.update(boundaries: evidence,
-                    exposureSeconds: frame.estimate.timestampSeconds, key: key)
-                legacyVisibleIndices = snapshot.visibleBoundaryIndices
-                legacyPresentedFrameID = frame.frameID
-            }
-            return legacyVisibleIndices.compactMap { boundaries.indices.contains($0) ? boundaries[$0] : nil }
-        }
-
-        private func drawRoadMask(source: LanePreviewSourceGeometry?) {
-            guard let source, let frame = roadMaskSession?.roadMaskOverlay(),
+        private func drawRoadOutline(source: LanePreviewSourceGeometry) -> Bool {
+            guard let frame = roadMaskSession?.roadMaskOverlay(), let outline = frame.outline,
                   frame.captureSessionID == source.captureSessionID,
                   frame.rawWidth == source.rawWidth, frame.rawHeight == source.rawHeight,
-                  frame.rotationDegrees == source.rotationDegrees else {
-                roadMaskLayer.contents = nil
-                return
-            }
+                  frame.rotationDegrees == source.rotationDegrees else { return false }
             let age = CMTimeGetSeconds(CMClockGetTime(CMClockGetHostTimeClock())) - frame.captureHostSeconds
-            guard (0..<0.75).contains(age) else {
-                roadMaskLayer.contents = nil
-                return
-            }
-            func project(_ x: Double, _ y: Double) -> CGPoint {
+            guard (0..<0.75).contains(age) else { return false }
+
+            func project(_ point: LanePoint) -> CGPoint {
                 videoPreviewLayer.layerPointConverted(fromCaptureDevicePoint:
-                    LaneOverlayPolicy.capturePoint(LanePoint(x: x, y: y), rotation: source.rotationDegrees))
+                    LaneOverlayPolicy.capturePoint(point, rotation: source.rotationDegrees))
             }
-            let topLeft = project(0, 0), bottomRight = project(1, 1)
-            roadMaskLayer.frame = CGRect(x: min(topLeft.x, bottomRight.x), y: min(topLeft.y, bottomRight.y),
-                width: abs(bottomRight.x - topLeft.x), height: abs(bottomRight.y - topLeft.y))
-            roadMaskLayer.contents = frame.image
+            func add(_ point: (RoadMaskOutline.Row) -> LanePoint, to path: CGMutablePath) {
+                for (index, row) in outline.rows.enumerated() {
+                    let target = project(point(row))
+                    if index == 0 { path.move(to: target) } else { path.addLine(to: target) }
+                }
+            }
+            let edges = CGMutablePath()
+            add(\.left, to: edges)
+            add(\.right, to: edges)
+            let center = CGMutablePath()
+            add(\.center, to: center)
+            let opacity = Float(age <= 0.6 ? 1 : (0.75 - age) / 0.15)
+            for marker in [roadEdgeHalo, roadEdges] { marker.path = edges; marker.opacity = opacity }
+            for marker in [roadCenterHalo, roadCenter] { marker.path = center; marker.opacity = opacity }
+            return true
         }
 
         private func drawLanes() {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             defer { CATransaction.commit() }
-            for shape in [laneLines, laneOutline, laneFill, calibrationReferenceLines] { shape.path = nil }
+            for marker in [roadEdgeHalo, roadEdges, roadCenterHalo, roadCenter] { marker.path = nil }
             laneStatus.isHidden = true
             accessibilityValue = nil
-            let source = sourceGeometryProvider?(), profile = calibrationStore?.snapshot()
-            let now = ProcessInfo.processInfo.systemUptime, utc = Date().timeIntervalSince1970
-            let rotation = Int(videoPreviewLayer.connection?.videoRotationAngle ?? 90)
+            let visible = previewVisible && window != nil
+            let source = sourceGeometryProvider?()
             let thermal = ProcessInfo.processInfo.thermalState
             let thermalPaused = thermal == .serious || thermal == .critical
             let active = activityAllowedProvider?() == true && UIApplication.shared.applicationState == .active
                 && videoPreviewLayer.session?.isRunning == true && videoPreviewLayer.connection?.isEnabled == true
-            let visible = previewVisible && window != nil
-            let compatibleProfile = source.flatMap { source in profile.flatMap {
-                $0.compatible(width: source.imageWidth, height: source.imageHeight, orientationKey: source.orientationKey) ? $0 : nil
-            } }
-            let path = roadPathSession?.overlay()
-            let pathAge = path.map { utc - $0.capturedAtSeconds }
-            let validPath = path.flatMap { path -> RoadPathLiveOverlay? in
-                guard let source, path.captureSessionID == source.captureSessionID,
-                      path.rawWidth == source.rawWidth, path.rawHeight == source.rawHeight,
-                      path.rotationDegrees == source.rotationDegrees, path.orientationKey == source.orientationKey,
-                      path.visualCalibrationRevision == compatibleProfile?.revision,
-                      let pathAge, pathAge >= 0, pathAge < 0.75 else { return nil }
-                return path
+            let rotation = Int(videoPreviewLayer.connection?.videoRotationAngle ?? 90)
+            let drawn: Bool
+            if lanesEnabled, visible, active, !thermalPaused, let source, source.rotationDegrees == rotation {
+                drawn = drawRoadOutline(source: source)
+            } else {
+                drawn = false
             }
-            let legacy = laneRuntime?.snapshot()
-            let legacyFrame = legacy?.frame.flatMap { frame -> LaneOverlayFrame? in
-                guard LanePreviewPresentationPolicy.legacyFrameIsCurrent(capturedAtSeconds: frame.estimate.timestampSeconds,
-                    nowSeconds: LaneDetectionRuntime.now(), state: legacy?.state ?? "paused", legacyAllowed: legacyLanesAllowed),
-                      let source, frame.sessionID == source.captureSessionID, frame.rotation == source.rotationDegrees,
-                      frame.sourceWidth == source.rawWidth, frame.sourceHeight == source.rawHeight else { return nil }
-                return frame
-            }
-            let runnable = lanesEnabled && visible && active && !thermalPaused
-            drawRoadMask(source: runnable && source?.rotationDegrees == rotation ? source : nil)
-            if !runnable { resetLegacyPresentation() }
-            let legacyBoundaries: [LaneBoundary]
-            if runnable, validPath?.boundaries.isEmpty != false, let source, let legacyFrame {
-                legacyBoundaries = matureLegacyBoundaries(legacyFrame, source: source, calibrationRevision: compatibleProfile?.revision)
-            } else { legacyBoundaries = [] }
-            let count = validPath?.boundaries.isEmpty == false ? validPath!.boundaries.count : legacyBoundaries.count
-            let rawDecision = LanePreviewPresentationPolicy.decide(enabled: lanesEnabled, visible: visible,
-                active: active, thermalPaused: thermalPaused, previewRotation: rotation, source: source,
-                calibration: profile, matureBoundaryCount: count, contextAvailable: contextAvailableProvider?() ?? false,
-                staleObservedBoundary: pathAge.map { $0 >= 0.75 || $0 < 0 } ?? false, nowUptime: now)
-            let decision = referenceHysteresis.apply(rawDecision,
-                scope:"\(source?.geometryKey ?? "none"):\(profile?.revision ?? "none")", now:ProcessInfo.processInfo.systemUptime)
+            let decision = LanePreviewPresentationPolicy.decide(enabled: lanesEnabled, visible: visible, active: active,
+                thermalPaused: thermalPaused, previewRotation: rotation, source: source, calibration: nil,
+                matureBoundaryCount: drawn ? 2 : 0, contextAvailable: true, staleObservedBoundary: false,
+                nowUptime: ProcessInfo.processInfo.systemUptime)
             onLanePresentation?(LanePreviewPresentationDiagnostic(decision: decision, source: source,
-                calibration: profile, matureBoundaryCount: count))
-            switch decision.mode {
-            case .hidden:
-                guard lanesEnabled && visible else { return }
-                let paused = decision.reason == "thermal_paused" || decision.reason == "activity_paused"
-                laneStatus.text = "  " + NSLocalizedString(paused ? "drive_recorder.lanes.paused" : "drive_recorder.lanes.unavailable", comment: "") + "  "
-            case .calibrationReference:
-                guard let source else { return }
-                let lines = UIBezierPath()
-                for guide in decision.referenceLines {
-                    guard guide.count == 2 else { continue }
-                    let first = LaneOverlayPolicy.capturePoint(guide[0], rotation: source.rotationDegrees)
-                    let second = LaneOverlayPolicy.capturePoint(guide[1], rotation: source.rotationDegrees)
-                    lines.move(to: videoPreviewLayer.layerPointConverted(fromCaptureDevicePoint: first))
-                    lines.addLine(to: videoPreviewLayer.layerPointConverted(fromCaptureDevicePoint: second))
-                }
-                // A distinct layer guarantees no observed-point dots, fill or horizon can leak into the reference.
-                calibrationReferenceLines.path = lines.cgPath
-                calibrationReferenceLines.opacity = Float(decision.referenceOpacity)
-                laneStatus.text = "  " + NSLocalizedString("drive_recorder.lanes.reference", comment: "") + "  "
-            case .observed:
-                let lines = UIBezierPath()
-                if let path = validPath, !path.boundaries.isEmpty {
-                    for boundary in path.boundaries {
-                        // Paint support is separate from the fitted model: never bridge a dashed gap.
-                        let segments = boundary.observedSegments.isEmpty ? [boundary.points] : boundary.observedSegments
-                        for segment in segments where segment.count >= 2 {
-                            appendSmoothBoundary(segment, to: lines) { p in
-                                videoPreviewLayer.layerPointConverted(fromCaptureDevicePoint: LaneOverlayPolicy.capturePoint(p, rotation: path.rotationDegrees))
-                            }
-                        }
-                    }
-                    let age = max(0, utc - path.capturedAtSeconds)
-                    showLaneCurves(lines: lines, opacity: Float(age <= 0.6 ? 1 : (0.75-age)/0.15))
-                } else if let frame = legacyFrame {
-                    for boundary in legacyBoundaries {
-                        appendSmoothBoundary(boundary.points, to: lines) {
-                            videoPreviewLayer.layerPointConverted(fromCaptureDevicePoint: frame.capturePoint($0))
-                        }
-                    }
-                    showLaneCurves(lines: lines,
-                        opacity: Float(LaneOverlayPolicy.opacity(capturedAt: frame.estimate.timestampSeconds, now: LaneDetectionRuntime.now())))
-                    // The legacy corridor fill is eligible only when both current edges matured.
-                    if legacyBoundaries.count == 2, let first = frame.estimate.corridorPoints.first {
-                        let fill = UIBezierPath()
-                        func converted(_ p: LanePoint) -> CGPoint {
-                            videoPreviewLayer.layerPointConverted(fromCaptureDevicePoint: frame.capturePoint(p))
-                        }
-                        fill.move(to: converted(first))
-                        frame.estimate.corridorPoints.dropFirst().forEach { fill.addLine(to: converted($0)) }
-                        fill.close()
-                        laneFill.fillColor = LanePreviewStyle.color.withAlphaComponent(0.10).cgColor
-                        laneFill.opacity = Float(LaneOverlayPolicy.opacity(capturedAt: frame.estimate.timestampSeconds,
-                            now: LaneDetectionRuntime.now()) * (legacyBoundaries.map(\.confidence).min() ?? 0))
-                        laneFill.path = fill.cgPath
-                    }
-                }
-                laneStatus.text = "  " + String(format: NSLocalizedString("drive_recorder.lanes.status", comment: ""),
-                    NSLocalizedString("drive_recorder.lanes.experimental", comment: "")) + " (\(count))  "
-            }
+                calibration: calibrationStore?.snapshot(), matureBoundaryCount: drawn ? 2 : 0))
+            guard lanesEnabled, visible, !drawn else { return }
+            let key = thermalPaused || !active ? "drive_recorder.lanes.paused" : "drive_recorder.lanes.unavailable"
+            laneStatus.text = "  " + NSLocalizedString(key, comment: "") + "  "
             laneStatus.isHidden = false
-            laneStatus.sizeToFit(); laneStatus.frame.origin = CGPoint(x: 12, y: max(42, bounds.height - 65))
+            laneStatus.sizeToFit()
+            laneStatus.frame.origin = CGPoint(x: 12, y: max(42, bounds.height - 65))
             accessibilityValue = laneStatus.text
         }
 

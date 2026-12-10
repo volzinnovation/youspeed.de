@@ -2064,13 +2064,12 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
         }
         do {
             guard let detector = intelRoadDetector else { return }
-            let mask = try detector.mask(in: CIImage(cvPixelBuffer: pixel), orientation: item.orientation)
+            let outline = try detector.outline(in: CIImage(cvPixelBuffer: pixel), orientation: item.orientation)
             let elapsed = CMTimeGetSeconds(CMClockGetTime(CMClockGetHostTimeClock())) - capture
             let withinBudget = elapsed >= 0 && elapsed <= IntelRoadDetector.budgetSeconds
             Self.intelRoadLog.notice("within_budget=\(withinBudget) sign_ms=\(signMs) both_ms=\(elapsed * 1000) classifier=\(classifierInvoked)")
-            guard withinBudget, canDeliverCallback, isWorkItemStillCurrent(item),
-                  let image = IntelRoadPreviewFrame.tintedImage(mask: mask) else { return }
-            session.publishRoadMask(.init(image: image, captureSessionID: sessionID, captureHostSeconds: capture,
+            guard withinBudget, canDeliverCallback, isWorkItemStillCurrent(item) else { return }
+            session.publishRoadMask(.init(outline: outline, captureSessionID: sessionID, captureHostSeconds: capture,
                 rawWidth: frame.rawWidth, rawHeight: frame.rawHeight, rotationDegrees: frame.rotationDegrees), ticket: ticket)
         } catch {
             Self.intelRoadLog.error("Road mask inference failed: \(String(describing: error), privacy: .private)")

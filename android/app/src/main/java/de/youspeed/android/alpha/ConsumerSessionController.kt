@@ -1558,12 +1558,11 @@ class ConsumerSessionController(
         if (source.scope == lanePreviewSourceScope()) lanePreviewSource = source
     }
 
-    private val laneReferenceHysteresis = LaneReferenceHysteresis()
     internal fun lanePresentationDecision(source: LanePreviewSourceGeometry?, matureCount: Int,
-        staleObserved: Boolean, nowNanos: Long): LanePreviewPresentationDecision = laneReferenceHysteresis.apply(LanePreviewPresentationPolicy.decide(
+        staleObserved: Boolean, nowNanos: Long): LanePreviewPresentationDecision = LanePreviewPresentationPolicy.decide(
         uiState.showDetectedLanes, lanePreviewVisible && lanePreviewGeometry != null,
-        applicationActive && isDriveRecorderSessionActive(), lanePreviewScope, source, visualRoadCalibration,
-        matureCount, staleObserved, nowNanos), "$lanePreviewScope:${source?.geometry}:${visualRoadCalibration?.revision}", nowNanos/1e9)
+        applicationActive && isDriveRecorderSessionActive(), lanePreviewScope, source, null,
+        matureCount, staleObserved, nowNanos)
 
     internal fun onLanePresentationPainted(decision: LanePreviewPresentationDecision,
         source: LanePreviewSourceGeometry?, observedCount: Int) {

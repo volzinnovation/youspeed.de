@@ -5,6 +5,25 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class TrafficSignDetectorGeometryTests {
+    @Test fun roadOutlineUsesBottomConnectedEdgesAndTheirMidpoint() {
+        val outline = requireNotNull(RoadMaskOutline.trace(20, 12) { x, y ->
+            when {
+                x < 2 -> true
+                y == 5 -> false
+                y == 8 -> x in 4..<8 || x in 10..<16
+                else -> x in 4..<16
+            }
+        })
+        assertEquals(6, outline.rows.size)
+        for (row in outline.rows) {
+            assertEquals(0.2, row.left.x, 1e-9)
+            assertEquals(0.8, row.right.x, 1e-9)
+            assertEquals(0.5, row.center.x, 1e-9)
+            assertEquals(row.left.y, row.center.y, 1e-9)
+        }
+        assertNull(RoadMaskOutline.trace(20, 12) { x, _ -> x < 2 })
+    }
+
     @Test fun roadsideWindowMirrorsUKAndFollowsTheSavedShoulder() {
         with(TrafficSignDetectorWindow) {
             for (code in listOf("GB", "GBR", " uk ")) {

@@ -1378,15 +1378,12 @@ struct MainView: View {
                     session: session,
                     orientation: viewModel.screenOrientation,
                     laneRuntime: viewModel.laneDetectionRuntime,
-                    roadPathSession: viewModel.lanePreviewSession,
                     roadMaskSession: viewModel.roadPathSession,
                     calibrationStore: viewModel.visualCalibrationStore,
                     sourceGeometryProvider: { viewModel.lanePreviewSourceGeometry },
                     activityAllowedProvider: { viewModel.lanePreviewActivityAllowed },
-                    contextAvailableProvider: { true },
                     onLanePresentation: { viewModel.logLanePreviewPresentation($0) },
                     showDetectedLanes: viewModel.showDetectedLanes,
-                    legacyLanesAllowed: false,
                     previewVisible: showingPreview && !showingSettings && !showingLegalInfo
                         && !showingDebug && !showingPanoramaxGallery
                         && !showingTrafficSignDetails && !showingVisualCalibration

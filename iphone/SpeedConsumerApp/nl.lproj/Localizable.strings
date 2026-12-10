@@ -407,7 +407,7 @@
 "settings.debug.logging" = "Debuglogboeken";
 // Live lane visualization
 "drive_recorder.settings.lanes" = "Gedetecteerde rijstroken tonen";
-"drive_recorder.settings.lanes_description" = "Experimentele rijstrookgrenzen in het live dashcambeeld tonen. Onzekere of verouderde lijnen vervagen; ze worden niet in de video opgeslagen.";
+"drive_recorder.settings.lanes_description" = "Toon gedetecteerde wegranden en een gestreepte middenlijn in het live dashcambeeld.";
 "drive_recorder.lanes.status" = "Gedetecteerde rijstroken: %@";
 "drive_recorder.lanes.reliable" = "Betrouwbaar";
 "drive_recorder.lanes.uncertain" = "Onzeker";
