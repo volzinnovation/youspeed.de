@@ -8,6 +8,25 @@ import CoreML
 final class TrafficSignDetectorInputTests: XCTestCase {
     private let context = CIContext(options: [.cacheIntermediates: false])
 
+    func testRoadsideWindowMirrorsUKAndFollowsTheSavedShoulder() {
+        let right = TrafficSignRoadsideWindow(countryCode: "DE", calibration: nil)
+        for code in ["GB", "GBR", " uk "] {
+            let left = TrafficSignRoadsideWindow(countryCode: code, calibration: nil)
+            XCTAssertEqual(left.bounds(width: 1920, height: 1080), CGRect(x: 0, y: 0, width: 1080, height: 1080))
+        }
+        XCTAssertEqual(right.bounds(width: 1920, height: 1080), CGRect(x: 840, y: 0, width: 1080, height: 1080))
+        XCTAssertEqual(right.bounds(width: 1080, height: 1920), CGRect(x: 0, y: 0, width: 1080, height: 1920))
+        var calibration = VisualRoadCalibration.defaults(width: 1920, height: 1080, orientationKey: "rear:exif:1")
+        calibration.rightTopX = 0.5
+        calibration.rightBottom = LanePoint(x: 0.75, y: 1)
+        let selected = TrafficSignRoadsideWindow(countryCode: "DE", calibration: calibration)
+        let window = selected.bounds(width: 1920, height: 1080)
+        XCTAssertEqual(window, CGRect(x: 660, y: 0, width: 1080, height: 1080))
+        let geometry = TrafficSignDetectorGeometry(sourceWidth: 1920, sourceHeight: 1080, sourceWindow: window)
+        XCTAssertEqual(geometry.sourceRegion(for: CGRect(x: 0, y: 0, width: 1, height: 1)),
+                       CGRect(x: 660.0 / 1920, y: 0, width: 1080.0 / 1920, height: 1))
+    }
+
     func testClassifierCropChecksAspectInSourcePixels() {
         let extent = CGRect(x: 0, y: 0, width: 400, height: 200)
         let narrow = CGRect(x: 0.25, y: 0.25, width: 79.0 / 400, height: 0.5)

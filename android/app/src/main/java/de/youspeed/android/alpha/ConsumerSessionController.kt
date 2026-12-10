@@ -2796,6 +2796,9 @@ class ConsumerSessionController(
         }
     }
 
+    internal fun trafficSignRoadsideCountryCode(): String? =
+        penaltyCountrySelection.countryCode ?: countryPackSelection.activeCountry ?: activeMapCountryCode
+
     /** Confirmed location outranks the installed map, including without a local map. */
     internal fun trafficSignModelCountryCode(): String {
         return AndroidTrafficSignModelPackSelection.availableCountryCode(

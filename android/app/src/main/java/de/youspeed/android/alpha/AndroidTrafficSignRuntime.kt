@@ -230,6 +230,7 @@ internal class CameraXTrafficSignFrame(
     private val pathClockKnown: Boolean = false,
     private val pathCameraGeneration: Long = 0,
     savedVisualCalibration: VisualRoadCalibration? = null,
+    val drivingCountryCode: String? = null,
     onCameraReleased: (String, Double) -> Unit = { _, _ -> },
 ) : TrafficSignNormalizedFrameHandle {
     val receivedAtNanos: Long = System.nanoTime()
@@ -260,6 +261,7 @@ internal class CameraXTrafficSignFrame(
     var preparedRoadPath: RoadPathPreparedFrame? = null
     var roadPathPreparationFailure: String? = null
     var roadPathInferenceStartedNanos: Long? = null
+    var recognitionInputMode = "full_frame_letterbox_1024"
 
     fun roadPathFrame(): RoadPathCameraFrame? {
         check(!imageLease.isClosed) { "Road geometry must be copied before closing camera pixels" }
@@ -463,7 +465,7 @@ internal class AndroidLiteRtTrafficSignInferenceEngine(
     private val classifierPixels = IntArray(classifierSize * classifierSize)
     private val townFaceBitmap = Bitmap.createBitmap(GermanTownSignFace.WIDTH, GermanTownSignFace.HEIGHT, Bitmap.Config.ARGB_8888)
     private val townFacePixels = IntArray(GermanTownSignFace.WIDTH * GermanTownSignFace.HEIGHT)
-    private val usesGermanD4 = verifiedPack.d4DetectorThreshold != null
+    val usesGermanD4 = verifiedPack.d4DetectorThreshold != null
     private val exitRescueBitmap = if (usesGermanD4) Bitmap.createBitmap(
         GermanTownSignFace.RESCUE_WIDTH, GermanTownSignFace.RESCUE_HEIGHT, Bitmap.Config.ARGB_8888
     ) else null
@@ -532,10 +534,16 @@ internal class AndroidLiteRtTrafficSignInferenceEngine(
         return recognizeAllWithDiagnostics(source).detections
     }
 
-    fun recognizeAllWithDiagnostics(source: Bitmap): AndroidTrafficSignInferenceResult {
+    fun recognizeAllWithDiagnostics(
+        source: Bitmap,
+        roadside: TrafficSignDetectorWindow? = null,
+    ): AndroidTrafficSignInferenceResult {
         val startedAtNanos = System.nanoTime()
-        val windows: List<TrafficSignDetectorWindow?> = if (useTwoDetectorWindows)
-            TrafficSignDetectorWindow.twoEdges(source.width, source.height) else listOf(null)
+        val windows: List<TrafficSignDetectorWindow?> = when {
+            roadside != null -> listOf(roadside)
+            useTwoDetectorWindows -> TrafficSignDetectorWindow.twoEdges(source.width, source.height)
+            else -> listOf(null)
+        }
         val threshold = verifiedPack.d4DetectorThreshold ?: verifiedPack.modelPack.thresholds.unknown
         val allProposals = mutableListOf<AndroidYoloProposal>()
         var detectorPreprocessingMs = 0.0
@@ -852,8 +860,13 @@ internal class AndroidLiteRtTrafficSignBackend(
                     } else {
                         Bitmap.createScaledBitmap(bitmap, analysisWidth, analysisHeight, true)
                     }
+                    val roadside = if (engine.usesGermanD4) {
+                        TrafficSignDetectorWindow.roadside(analysisWidth, analysisHeight,
+                            frame.drivingCountryCode, frame.visualCalibration)
+                    } else null
+                    if (roadside != null) frame.recognitionInputMode = "roadside_window_letterbox_1024"
                     val inference = try {
-                        engine.recognizeAllWithDiagnostics(analysisBitmap)
+                        engine.recognizeAllWithDiagnostics(analysisBitmap, roadside)
                     } finally {
                         if (analysisBitmap !== bitmap) analysisBitmap.recycle()
                     }
@@ -1179,7 +1192,8 @@ internal class AndroidTrafficSignCameraRuntime(
                         } else {
                             analysisCadence.event("tsr_submitted")
                             val frame = CameraXTrafficSignFrame(image, pathIntrinsics, laneClockIsRealtime,
-                                generation.get(), controller.visualRoadCalibration) { reason, _ ->
+                                generation.get(), controller.visualRoadCalibration,
+                                controller.trafficSignRoadsideCountryCode()) { reason, _ ->
                                 analysisCadence.closed(reason, (System.nanoTime()-deliveredAt)/1e6)
                             }
                             try { current.submitCameraFrame(frame) { reason -> analysisCadence.event("source_drop_$reason") } }
@@ -1245,7 +1259,7 @@ internal class AndroidTrafficSignCameraRuntime(
                             frame.visualCalibration?.let {
                                 put("visualCalibration", org.json.JSONObject(it.encode()))
                             }
-                            put("recognitionInputMode", "full_frame_letterbox_1024")
+                            put("recognitionInputMode", frame.recognitionInputMode)
                             put("signCoordinateSpace", "full_frame")
                         }.toString()
                     },

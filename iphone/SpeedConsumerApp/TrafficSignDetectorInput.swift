@@ -2,6 +2,36 @@ import CoreGraphics
 import CoreImage
 import ImageIO
 
+/// Selects one D4 input in upright source coordinates. Keep the guide's entire
+/// vertical range so proposals and classifier crops still use source pixels.
+struct TrafficSignRoadsideWindow {
+    let countryCode: String?
+    let calibration: VisualRoadCalibration?
+
+    var drivesOnLeft: Bool {
+        switch countryCode?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() {
+        case "GB", "GBR", "UK": return true
+        default: return false
+        }
+    }
+
+    func bounds(width: Int, height: Int) -> CGRect {
+        precondition(width > 0 && height > 0)
+        let side = min(width, height)
+        let lastStart = width - side
+        let start: Int
+        if let calibration {
+            // Centre on the chosen shoulder guide, halfway between its horizon and lower endpoints.
+            let shoulderX = drivesOnLeft ? (calibration.leftTopX + calibration.leftBottom.x) / 2
+                : (calibration.rightTopX + calibration.rightBottom.x) / 2
+            start = Int((shoulderX * Double(width) - Double(side) / 2).rounded())
+        } else {
+            start = drivesOnLeft ? 0 : lastStart
+        }
+        return CGRect(x: min(lastStart, max(0, start)), y: 0, width: side, height: height)
+    }
+}
+
 /// Centered letterbox for the upright camera frame.
 struct TrafficSignDetectorGeometry {
     static let size = 1024

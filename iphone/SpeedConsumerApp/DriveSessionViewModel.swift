@@ -3732,7 +3732,8 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
             diagnosticCaptureEnabled: debugLoggingEnabled && driveRecorderState == .recording
                 && driveRecorderDashcamActive
                 && driveRecorderTrafficSignRecognitionActive,
-            collectionPhoneRoadMatch: trafficSignFrameContextIsCurrent ? latestCollectionPhoneRoadMatch : nil
+            collectionPhoneRoadMatch: trafficSignFrameContextIsCurrent ? latestCollectionPhoneRoadMatch : nil,
+            drivingCountryCode: penaltyCountrySelection.countryCode ?? countryPackSelection.activeCountry ?? activeMapCountryCode
         ))
     }
 

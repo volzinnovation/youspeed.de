@@ -766,14 +766,20 @@ final class TrafficSignVisionTwoStageCoreMLBackend: TrafficSignShadowInferenceBa
     }
 
     func shadowInference(source: CIImage, orientation: CGImagePropertyOrientation,
-                         context: CIContext, live: Bool = false) throws -> TrafficSignTwoStageInferenceResultV2 {
+                         context: CIContext, live: Bool = false,
+                         roadside: TrafficSignRoadsideWindow? = nil) throws -> TrafficSignTwoStageInferenceResultV2 {
         let oriented = TrafficSignDetectorInput.upright(source: source, orientation: orientation)
         let upright = live || usesGermanD4 ? Self.phoneAnalysisSource(oriented) : oriented
         let width = Int(upright.extent.width), height = Int(upright.extent.height)
         guard width > 0, height > 0 else { throw TrafficSignInferenceBackendError.incompatibleOutput }
-        let windows = usesTwoDetectorWindows
-            ? TrafficSignDetectorGeometry.twoEdgeWindows(width: width, height: height)
-            : [CGRect(x: 0, y: 0, width: width, height: height)]
+        let windows: [CGRect]
+        if live, usesGermanD4, let roadside {
+            windows = [roadside.bounds(width: width, height: height)]
+        } else if usesTwoDetectorWindows {
+            windows = TrafficSignDetectorGeometry.twoEdgeWindows(width: width, height: height)
+        } else {
+            windows = [CGRect(x: 0, y: 0, width: width, height: height)]
+        }
         let inputs = try windows.map { window in
             try TrafficSignDetectorInput(source: upright, orientation: .up, context: context, window: window)
         }
@@ -1220,6 +1226,7 @@ struct TrafficSignFrameSnapshot: Equatable, Sendable {
     let contextGeneration: UInt64
     let captureSessionId: String?
     let diagnosticCaptureEnabled: Bool
+    let drivingCountryCode: String?
 
     init(
         context: TrafficSignDetectionContext?,
@@ -1230,7 +1237,8 @@ struct TrafficSignFrameSnapshot: Equatable, Sendable {
         contextGeneration: UInt64 = 0,
         captureSessionId: String? = nil,
         diagnosticCaptureEnabled: Bool = false,
-        collectionPhoneRoadMatch: SignCollectionPhoneRoadMatch? = nil
+        collectionPhoneRoadMatch: SignCollectionPhoneRoadMatch? = nil,
+        drivingCountryCode: String? = nil
     ) {
         self.context = context
         self.applicabilityMapFix = applicabilityMapFix
@@ -1243,6 +1251,7 @@ struct TrafficSignFrameSnapshot: Equatable, Sendable {
         self.captureSessionId = captureSessionId
         self.diagnosticCaptureEnabled = diagnosticCaptureEnabled
         self.collectionPhoneRoadMatch = collectionPhoneRoadMatch
+        self.drivingCountryCode = drivingCountryCode
     }
 }
 
@@ -1730,9 +1739,15 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
         inferenceQueue.async { [weak self] in
             guard let self else { return }
             let dimensions = Self.orientedDimensions(for: item.image, orientation: item.orientation)
+            let roadside = item.source == .liveFrame && self.verifiedPack.usesGermanD4
+                ? TrafficSignRoadsideWindow(countryCode: item.snapshot.drivingCountryCode, calibration: item.visualCalibration)
+                : nil
+            let recognitionInputMode = roadside == nil ? "full_frame_letterbox_1024" : "roadside_window_letterbox_1024"
+            let geometryMode = roadside.map { $0.drivesOnLeft ? "mobile-left-roadside-1024-v1" : "mobile-right-roadside-1024-v1" }
+                ?? "mobile-full-frame-1024-v1"
             let frameScope = TSRApplicabilityScope(sessionId: item.snapshot.captureSessionId ?? "no-session",
                 bundleId: item.snapshot.context?.sourceSignature.bundleSHA256 ?? "unverified",
-                cameraGeometryId: "mobile-full-frame-1024-v1:\(item.orientation.rawValue):\(dimensions.width)x\(dimensions.height):visual=\(item.visualCalibration?.revision ?? "none")",
+                cameraGeometryId: "\(geometryMode):\(item.orientation.rawValue):\(dimensions.width)x\(dimensions.height):visual=\(item.visualCalibration?.revision ?? "none")",
                 generation: item.snapshot.sessionGeneration, contextGeneration: item.snapshot.contextGeneration,
                 traversalEpoch: item.snapshot.context?.traversalEpoch ?? 0)
             var preparedRoadPath: RoadPathPreparedFrame?
@@ -1766,7 +1781,7 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                     let live: Bool
                     if case .pixelBuffer = item.image { live = true } else { live = false }
                     let result = try twoStageBackend.shadowInference(source: Self.ciImage(item.image),
-                        orientation: item.orientation, context: self.inferenceCropContext, live: live)
+                        orientation: item.orientation, context: self.inferenceCropContext, live: live, roadside: roadside)
                     rawDetections = result.legacyDetections; rawTwoStage = result
                 } else if let twoStageBackend = self.backend as? any TrafficSignShadowInferenceBackendV2 {
                     let result: TrafficSignTwoStageInferenceResultV2
@@ -1854,7 +1869,7 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                         if let preparedRoadPath {
                             roadPathDiagnostic = session.evaluate(prepared: preparedRoadPath, diagnostic: applicability,
                                 tsrStartedAtUptime: startedAt, associateSigns: false,
-                                recognitionInputMode: "full_frame_letterbox_1024")
+                                recognitionInputMode: recognitionInputMode)
                                 ?? skipped("path_processing_failed")
                         } else { roadPathDiagnostic = skipped(preparationUnavailableReason) }
                     } else { roadPathDiagnostic = nil }

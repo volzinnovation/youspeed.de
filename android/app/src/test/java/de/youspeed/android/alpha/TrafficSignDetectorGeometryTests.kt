@@ -5,6 +5,22 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class TrafficSignDetectorGeometryTests {
+    @Test fun roadsideWindowMirrorsUKAndFollowsTheSavedShoulder() {
+        with(TrafficSignDetectorWindow) {
+            for (code in listOf("GB", "GBR", " uk ")) {
+                assertEquals(TrafficSignDetectorWindow(0, 1080, 1080), roadside(1920, 1080, code, null))
+            }
+            assertEquals(TrafficSignDetectorWindow(840, 1080, 1080), roadside(1920, 1080, "DE", null))
+            assertEquals(TrafficSignDetectorWindow(0, 1080, 1920), roadside(1080, 1920, "DE", null))
+            val calibration = VisualRoadCalibration.defaults(1920, 1080, "rear:rotation:0")
+                .copy(rightTopX = 0.5, rightBottom = LanePoint(0.75, 1.0))
+            val selected = roadside(1920, 1080, "DE", calibration)
+            assertEquals(TrafficSignDetectorWindow(660, 1080, 1080), selected)
+            assertEquals(NormalizedTrafficSignBoundingBox(660.0 / 1920, 0.0, 1080.0 / 1920, 1.0),
+                selected.sourceBox(NormalizedTrafficSignBoundingBox(0.0, 0.0, 1.0, 1.0), 1920))
+        }
+    }
+
     @Test fun classifierCropChecksAspectInSourcePixelsAndCentersContent() {
         val boundary = NormalizedTrafficSignBoundingBox(0.25, 0.25, 0.2, 0.5)
         assertNull(TrafficSignClassifierGeometry.from(boundary.copy(width = 79.0 / 400), 400, 200))

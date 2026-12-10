@@ -1,5 +1,8 @@
 package de.youspeed.android.alpha
 
+import java.util.Locale
+import kotlin.math.roundToInt
+
 /** Centered letterbox for the upright camera frame. */
 internal data class TrafficSignDetectorGeometry(val sourceWidth: Int, val sourceHeight: Int) {
     init { require(sourceWidth > 0 && sourceHeight > 0) }
@@ -75,6 +78,25 @@ internal data class TrafficSignDetectorWindow(val left: Int, val width: Int, val
         )
 
     companion object {
+        fun roadside(width: Int, height: Int, countryCode: String?, calibration: VisualRoadCalibration?): TrafficSignDetectorWindow {
+            require(width > 0 && height > 0)
+            val drivesOnLeft = when (countryCode?.trim()?.uppercase(Locale.ROOT)) {
+                "GB", "GBR", "UK" -> true
+                else -> false
+            }
+            val side = minOf(width, height)
+            val lastStart = width - side
+            val start = if (calibration == null) {
+                if (drivesOnLeft) 0 else lastStart
+            } else {
+                // Use the midpoint of the chosen shoulder guide in upright coordinates.
+                val shoulderX = if (drivesOnLeft) (calibration.leftTopX + calibration.leftBottom.x) / 2
+                    else (calibration.rightTopX + calibration.rightBottom.x) / 2
+                (shoulderX * width - side / 2.0).roundToInt()
+            }
+            return TrafficSignDetectorWindow(start.coerceIn(0, lastStart), side, height)
+        }
+
         fun twoEdges(width: Int, height: Int): List<TrafficSignDetectorWindow> {
             require(width > 0 && height > 0)
             val whole = TrafficSignDetectorWindow(0, width, height)
