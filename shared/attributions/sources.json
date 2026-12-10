@@ -3,6 +3,16 @@
   "reviewed_at": "2026-09-16",
   "entries": [
     {
+      "id": "intel-open-model-zoo-road-area",
+      "title": "Intel Open Model Zoo road-segmentation-adas-0001",
+      "attribution": "Intel Corporation and Open Model Zoo contributors",
+      "license": "Apache-2.0",
+      "source_url": "https://github.com/openvinotoolkit/open_model_zoo/blob/2023.3.0/models/intel/road-segmentation-adas-0001/model.yml",
+      "license_url": "https://github.com/openvinotoolkit/open_model_zoo/blob/2023.3.0/LICENSE",
+      "changes": "Converted from the published FP32 checkpoint to Core ML and LiteRT. The mobile preview treats the road and pavement-marking classes as visible road.",
+      "category": "software"
+    },
+    {
       "id": "youspeed",
       "title": "YouSpeed source code",
       "attribution": "YouSpeed contributors",

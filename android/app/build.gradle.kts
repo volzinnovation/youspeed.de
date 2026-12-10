@@ -9,7 +9,7 @@ val releaseKeyAlias = providers.environmentVariable("YOUSPEED_ANDROID_RELEASE_KE
 val releaseKeyPassword = providers.environmentVariable("YOUSPEED_ANDROID_RELEASE_KEY_PASSWORD").orNull
 
 val releaseBaseVersionCode = providers.gradleProperty("youspeedBuildNumber").orElse("10122").get().toInt()
-val releaseVersionName = providers.gradleProperty("youspeedVersionName").orElse("1.5.1").get()
+val releaseVersionName = providers.gradleProperty("youspeedVersionName").orElse("1.6").get()
 val releaseAbiCodes = linkedMapOf(
     "armeabi-v7a" to 1,
     "arm64-v8a" to 2,

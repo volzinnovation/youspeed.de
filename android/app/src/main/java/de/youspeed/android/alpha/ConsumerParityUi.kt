@@ -43,6 +43,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -373,6 +374,19 @@ internal fun RecorderPreviewWorkspace(
     }
 }
 
+private fun drawIntelRoadMask(canvas: android.graphics.Canvas, mask: IntelRoadPreviewFrame, preview: LanePreviewGeometry) {
+    val topLeft = LaneOverlayGeometry.project(LanePoint(0.0, 0.0), mask.geometry, preview) ?: return
+    val topRight = LaneOverlayGeometry.project(LanePoint(1.0, 0.0), mask.geometry, preview) ?: return
+    val bottomLeft = LaneOverlayGeometry.project(LanePoint(0.0, 1.0), mask.geometry, preview) ?: return
+    val bitmap = mask.bitmap
+    val matrix = android.graphics.Matrix()
+    if (matrix.setPolyToPoly(floatArrayOf(0f, 0f, bitmap.width.toFloat(), 0f, 0f, bitmap.height.toFloat()), 0,
+            floatArrayOf(topLeft.x.toFloat(), topLeft.y.toFloat(), topRight.x.toFloat(), topRight.y.toFloat(),
+                bottomLeft.x.toFloat(), bottomLeft.y.toFloat()), 0, 3)) {
+        canvas.drawBitmap(bitmap, matrix, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+    }
+}
+
 private object LanePreviewStyle {
     val color = Color(0xFF39FF14)
     // The camera eye and outer sign ring are about 4–6 dp on the dashboard.
@@ -414,6 +428,12 @@ private fun BoxScope.LanePreviewOverlay(controller: ConsumerSessionController) {
         useRoadPath && freshPath == null, maxOf(nowNanos, SystemClock.elapsedRealtimeNanos()))
     Canvas(Modifier.fillMaxSize().testTag("detected-lanes-overlay")) {
         controller.onLanePresentationPainted(presentation, source, observedCount)
+        val mask = controller.roadPreview()
+        if (mask != null && preview != null && source?.geometry == mask.geometry &&
+            SystemClock.elapsedRealtimeNanos() - mask.capturedAtNanos in 0L..<750_000_000L &&
+            state != LanePresentationState.PAUSED) {
+            drawIntelRoadMask(drawContext.canvas.nativeCanvas, mask, preview)
+        }
         if (presentation.mode == LanePreviewPresentationMode.HIDDEN || preview == null || source == null) return@Canvas
         val strokeWidth = LanePreviewStyle.strokeWidth.toPx()
         val outlineWidth = LanePreviewStyle.outlineWidth.toPx()

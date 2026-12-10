@@ -79,6 +79,7 @@ def generate():
         ("StreetShots S1 classifier: Torchvision copyright and BSD 3-Clause License", GERMAN_TSR_PACK / "provenance/s1-third-party-notices.txt"),
         ("Ultralytics source and redistribution record", OUT / "licenses/ULTRALYTICS_SOURCE_NOTICE.txt"),
         ("Vosk German speech model: Apache License 2.0", ROOT / "android/app/src/main/assets/vosk-model-small-de-0.15/COPYING"),
+        ("Intel Open Model Zoo road area model: Apache License 2.0", OUT / "licenses/INTEL_OPEN_MODEL_ZOO_APACHE_2.txt"),
         ("YouSpeed source code: GNU AGPL v3", ROOT / "LICENSE"),
     ]:
         text = path.read_text()

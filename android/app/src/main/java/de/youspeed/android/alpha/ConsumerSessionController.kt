@@ -795,6 +795,12 @@ class ConsumerSessionController(
     private data class LanePaintMetric(val scope: Long, val frameId: Long, val ageMs: Double, val estimated: Boolean)
     private var lanePaintMetric: LanePaintMetric? = null
     internal val roadPathSession = RoadPathSession()
+    private val roadPreview = java.util.concurrent.atomic.AtomicReference<IntelRoadPreviewFrame?>()
+
+    internal fun publishRoadPreview(frame: IntelRoadPreviewFrame) { roadPreview.set(frame) }
+    internal fun roadPreview(): IntelRoadPreviewFrame? = roadPreview.get()?.takeIf {
+        it.scope == lanePreviewSourceScope()
+    }
     internal val lanePreviewSession = RoadPathSession(previewMode = true)
     @Volatile internal var visualRoadCalibration: VisualRoadCalibration? =
         VisualRoadCalibration.decode(preferences.getString(VisualRoadCalibration.PREFERENCE_KEY, null))
@@ -1535,6 +1541,7 @@ class ConsumerSessionController(
 
     private fun clearLanePreview() {
         lanePreviewScope++
+        roadPreview.set(null)
         lanePreviewSource = null
         legacyLanePresentation.reset()
         roadPathSession.invalidateOverlay()

@@ -2221,6 +2221,7 @@ struct DriveCameraPreview: UIViewRepresentable {
     var orientation: ScreenOrientation = .portrait
     var laneRuntime: LaneDetectionRuntime? = nil
     var roadPathSession: RoadPathSession? = nil
+    var roadMaskSession: RoadPathSession? = nil
     var calibrationStore: VisualRoadCalibrationStore? = nil
     var sourceGeometryProvider: (() -> LanePreviewSourceGeometry?)? = nil
     var activityAllowedProvider: (() -> Bool)? = nil
@@ -2237,7 +2238,7 @@ struct DriveCameraPreview: UIViewRepresentable {
         view.videoPreviewLayer.videoGravity = .resizeAspectFill
         view.setLanePresentation(calibrationStore: calibrationStore, source: sourceGeometryProvider,
             active: activityAllowedProvider, context: contextAvailableProvider, diagnostic: onLanePresentation)
-        view.setLanePreview(runtime: laneRuntime, pathSession: roadPathSession, enabled: showDetectedLanes, visible: previewVisible, legacyAllowed: legacyLanesAllowed)
+        view.setLanePreview(runtime: laneRuntime, pathSession: roadPathSession, maskSession: roadMaskSession, enabled: showDetectedLanes, visible: previewVisible, legacyAllowed: legacyLanesAllowed)
         view.updateVideoRotation()
         return view
     }
@@ -2249,7 +2250,7 @@ struct DriveCameraPreview: UIViewRepresentable {
         }
         uiView.setLanePresentation(calibrationStore: calibrationStore, source: sourceGeometryProvider,
             active: activityAllowedProvider, context: contextAvailableProvider, diagnostic: onLanePresentation)
-        uiView.setLanePreview(runtime: laneRuntime, pathSession: roadPathSession, enabled: showDetectedLanes, visible: previewVisible, legacyAllowed: legacyLanesAllowed)
+        uiView.setLanePreview(runtime: laneRuntime, pathSession: roadPathSession, maskSession: roadMaskSession, enabled: showDetectedLanes, visible: previewVisible, legacyAllowed: legacyLanesAllowed)
         uiView.updateVideoRotation()
     }
 
@@ -2263,6 +2264,8 @@ struct DriveCameraPreview: UIViewRepresentable {
         var orientation: ScreenOrientation = .portrait
         private var laneRuntime: LaneDetectionRuntime?
         private var roadPathSession: RoadPathSession?
+        private var roadMaskSession: RoadPathSession?
+        private let roadMaskLayer = CALayer()
         private var calibrationStore: VisualRoadCalibrationStore?
         private var sourceGeometryProvider: (() -> LanePreviewSourceGeometry?)?
         private var activityAllowedProvider: (() -> Bool)?
@@ -2314,6 +2317,7 @@ struct DriveCameraPreview: UIViewRepresentable {
             calibrationReferenceLines.lineDashPattern = [14, 10]
             calibrationReferenceLines.lineCap = .round
             calibrationReferenceLines.opacity = 0.28
+            layer.addSublayer(roadMaskLayer)
             layer.addSublayer(calibrationReferenceLines)
             layer.addSublayer(laneFill)
             layer.addSublayer(laneOutline)
@@ -2337,10 +2341,13 @@ struct DriveCameraPreview: UIViewRepresentable {
             activityAllowedProvider = active; contextAvailableProvider = context; onLanePresentation = diagnostic
         }
 
-        func setLanePreview(runtime: LaneDetectionRuntime?, pathSession: RoadPathSession?, enabled: Bool, visible: Bool, legacyAllowed: Bool = false) {
+        func setLanePreview(runtime: LaneDetectionRuntime?, pathSession: RoadPathSession?,
+                            maskSession: RoadPathSession? = nil, enabled: Bool, visible: Bool, legacyAllowed: Bool = false) {
             if laneRuntime !== runtime { laneRuntime?.setPreview(visible: false, rotation: 90) }
             laneRuntime = runtime
             roadPathSession = pathSession
+            if roadMaskSession !== maskSession { roadMaskSession?.setRoadMaskPreviewEnabled(false) }
+            roadMaskSession = maskSession
             lanesEnabled = enabled
             if legacyLanesAllowed != legacyAllowed { resetLegacyPresentation() }
             legacyLanesAllowed = legacyAllowed
@@ -2353,6 +2360,7 @@ struct DriveCameraPreview: UIViewRepresentable {
             let previewConnection = videoPreviewLayer.connection
             let rotation = Int(previewConnection?.videoRotationAngle ?? 90)
             laneRuntime?.setPreview(visible: visible, rotation: rotation)
+            roadMaskSession?.setRoadMaskPreviewEnabled(visible)
             if visible && laneTimer == nil {
                 let timer = Timer(timeInterval: 1.0 / 15, repeats: true) { [weak self] _ in self?.drawLanes() }
                 RunLoop.main.add(timer, forMode: .common)
@@ -2404,6 +2412,29 @@ struct DriveCameraPreview: UIViewRepresentable {
             return legacyVisibleIndices.compactMap { boundaries.indices.contains($0) ? boundaries[$0] : nil }
         }
 
+        private func drawRoadMask(source: LanePreviewSourceGeometry?) {
+            guard let source, let frame = roadMaskSession?.roadMaskOverlay(),
+                  frame.captureSessionID == source.captureSessionID,
+                  frame.rawWidth == source.rawWidth, frame.rawHeight == source.rawHeight,
+                  frame.rotationDegrees == source.rotationDegrees else {
+                roadMaskLayer.contents = nil
+                return
+            }
+            let age = CMTimeGetSeconds(CMClockGetTime(CMClockGetHostTimeClock())) - frame.captureHostSeconds
+            guard (0..<0.75).contains(age) else {
+                roadMaskLayer.contents = nil
+                return
+            }
+            func project(_ x: Double, _ y: Double) -> CGPoint {
+                videoPreviewLayer.layerPointConverted(fromCaptureDevicePoint:
+                    LaneOverlayPolicy.capturePoint(LanePoint(x: x, y: y), rotation: source.rotationDegrees))
+            }
+            let topLeft = project(0, 0), bottomRight = project(1, 1)
+            roadMaskLayer.frame = CGRect(x: min(topLeft.x, bottomRight.x), y: min(topLeft.y, bottomRight.y),
+                width: abs(bottomRight.x - topLeft.x), height: abs(bottomRight.y - topLeft.y))
+            roadMaskLayer.contents = frame.image
+        }
+
         private func drawLanes() {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
@@ -2441,6 +2472,7 @@ struct DriveCameraPreview: UIViewRepresentable {
                 return frame
             }
             let runnable = lanesEnabled && visible && active && !thermalPaused
+            drawRoadMask(source: runnable && source?.rotationDegrees == rotation ? source : nil)
             if !runnable { resetLegacyPresentation() }
             let legacyBoundaries: [LaneBoundary]
             if runnable, validPath?.boundaries.isEmpty != false, let source, let legacyFrame {

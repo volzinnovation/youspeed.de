@@ -1465,6 +1465,8 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
     private var passageFinalizer = TrafficSignPassageFinalizer()
     private var applicabilitySession = TSRApplicabilitySession()
     private let roadPathSession: RoadPathSession?
+    private lazy var intelRoadDetector = try? IntelRoadDetector()
+    private static let intelRoadLog = Logger(subsystem: "de.youspeed.SpeedConsumer", category: "intel-road")
     private let visualCalibrationProvider: @Sendable () -> VisualRoadCalibration?
     private let inferenceCropContext = CIContext(options: [.cacheIntermediates: false])
     private var applicabilityScope: TSRApplicabilityScope?
@@ -1780,6 +1782,9 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                     }
                     rawTwoStage = nil
                 }
+                let signsReadyAt = CMTimeGetSeconds(CMClockGetTime(CMClockGetHostTimeClock()))
+                self.detectRoad(item, prepared: preparedRoadPath, signsReadyAt: signsReadyAt,
+                                classifierInvoked: rawTwoStage?.classifierInvoked == true)
                 let detections = rawDetections
                 let ordinarySpeedPresent = detections.contains {
                     $0.semantic.kind == .maximumSpeed && $0.isQualifiedObservation(
@@ -2028,6 +2033,32 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                 self.roadPathSession?.invalidatePreparedOverlay(frameId: item.frameId)
                 self.handleInferenceFailure(item: item, error: error)
             }
+        }
+    }
+
+    private func detectRoad(_ item: WorkItem, prepared: RoadPathPreparedFrame?, signsReadyAt: Double,
+                            classifierInvoked: Bool) {
+        guard let session = roadPathSession, let ticket = session.roadMaskTicket(),
+              let frame = prepared?.frame, let sessionID = item.snapshot.captureSessionId,
+              let capture = item.roadPathCapture?.captureHostSeconds,
+              case .pixelBuffer(let pixel) = item.image, canDeliverCallback, isWorkItemStillCurrent(item) else { return }
+        let signMs = (signsReadyAt - capture) * 1000
+        guard signsReadyAt - capture <= IntelRoadDetector.budgetSeconds else {
+            Self.intelRoadLog.notice("outcome=signs_exceeded_budget sign_ms=\(signMs) classifier=\(classifierInvoked)")
+            return
+        }
+        do {
+            guard let detector = intelRoadDetector else { return }
+            let mask = try detector.mask(in: CIImage(cvPixelBuffer: pixel), orientation: item.orientation)
+            let elapsed = CMTimeGetSeconds(CMClockGetTime(CMClockGetHostTimeClock())) - capture
+            let withinBudget = elapsed >= 0 && elapsed <= IntelRoadDetector.budgetSeconds
+            Self.intelRoadLog.notice("within_budget=\(withinBudget) sign_ms=\(signMs) both_ms=\(elapsed * 1000) classifier=\(classifierInvoked)")
+            guard withinBudget, canDeliverCallback, isWorkItemStillCurrent(item),
+                  let image = IntelRoadPreviewFrame.tintedImage(mask: mask) else { return }
+            session.publishRoadMask(.init(image: image, captureSessionID: sessionID, captureHostSeconds: capture,
+                rawWidth: frame.rawWidth, rawHeight: frame.rawHeight, rotationDegrees: frame.rotationDegrees), ticket: ticket)
+        } catch {
+            Self.intelRoadLog.error("Road mask inference failed: \(String(describing: error), privacy: .private)")
         }
     }
 

@@ -1379,6 +1379,7 @@ struct MainView: View {
                     orientation: viewModel.screenOrientation,
                     laneRuntime: viewModel.laneDetectionRuntime,
                     roadPathSession: viewModel.lanePreviewSession,
+                    roadMaskSession: viewModel.roadPathSession,
                     calibrationStore: viewModel.visualCalibrationStore,
                     sourceGeometryProvider: { viewModel.lanePreviewSourceGeometry },
                     activityAllowedProvider: { viewModel.lanePreviewActivityAllowed },

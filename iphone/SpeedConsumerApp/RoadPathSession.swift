@@ -66,6 +66,7 @@ struct RoadPathCameraCapture: Sendable {
     let calibration: RoadPathCalibration?
     let geometryId: String
     let sourceTimestampSeconds: Double?
+    let captureHostSeconds: Double?
 
     static func capture(_ sample: CMSampleBuffer, orientation: CGImagePropertyOrientation, sourceClock: CMClock?) -> Self? {
         guard let pixel = CMSampleBufferGetImageBuffer(sample) else { return nil }
@@ -97,7 +98,7 @@ struct RoadPathCameraCapture: Sendable {
         }
         return Self(capturedAtSeconds: timestamp, clockKnown: known, calibration: calibration,
             geometryId: "\(orientation.rawValue):\(w)x\(h):\(CVImageBufferGetCleanRect(pixel))",
-            sourceTimestampSeconds: sourceTimestamp.isFinite ? sourceTimestamp : nil)
+            sourceTimestampSeconds: sourceTimestamp.isFinite ? sourceTimestamp : nil, captureHostSeconds: known ? pts : nil)
     }
 
     func frame(pixel: CVPixelBuffer, orientation: CGImagePropertyOrientation, visualCalibration: VisualRoadCalibration? = nil) -> RoadPathCameraFrame? {
@@ -268,6 +269,33 @@ final class RoadPathSession: @unchecked Sendable {
     private let presentationGate = RoadBoundaryPresentationGate()
     private let egoSelector = RoadBoundaryEgoSelector()
     private var liveOverlay: RoadPathLiveOverlay?
+    private var roadMask: IntelRoadPreviewFrame?
+    private var roadMaskPreviewEnabled = false
+    private var roadMaskPreviewRevision: UInt64 = 0
+
+    func setRoadMaskPreviewEnabled(_ enabled: Bool) {
+        lock.lock(); defer { lock.unlock() }
+        guard enabled != roadMaskPreviewEnabled else { return }
+        roadMaskPreviewEnabled = enabled
+        roadMaskPreviewRevision &+= 1
+        roadMask = nil
+    }
+
+    func roadMaskTicket() -> (epoch: UInt64, revision: UInt64)? {
+        lock.lock(); defer { lock.unlock() }
+        return roadMaskPreviewEnabled ? (overlayEpoch, roadMaskPreviewRevision) : nil
+    }
+
+    func publishRoadMask(_ frame: IntelRoadPreviewFrame, ticket: (epoch: UInt64, revision: UInt64)) {
+        lock.lock(); defer { lock.unlock() }
+        guard roadMaskPreviewEnabled, overlayEpoch == ticket.epoch, roadMaskPreviewRevision == ticket.revision else { return }
+        roadMask = frame
+    }
+
+    func roadMaskOverlay() -> IntelRoadPreviewFrame? {
+        lock.lock(); defer { lock.unlock() }
+        return roadMask
+    }
     private var overlayEpoch: UInt64 = 0
     private var publishedScope: String?
     private var publishedFrameId: String?
@@ -288,7 +316,7 @@ final class RoadPathSession: @unchecked Sendable {
         self.previewMode = previewMode; self.maximumGeometryOperations = max(0,min(250_000,maximumGeometryOperations)); self.nowUptime = nowUptime
     }
     func overlay() -> RoadPathLiveOverlay? { lock.lock(); defer { lock.unlock() }; return liveOverlay }
-    func invalidateOverlay() { lock.lock(); liveOverlay = nil; overlayEpoch &+= 1; publishedScope = nil; publishedFrameId = nil; lock.unlock() }
+    func invalidateOverlay() { lock.lock(); liveOverlay = nil; roadMask = nil; overlayEpoch &+= 1; publishedScope = nil; publishedFrameId = nil; lock.unlock() }
     func invalidatePreparedOverlay(frameId: String) {
         lock.lock(); defer { lock.unlock() }
         if publishedFrameId == frameId { liveOverlay = nil }
@@ -296,7 +324,7 @@ final class RoadPathSession: @unchecked Sendable {
     /// Explicit drive/clock lifecycle boundary. Re-delivered GNSS fixes are not a reset signal.
     func resetTrajectory() {
         lock.lock(); defer { lock.unlock() }
-        fixes.removeAll(); origin = nil; locationEpoch &+= 1; liveOverlay = nil; overlayEpoch &+= 1
+        fixes.removeAll(); origin = nil; locationEpoch &+= 1; liveOverlay = nil; roadMask = nil; overlayEpoch &+= 1
         publishedScope = nil; publishedFrameId = nil
     }
     func configureCamera(clock: CMClock?) { lock.lock(); self.clock = clock; lock.unlock() }
