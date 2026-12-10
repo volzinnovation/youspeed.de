@@ -6,25 +6,27 @@ struct LanePoint: Equatable, Sendable {
     let y: Double
 }
 
-/// The sides and midpoint of the road connected to the lower camera view.
+/// The sides of the road connected to the lower camera view.
 struct RoadMaskOutline: Equatable, Sendable {
     struct Row: Equatable, Sendable {
         let left: LanePoint
         let right: LanePoint
-        var center: LanePoint { LanePoint(x: (left.x + right.x) / 2, y: left.y) }
     }
 
     let rows: [Row]
 
-    static func trace(width: Int, height: Int, isRoad: (Int, Int) -> Bool) -> Self? {
-        guard width >= 2, height >= 3 else { return nil }
+    static func trace(width: Int, height: Int, imageRows: Range<Int>? = nil,
+                      isRoad: (Int, Int) -> Bool) -> Self? {
+        let visibleRows = imageRows ?? 0..<height
+        guard width >= 2, height >= 3, visibleRows.count >= 3 else { return nil }
+        let nearCamera = visibleRows.upperBound - height / 3
         let minimumSpan = max(2, width / 100)
         let step = max(1, height / 64)
         let center = width / 2
         var previous: Range<Int>?
         var rows: [Row] = []
 
-        for y in stride(from: height - 1, through: 0, by: -step) {
+        for y in stride(from: visibleRows.upperBound - 1, through: visibleRows.lowerBound, by: -step) {
             var selected: Range<Int>?
             var bestDistance = width
             var x = 0
@@ -47,8 +49,8 @@ struct RoadMaskOutline: Equatable, Sendable {
                 }
             }
 
-            guard let span = selected, previous != nil || (y >= height * 2 / 3 && bestDistance <= width / 6) else {
-                if previous != nil || y < height * 2 / 3 { break }
+            guard let span = selected, previous != nil || (y >= nearCamera && bestDistance <= width / 6) else {
+                if previous != nil || y < nearCamera { break }
                 continue
             }
             let rowY = Double(y) / Double(height - 1)

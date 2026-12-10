@@ -4,7 +4,7 @@ import XCTest
 final class RoadBoundaryDetectorTests: XCTestCase {
     private let detector = RoadBoundaryDetector()
 
-    func testRoadOutlineUsesBottomConnectedEdgesAndTheirMidpoint() throws {
+    func testRoadOutlineUsesBottomConnectedEdges() throws {
         let outline = try XCTUnwrap(RoadMaskOutline.trace(width: 20, height: 12) { x, y in
             if (0..<2).contains(x) { return true }  // Disconnected strip.
             if y == 5 { return false }
@@ -15,10 +15,43 @@ final class RoadBoundaryDetectorTests: XCTestCase {
         for row in outline.rows {
             XCTAssertEqual(row.left.x, 0.2, accuracy: 1e-9)
             XCTAssertEqual(row.right.x, 0.8, accuracy: 1e-9)
-            XCTAssertEqual(row.center.x, 0.5, accuracy: 1e-9)
-            XCTAssertEqual(row.center.y, row.left.y)
         }
         XCTAssertNil(RoadMaskOutline.trace(width: 20, height: 12) { x, _ in x < 2 })
+    }
+
+    func testIntelRoadCropPreservesLandscapeAspectAndRemapsHorizon() {
+        let source = CGSize(width: 1920, height: 1080)
+        let high = IntelRoadCrop(sourceSize: source, horizon: 0.38)
+        let low = IntelRoadCrop(sourceSize: source, horizon: 0.52)
+        XCTAssertEqual(high.scale, 896.0 / 1920, accuracy: 1e-9)
+        XCTAssertEqual(high.scaledHeight, 504, accuracy: 1e-9)
+        XCTAssertEqual(high.top, -8, accuracy: 1e-9)
+        XCTAssertEqual(low.top, 0, accuracy: 1e-9)
+        XCTAssertEqual(high.roadRows.upperBound, 512)
+        XCTAssertEqual(low.roadRows.upperBound, 504)
+        let p = low.sourcePoint(.init(x: 0.8, y: Double(low.roadRows.lowerBound) / 511))
+        XCTAssertEqual(p.x, 0.8, accuracy: 1e-9)
+        XCTAssertEqual(p.y, 0.52, accuracy: 0.003)
+
+        let taller = IntelRoadCrop(sourceSize: .init(width: 1440, height: 1080), horizon: 0.5)
+        XCTAssertGreaterThan(taller.top, 0)
+        XCTAssertGreaterThan(taller.scaledHeight - taller.top, 512)
+    }
+
+    func testIntelCenterTraceUsesDetectedPaintAndPreservesItsGaps() throws {
+        let outline = try XCTUnwrap(RoadMaskOutline.trace(width: 160, height: 96) { x, _ in
+            (20..<140).contains(x)
+        })
+        let trace = IntelRoadOverlay.centerMarkings(in: outline, width: 160, height: 96) { x, y in
+            (18..<25).contains(x)
+                || ((68..<73).contains(x) && ((20..<43).contains(y) || (60..<84).contains(y)))
+                || ((50..<105).contains(x) && (46..<50).contains(y))
+        }
+
+        XCTAssertEqual(trace.count, 2)
+        XCTAssertTrue(trace.joined().allSatisfy { abs($0.x - 70.5 / 160) < 1e-9 })
+        XCTAssertTrue(trace.joined().allSatisfy { $0.y < 43.0 / 95 || $0.y >= 60.0 / 95 })
+        XCTAssertTrue(IntelRoadOverlay.centerMarkings(in: outline, width: 160, height: 96) { _, _ in false }.isEmpty)
     }
 
     func testTracePreservesAllDetectionFieldsAndCancellationChecks() throws {

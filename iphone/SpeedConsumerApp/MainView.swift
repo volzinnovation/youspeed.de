@@ -1377,8 +1377,8 @@ struct MainView: View {
                 DriveCameraPreview(
                     session: session,
                     orientation: viewModel.screenOrientation,
-                    laneRuntime: viewModel.laneDetectionRuntime,
-                    roadMaskSession: viewModel.roadPathSession,
+                    laneRuntime: viewModel.legacyLaneWorkloadPreview ? viewModel.laneDetectionRuntime : nil,
+                    intelRoadPreview: viewModel.legacyLaneWorkloadPreview ? nil : viewModel.intelRoadPreview,
                     calibrationStore: viewModel.visualCalibrationStore,
                     sourceGeometryProvider: { viewModel.lanePreviewSourceGeometry },
                     activityAllowedProvider: { viewModel.lanePreviewActivityAllowed },

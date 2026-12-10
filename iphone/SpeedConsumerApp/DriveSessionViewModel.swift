@@ -884,6 +884,14 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     lazy var laneDetectionRuntime = LaneDetectionRuntime(previewSession: lanePreviewSession, calibrationStore: visualCalibrationStore)
     let roadPathSession = RoadPathSession()
     let visualCalibrationStore = VisualRoadCalibrationStore()
+    lazy var intelRoadPreview = IntelRoadPreviewRuntime(calibrationStore: visualCalibrationStore)
+    var legacyLaneWorkloadPreview: Bool {
+        #if DEBUG
+        return ProcessInfo.processInfo.environment["LANE_FULL_WORKLOAD_RUN_ID"] != nil
+        #else
+        return false
+        #endif
+    }
     private let visualCalibrationPreviewConsumer = VisualRoadCalibrationPreviewConsumer()
     @Published private(set) var visualRoadCalibration: VisualRoadCalibration?
     @Published private(set) var visualCalibrationPreview: VisualRoadCalibrationPreview?
@@ -2487,7 +2495,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         driveCaptureCoordinator = DriveCaptureCoordinator(queueStore: nil)
         startPanoramaxQueueMaintenance()
         driveCaptureCoordinator?.setScreenOrientation(screenOrientation)
-        driveCaptureCoordinator?.setLaneFrameConsumer(laneDetectionRuntime)
+        driveCaptureCoordinator?.setLaneFrameConsumer(legacyLaneWorkloadPreview ? laneDetectionRuntime : intelRoadPreview)
         laneDetectionRuntime.onPreviewDiagnostic = { [weak self] text in
             guard let self, self.debugLoggingEnabled else { return }
             self.appendTSRLog("lane_preview_frame_v1=\(text)", timestamp:Date())
@@ -2926,14 +2934,23 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
 
     private func refreshLaneDetectionActivity(reason: String = "capture_state") {
         roadPathSession.configureCamera(clock: driveCaptureCoordinator?.session.synchronizationClock)
-        laneDetectionRuntime.configure(
-            enabled: showDetectedLanes,
-            recording: driveCaptureCoordinator?.state == .recording
-                && driveCaptureCoordinator?.isDashcamModuleActive == true,
-            appActive: trafficSignApplicationIsActive,
-            sessionID: driveCaptureCoordinator?.activeCaptureSessionID,
-            sourceClock: driveCaptureCoordinator?.session.synchronizationClock
-        )
+        if legacyLaneWorkloadPreview {
+            laneDetectionRuntime.configure(
+                enabled: showDetectedLanes,
+                recording: driveCaptureCoordinator?.state == .recording
+                    && driveCaptureCoordinator?.isDashcamModuleActive == true,
+                appActive: trafficSignApplicationIsActive,
+                sessionID: driveCaptureCoordinator?.activeCaptureSessionID,
+                sourceClock: driveCaptureCoordinator?.session.synchronizationClock
+            )
+        } else {
+            let enabled = showDetectedLanes && trafficSignApplicationIsActive
+                && driveCaptureCoordinator?.state == .recording
+                && driveCaptureCoordinator?.isDashcamModuleActive == true
+            intelRoadPreview.configure(sessionID: enabled ? driveCaptureCoordinator?.activeCaptureSessionID : nil,
+                                       sourceClock: driveCaptureCoordinator?.session.synchronizationClock)
+            driveCaptureCoordinator?.setLaneAnalysisEnabled(enabled)
+        }
         appendCaptureConfigurationDiagnostic(reason: reason)
     }
 

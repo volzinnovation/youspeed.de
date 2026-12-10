@@ -2220,7 +2220,7 @@ struct DriveCameraPreview: UIViewRepresentable {
     let session: AVCaptureSession
     var orientation: ScreenOrientation = .portrait
     var laneRuntime: LaneDetectionRuntime? = nil
-    var roadMaskSession: RoadPathSession? = nil
+    var intelRoadPreview: IntelRoadPreviewRuntime? = nil
     var calibrationStore: VisualRoadCalibrationStore? = nil
     var sourceGeometryProvider: (() -> LanePreviewSourceGeometry?)? = nil
     var activityAllowedProvider: (() -> Bool)? = nil
@@ -2235,7 +2235,7 @@ struct DriveCameraPreview: UIViewRepresentable {
         view.videoPreviewLayer.videoGravity = .resizeAspectFill
         view.setLanePresentation(calibrationStore: calibrationStore, source: sourceGeometryProvider,
             active: activityAllowedProvider, diagnostic: onLanePresentation)
-        view.setLanePreview(runtime: laneRuntime, maskSession: roadMaskSession, enabled: showDetectedLanes, visible: previewVisible)
+        view.setLanePreview(runtime: laneRuntime, intelRoad: intelRoadPreview, enabled: showDetectedLanes, visible: previewVisible)
         view.updateVideoRotation()
         return view
     }
@@ -2247,12 +2247,12 @@ struct DriveCameraPreview: UIViewRepresentable {
         }
         uiView.setLanePresentation(calibrationStore: calibrationStore, source: sourceGeometryProvider,
             active: activityAllowedProvider, diagnostic: onLanePresentation)
-        uiView.setLanePreview(runtime: laneRuntime, maskSession: roadMaskSession, enabled: showDetectedLanes, visible: previewVisible)
+        uiView.setLanePreview(runtime: laneRuntime, intelRoad: intelRoadPreview, enabled: showDetectedLanes, visible: previewVisible)
         uiView.updateVideoRotation()
     }
 
     static func dismantleUIView(_ uiView: PreviewView, coordinator: Void) {
-        uiView.setLanePreview(runtime: nil, maskSession: nil, enabled: false, visible: false)
+        uiView.setLanePreview(runtime: nil, intelRoad: nil, enabled: false, visible: false)
         uiView.setLanePresentation(calibrationStore: nil, source: nil, active: nil, diagnostic: nil)
         uiView.videoPreviewLayer.session = nil
     }
@@ -2260,7 +2260,7 @@ struct DriveCameraPreview: UIViewRepresentable {
     final class PreviewView: UIView {
         var orientation: ScreenOrientation = .portrait
         private var laneRuntime: LaneDetectionRuntime?
-        private var roadMaskSession: RoadPathSession?
+        private var intelRoadPreview: IntelRoadPreviewRuntime?
         private var calibrationStore: VisualRoadCalibrationStore?
         private var sourceGeometryProvider: (() -> LanePreviewSourceGeometry?)?
         private var activityAllowedProvider: (() -> Bool)?
@@ -2320,11 +2320,11 @@ struct DriveCameraPreview: UIViewRepresentable {
             activityAllowedProvider = active; onLanePresentation = diagnostic
         }
 
-        func setLanePreview(runtime: LaneDetectionRuntime?, maskSession: RoadPathSession?, enabled: Bool, visible: Bool) {
+        func setLanePreview(runtime: LaneDetectionRuntime?, intelRoad: IntelRoadPreviewRuntime?, enabled: Bool, visible: Bool) {
             if laneRuntime !== runtime { laneRuntime?.setPreview(visible: false, rotation: 90) }
             laneRuntime = runtime
-            if roadMaskSession !== maskSession { roadMaskSession?.setRoadMaskPreviewEnabled(false) }
-            roadMaskSession = maskSession
+            if intelRoadPreview !== intelRoad { intelRoadPreview?.setVisible(false) }
+            intelRoadPreview = intelRoad
             lanesEnabled = enabled
             previewVisible = visible
             updateLaneActivity()
@@ -2335,7 +2335,7 @@ struct DriveCameraPreview: UIViewRepresentable {
             let previewConnection = videoPreviewLayer.connection
             let rotation = Int(previewConnection?.videoRotationAngle ?? 90)
             laneRuntime?.setPreview(visible: visible, rotation: rotation)
-            roadMaskSession?.setRoadMaskPreviewEnabled(visible)
+            intelRoadPreview?.setVisible(visible)
             if visible && laneTimer == nil {
                 let timer = Timer(timeInterval: 1.0 / 15, repeats: true) { [weak self] _ in self?.drawLanes() }
                 RunLoop.main.add(timer, forMode: .common)
@@ -2348,7 +2348,7 @@ struct DriveCameraPreview: UIViewRepresentable {
         }
 
         private func drawRoadOutline(source: LanePreviewSourceGeometry) -> Bool {
-            guard let frame = roadMaskSession?.roadMaskOverlay(), let outline = frame.outline,
+            guard let frame = intelRoadPreview?.latestFrame(), let overlay = frame.overlay,
                   frame.captureSessionID == source.captureSessionID,
                   frame.rawWidth == source.rawWidth, frame.rawHeight == source.rawHeight,
                   frame.rotationDegrees == source.rotationDegrees else { return false }
@@ -2359,17 +2359,16 @@ struct DriveCameraPreview: UIViewRepresentable {
                 videoPreviewLayer.layerPointConverted(fromCaptureDevicePoint:
                     LaneOverlayPolicy.capturePoint(point, rotation: source.rotationDegrees))
             }
-            func add(_ point: (RoadMaskOutline.Row) -> LanePoint, to path: CGMutablePath) {
-                for (index, row) in outline.rows.enumerated() {
-                    let target = project(point(row))
-                    if index == 0 { path.move(to: target) } else { path.addLine(to: target) }
-                }
+            func add(_ points: [LanePoint], to path: CGMutablePath) {
+                guard let first = points.first else { return }
+                path.move(to: project(first))
+                for point in points.dropFirst() { path.addLine(to: project(point)) }
             }
             let edges = CGMutablePath()
-            add(\.left, to: edges)
-            add(\.right, to: edges)
+            add(overlay.outline.rows.map(\.left), to: edges)
+            add(overlay.outline.rows.map(\.right), to: edges)
             let center = CGMutablePath()
-            add(\.center, to: center)
+            for marking in overlay.centerMarkings { add(marking, to: center) }
             let opacity = Float(age <= 0.6 ? 1 : (0.75 - age) / 0.15)
             for marker in [roadEdgeHalo, roadEdges] { marker.path = edges; marker.opacity = opacity }
             for marker in [roadCenterHalo, roadCenter] { marker.path = center; marker.opacity = opacity }
