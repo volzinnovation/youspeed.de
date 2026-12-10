@@ -180,7 +180,8 @@ final class IntelRoadPreviewRuntime: DriveVideoFrameConsumer, @unchecked Sendabl
     private let calibrationStore: VisualRoadCalibrationStore
     private let queue = DispatchQueue(label: "de.youspeed.intel-road", qos: .userInitiated,
                                       autoreleaseFrequency: .workItem)
-    private lazy var detector = Result { try IntelRoadDetector() }
+    private var detector: IntelRoadDetector?
+    private var startedLoading = false
     private var captureSessionID: String?
     private var sourceClock: CMClock?
     private var isVisible = false
@@ -193,6 +194,24 @@ final class IntelRoadPreviewRuntime: DriveVideoFrameConsumer, @unchecked Sendabl
 
     init(calibrationStore: VisualRoadCalibrationStore) {
         self.calibrationStore = calibrationStore
+    }
+
+    /// Model loading can take longer than a frame deadline. Admit frames only after it succeeds.
+    func prepare() {
+        lock.lock()
+        guard !startedLoading else { lock.unlock(); return }
+        startedLoading = true
+        lock.unlock()
+        queue.async { [self] in
+            do {
+                let model = try IntelRoadDetector()
+                lock.lock()
+                detector = model
+                lock.unlock()
+            } catch {
+                Self.log.error("Road model could not load: \(String(describing: error), privacy: .private)")
+            }
+        }
     }
 
     func configure(sessionID: String?, sourceClock: CMClock?) {
@@ -235,7 +254,7 @@ final class IntelRoadPreviewRuntime: DriveVideoFrameConsumer, @unchecked Sendabl
         }
 
         lock.lock()
-        guard isVisible, !inFlight, let sessionID = captureSessionID, let sourceClock else {
+        guard isVisible, !inFlight, let detector, let sessionID = captureSessionID, let sourceClock else {
             lock.unlock()
             return
         }
@@ -266,7 +285,7 @@ final class IntelRoadPreviewRuntime: DriveVideoFrameConsumer, @unchecked Sendabl
                 lock.unlock()
             }
             do {
-                let overlay = try detector.get().overlay(in: CIImage(cvPixelBuffer: pixel),
+                let overlay = try detector.overlay(in: CIImage(cvPixelBuffer: pixel),
                                                           orientation: orientation, calibration: calibration)
                 let elapsed = CMTimeGetSeconds(CMClockGetTime(hostClock)) - capture
                 let withinBudget = (0...IntelRoadDetector.budgetSeconds).contains(elapsed)

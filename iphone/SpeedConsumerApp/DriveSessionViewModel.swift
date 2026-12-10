@@ -2496,6 +2496,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         startPanoramaxQueueMaintenance()
         driveCaptureCoordinator?.setScreenOrientation(screenOrientation)
         driveCaptureCoordinator?.setLaneFrameConsumer(legacyLaneWorkloadPreview ? laneDetectionRuntime : intelRoadPreview)
+        if showDetectedLanes && !legacyLaneWorkloadPreview { intelRoadPreview.prepare() }
         laneDetectionRuntime.onPreviewDiagnostic = { [weak self] text in
             guard let self, self.debugLoggingEnabled else { return }
             self.appendTSRLog("lane_preview_frame_v1=\(text)", timestamp:Date())
@@ -2944,6 +2945,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
                 sourceClock: driveCaptureCoordinator?.session.synchronizationClock
             )
         } else {
+            if showDetectedLanes { intelRoadPreview.prepare() }
             let enabled = showDetectedLanes && trafficSignApplicationIsActive
                 && driveCaptureCoordinator?.state == .recording
                 && driveCaptureCoordinator?.isDashcamModuleActive == true
