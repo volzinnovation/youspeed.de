@@ -725,6 +725,28 @@ final class TrafficSignVisionTwoStageCoreMLBackend: TrafficSignShadowInferenceBa
         verifiesGermanTownFaces = verifiedPack.manifest.countries == ["DE"]
     }
 
+    func prepareForLiveFrames() {
+        guard usesGermanD4 && usesS1Classifier else { return }
+        // Exercise both Vision models before the first live sign needs them.
+        // The synthetic input and the resulting predictions stay inside initialization.
+        let gray = CIImage(color: CIColor(red: 0.45, green: 0.45, blue: 0.45))
+        let detectorSize = TrafficSignDetectorGeometry.size
+        let detectorBounds = CGRect(x: 0, y: 0, width: detectorSize, height: detectorSize)
+        do {
+            _ = try shadowInference(source: gray.cropped(to: detectorBounds), orientation: .up,
+                                    context: detectorContext)
+            let side = TrafficSignClassifierInput.s1Size
+            let classifierBounds = CGRect(x: 0, y: 0, width: side, height: side)
+            guard let image = detectorContext.createCGImage(gray, from: classifierBounds) else { return }
+            let request = VNCoreMLRequest(model: classifierModel)
+            request.imageCropAndScaleOption = .scaleFill
+            try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
+        } catch {
+            Logger(subsystem: "de.youspeed.SpeedConsumer", category: "tsr")
+                .error("Sign model warmup failed: \(String(describing: error), privacy: .private)")
+        }
+    }
+
     func detections(
         in pixelBuffer: CVPixelBuffer,
         orientation: CGImagePropertyOrientation
@@ -2693,7 +2715,9 @@ enum TrafficSignRuntimeBootstrap {
                 case .directDetection:
                     backend = try TrafficSignVisionCoreMLBackend(verifiedPack: pack)
                 case .proposalClassification:
-                    backend = try TrafficSignVisionTwoStageCoreMLBackend(verifiedPack: pack)
+                    let twoStage = try TrafficSignVisionTwoStageCoreMLBackend(verifiedPack: pack)
+                    twoStage.prepareForLiveFrames()
+                    backend = twoStage
                 }
             }
             let shadowEvidenceStoreV2: TrafficSignShadowEvidenceStoreV2?
