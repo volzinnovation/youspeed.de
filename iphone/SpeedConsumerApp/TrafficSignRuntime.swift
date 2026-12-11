@@ -795,14 +795,8 @@ final class TrafficSignVisionTwoStageCoreMLBackend: TrafficSignShadowInferenceBa
         let upright = live || usesGermanD4 ? Self.phoneAnalysisSource(oriented) : oriented
         let width = Int(upright.extent.width), height = Int(upright.extent.height)
         guard width > 0, height > 0 else { throw TrafficSignInferenceBackendError.incompatibleOutput }
-        let windows: [CGRect]
-        if live, usesGermanD4, let roadside {
-            windows = [roadside.bounds(width: width, height: height)]
-        } else if usesTwoDetectorWindows {
-            windows = TrafficSignDetectorGeometry.twoEdgeWindows(width: width, height: height)
-        } else {
-            windows = [CGRect(x: 0, y: 0, width: width, height: height)]
-        }
+        let windows = TrafficSignDetectorGeometry.inferenceWindows(width: width, height: height,
+            live: live, usesGermanD4: usesGermanD4, usesTwoDetectorWindows: usesTwoDetectorWindows, roadside: roadside)
         let inputs = try windows.map { window in
             try TrafficSignDetectorInput(source: upright, orientation: .up, context: context, window: window)
         }
@@ -1439,6 +1433,9 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
         let snapshot: TrafficSignFrameSnapshot
         var roadPathCapture: RoadPathCameraCapture? = nil
         var visualCalibration: VisualRoadCalibration? = nil
+        // Preserve the fact that a saved profile was supplied even when incompatible.
+        // Missing guidance must not silently reinterpret that mount as the default.
+        var suppliedCalibrationRevision: String? = nil
     }
 
     private struct SuccessfulProcessingResult {
@@ -1506,13 +1503,14 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
     private var roadsideSignFilter = RoadsideSignFilter()
     // Set during bootstrap before attaching the camera consumer. The supplier is a bounded,
     // thread-safe snapshot read; it must not start another detector invocation.
-    var roadsideGeometryProvider: @Sendable () -> RoadsideSignGeometry? = { nil }
+    var roadsideGeometryProvider: @Sendable (RoadsideSignFrame) -> RoadsideSignGeometry? = { _ in nil }
     private let roadPathSession: RoadPathSession?
     private static let intelRoadLog = Logger(subsystem: "de.youspeed.SpeedConsumer", category: "intel-road")
     private let visualCalibrationProvider: @Sendable () -> VisualRoadCalibration?
     private let inferenceCropContext = CIContext(options: [.cacheIntermediates: false])
     private var applicabilityScope: TSRApplicabilityScope?
     private var liveAdmissionTrackID: String?
+    private var passageCropAssociation = TrafficSignPassageCropAssociation()
     private var supplementaryTextTracker = TrafficSignSupplementaryTextTracker()
     private var supplementaryOCRDiagnostic: String?
     private var supplementaryOCRDeferralCounts: [String: Int] = [:]
@@ -1602,6 +1600,7 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
               let snapshot = snapshotProvider() else {
             return
         }
+        let suppliedCalibration = visualCalibrationProvider()
         submitLive(
             WorkItem(
                 eventId: UUID().uuidString.lowercased(),
@@ -1612,7 +1611,8 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                 timestampUTC: timestampUTC,
                 snapshot: snapshot,
                 roadPathCapture: RoadPathCameraCapture.capture(sampleBuffer, orientation: orientation, sourceClock: roadPathSession?.sourceClock()),
-                visualCalibration: compatibleVisualCalibration(for: .pixelBuffer(pixelBuffer), orientation: orientation)
+                visualCalibration: compatibleVisualCalibration(for: .pixelBuffer(pixelBuffer), orientation: orientation,
+                    calibration: suppliedCalibration), suppliedCalibrationRevision: suppliedCalibration?.revision
             )
         )
     }
@@ -1628,6 +1628,7 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
         snapshot: TrafficSignFrameSnapshot
     ) {
         guard snapshot.context?.isValid == true else { return }
+        let suppliedCalibration = visualCalibrationProvider()
         submitWithoutCadence(
             WorkItem(
                 eventId: UUID().uuidString.lowercased(),
@@ -1637,7 +1638,8 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                 source: .cameraStill,
                 timestampUTC: timestampUTC,
                 snapshot: snapshot,
-                visualCalibration: compatibleVisualCalibration(for: .pixelBuffer(pixelBuffer), orientation: orientation)
+                visualCalibration: compatibleVisualCalibration(for: .pixelBuffer(pixelBuffer), orientation: orientation,
+                    calibration: suppliedCalibration), suppliedCalibrationRevision: suppliedCalibration?.revision
             )
         )
     }
@@ -1649,6 +1651,7 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
         snapshot: TrafficSignFrameSnapshot
     ) {
         guard snapshot.context?.isValid == true else { return }
+        let suppliedCalibration = visualCalibrationProvider()
         submitWithoutCadence(
             WorkItem(
                 eventId: UUID().uuidString.lowercased(),
@@ -1658,7 +1661,8 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                 source: .cameraStill,
                 timestampUTC: timestampUTC,
                 snapshot: snapshot,
-                visualCalibration: compatibleVisualCalibration(for: .cgImage(cgImage), orientation: orientation)
+                visualCalibration: compatibleVisualCalibration(for: .cgImage(cgImage), orientation: orientation,
+                    calibration: suppliedCalibration), suppliedCalibrationRevision: suppliedCalibration?.revision
             )
         )
     }
@@ -1772,17 +1776,28 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
         inferenceQueue.async { [weak self] in
             guard let self else { return }
             let dimensions = Self.orientedDimensions(for: item.image, orientation: item.orientation)
-            let roadside = item.source == .liveFrame && self.verifiedPack.usesGermanD4
-                ? TrafficSignRoadsideWindow(countryCode: item.snapshot.drivingCountryCode, calibration: item.visualCalibration)
-                : nil
-            let recognitionInputMode = roadside == nil ? "full_frame_letterbox_1024" : "roadside_window_letterbox_1024"
-            let geometryMode = roadside.map { $0.drivesOnLeft ? "mobile-left-roadside-1024-v1" : "mobile-right-roadside-1024-v1" }
-                ?? "mobile-full-frame-1024-v1"
+            let suppliedCalibrationRevision = item.suppliedCalibrationRevision ?? item.visualCalibration?.revision
+            let usesGuidance = item.source == .liveFrame && self.verifiedPack.usesGermanD4
+            let geometryMode = usesGuidance ? "mobile-right-roadside-1024-v3" : "mobile-full-frame-1024-v1"
             let frameScope = TSRApplicabilityScope(sessionId: item.snapshot.captureSessionId ?? "no-session",
                 bundleId: item.snapshot.context?.sourceSignature.bundleSHA256 ?? "unverified",
-                cameraGeometryId: "\(geometryMode):\(item.orientation.rawValue):\(dimensions.width)x\(dimensions.height):visual=\(item.visualCalibration?.revision ?? "none")",
+                cameraGeometryId: "\(geometryMode):\(item.orientation.rawValue):\(dimensions.width)x\(dimensions.height):visual=\(suppliedCalibrationRevision ?? "none")",
                 generation: item.snapshot.sessionGeneration, contextGeneration: item.snapshot.contextGeneration,
                 traversalEpoch: item.snapshot.context?.traversalEpoch ?? 0)
+            let roadsideFrame = self.roadsideFrame(item: item, scope: frameScope,
+                width: dimensions.width, height: dimensions.height)
+            let roadsideGeometry = self.roadsideGeometryProvider(roadsideFrame)
+            // Freeze the same guidance for acquisition and admission. No detector wait,
+            // newer road snapshot, second crop, or classifier change is introduced.
+            let guidance = usesGuidance ? RoadsideSignGuidance.resolve(frame: roadsideFrame,
+                calibration: item.visualCalibration, geometry: roadsideGeometry) : nil
+            let roadside = usesGuidance ? TrafficSignRoadsideWindow(countryCode: item.snapshot.drivingCountryCode,
+                calibration: item.visualCalibration, guidance: guidance) : nil
+            let recognitionInputMode = !usesGuidance ? "full_frame_letterbox_1024"
+                : guidance == nil ? "right_default_guidance_unavailable_1024"
+                : guidance?.source == "default" ? "right_default_window_1024" : "right_guided_window_letterbox_1024"
+            // Include the actual rounded fallback crop in loss censorship as well.
+            let detectorROI = roadside?.normalizedBounds(width: dimensions.width, height: dimensions.height)
             var preparedRoadPath: RoadPathPreparedFrame?
             var preparationUnavailableReason = "frame_input_unavailable"
             let prepare = { () -> Bool in
@@ -1859,7 +1874,7 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                     if self.fusionSessionGeneration != item.snapshot.sessionGeneration
                         || self.fusionContextGeneration != item.snapshot.contextGeneration {
                         self.fusion.reset(); self.annotationFusion.reset()
-                        self.passageFinalizer.reset()
+                        self.passageFinalizer.reset(); self.passageCropAssociation.reset()
                         self.applicabilitySession.reset()
                         self.shadowRuntimeV2?.reset()
                         self.fusionSessionGeneration = item.snapshot.sessionGeneration
@@ -1886,9 +1901,17 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                         road: item.snapshot.applicabilityMapFix?.snapshot(scope: scope),
                         country: self.verifiedPack.manifest.countries.count == 1 ? self.verifiedPack.manifest.countries.first : nil)
                     if TSRApplicabilityConfiguration.defaultMode != "shadow", self.applicabilityScope != scope {
-                        self.fusion.reset(); self.annotationFusion.reset(); self.passageFinalizer.reset()
+                        self.fusion.reset(); self.annotationFusion.reset(); self.passageFinalizer.reset(); self.passageCropAssociation.reset()
                     }
-                    if self.applicabilityScope != scope { self.liveAdmissionTrackID = nil }
+                    // Lane-following window motion preserves full-source physical tracking.
+                    // Missing signs are censored against the actual current crop below.
+                    if self.applicabilityScope?.cameraGeometryId != scope.cameraGeometryId {
+                        self.fusion.reset(); self.passageFinalizer.reset(); self.passageCropAssociation.reset(); self.roadsideSignFilter.reset()
+                        self.liveAdmissionTrackID = nil
+                    }
+                    if self.applicabilityScope != scope {
+                        self.liveAdmissionTrackID = nil; self.passageCropAssociation.reset()
+                    }
                     self.applicabilityScope = scope
                     let applicability = self.applicabilitySession.evaluate(batch,
                         verifiedZones: Set(verifiedZoneIndices.map { "\(item.frameId):\($0)" }))
@@ -1910,22 +1933,55 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                         } else { roadPathDiagnostic = skipped(preparationUnavailableReason) }
                     } else { roadPathDiagnostic = nil }
                     let roadsideStartedAt = ProcessInfo.processInfo.systemUptime
-                    let roadsideDecisions = self.roadsideDecisions(item: item, batch: batch,
-                        diagnostic: applicability, width: dimensions.width, height: dimensions.height)
+                    let roadsideDecisions = self.roadsideDecisions(frame: roadsideFrame,
+                        geometry: roadsideGeometry, guidance: guidance, batch: batch, diagnostic: applicability)
+                    var cropLossCensored = false
+                    if let detectorROI, TrafficSignROICensor.hasInternalBoundary(detectorROI),
+                       self.liveAdmissionTrackID != nil || self.passageFinalizer.activePhysicalTrackID != nil {
+                        let cropPhysicalID = self.passageCropAssociation.physicalTrackID(
+                            activePassageTrackID: self.passageFinalizer.activePhysicalTrackID,
+                            liveAdmissionTrackID: self.liveAdmissionTrackID)
+                        let previous = cropPhysicalID.flatMap { id in
+                            applicability.tracks.first { $0.trackId == id }
+                        }
+                        let stillObserved = previous?.visibility == "observed" && previous?.associationAmbiguous == false
+                        if !stillObserved {
+                            let samples = previous?.samples.suffix(2).map {
+                                TrafficSignCropObservation(box: CGRect(x: $0.candidate.box.x, y: $0.candidate.box.y,
+                                    width: $0.candidate.box.width, height: $0.candidate.box.height), capturedAtMs: $0.capturedAtMs)
+                            } ?? []
+                            cropLossCensored = TrafficSignROICensor.lossIsCensored(samples: samples,
+                                currentAtMs: batch.capturedAtMs, roi: detectorROI)
+                            if cropLossCensored {
+                                // Permanent cancellation: a later empty frame cannot turn
+                                // this cropped-out sign into an artificial passage event.
+                                self.fusion.reset(); self.passageFinalizer.reset(); self.passageCropAssociation.reset(); self.liveAdmissionTrackID = nil
+                            }
+                        }
+                    }
                     let roadsideWithheld = Set(roadsideDecisions.filter(\.shouldWithhold).map(\.candidateID))
                     if let data = try? JSONEncoder().encode(roadsideDecisions),
                        let decisions = try? JSONSerialization.jsonObject(with: data) {
                         var fields = roadPathDiagnostic.flatMap { $0.data(using: .utf8) }
                             .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
                             ?? ["schemaVersion": 1, "frameId": item.frameId]
-                        fields["roadsideSignFilter"] = ["schemaVersion": 1, "decisions": decisions,
-                            "processingMs": max(0, (ProcessInfo.processInfo.systemUptime - roadsideStartedAt) * 1000)]
+                        var roadsideFields: [String: Any] = ["schemaVersion": 2, "decisions": decisions,
+                            "processingMs": max(0, (ProcessInfo.processInfo.systemUptime - roadsideStartedAt) * 1000),
+                            "cropLossCensored": cropLossCensored]
+                        if let guidance {
+                            roadsideFields["guidance"] = ["source": guidance.source,
+                                "leftAnchorX": guidance.leftAnchorX, "rightAnchorX": guidance.rightAnchorX,
+                                "horizonY": guidance.horizonY, "roadBottomY": guidance.roadBottomY,
+                                "detectorTop": guidance.detectorTop, "detectorBottom": guidance.detectorBottom,
+                                "detectorLeft": guidance.detectorLeft, "detectorRight": guidance.detectorRight]
+                        }
+                        fields["roadsideSignFilter"] = roadsideFields
                         roadPathDiagnostic = (try? JSONSerialization.data(withJSONObject: fields))
                             .flatMap { String(data: $0, encoding: .utf8) }
                     }
                     if let previous = self.liveAdmissionTrackID,
                        roadsideDecisions.contains(where: { $0.trackID == previous && $0.shouldWithhold }) {
-                        self.fusion.reset(); self.passageFinalizer.reset(); self.liveAdmissionTrackID = nil
+                        self.fusion.reset(); self.passageFinalizer.reset(); self.passageCropAssociation.reset(); self.liveAdmissionTrackID = nil
                     }
                     let exitWithheld = TSRMotorwayExitPolicy.withheldCandidates(batch)
                     let accessWithheld = self.applicabilitySession.accessRoadWithheldCandidateIDs
@@ -1941,17 +1997,17 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                     if let previous = self.liveAdmissionTrackID,
                        applicability.decisions.contains(where: { $0.trackId == previous && TSRLiveSignAdmission.blocks($0) }) {
                         // Withheld evidence is cancellation, never an analyzed disappearance.
-                        self.fusion.reset(); self.passageFinalizer.reset(); self.liveAdmissionTrackID = nil
+                        self.fusion.reset(); self.passageFinalizer.reset(); self.passageCropAssociation.reset(); self.liveAdmissionTrackID = nil
                     }
                     if !exitWithheld.isEmpty {
                         // Withholding is not an analyzed disappearance and must
                         // never finalize an earlier view of the same exit sign.
-                        self.fusion.reset(); self.passageFinalizer.reset()
+                        self.fusion.reset(); self.passageFinalizer.reset(); self.passageCropAssociation.reset()
                     }
                     let enforcing = TSRApplicabilityConfiguration.defaultMode != "shadow"
                     if enforcing, let activeID = self.passageFinalizer.activePhysicalTrackID,
                        !applicability.tracks.contains(where: { $0.trackId == activeID }) {
-                        self.passageFinalizer.reset() // Expiry cancels without synthesizing passage.
+                        self.passageFinalizer.reset(); self.passageCropAssociation.reset() // Expiry cancels without synthesizing passage.
                     }
                     let activeTrackID = self.passageFinalizer.activePhysicalTrackID
                     let eligibleTracks = applicability.tracks.filter { track in
@@ -1994,7 +2050,27 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                         eventTrackID = applicability.tracks.first { $0.samples.last?.candidate.candidateId == "\(item.frameId):\(index)" }?.trackId
                     } else { eventTrackID = nil }
                     event.applicabilityDecision = applicability.decisions.first { $0.trackId == eventTrackID }
-                    if event.candidate != nil { self.liveAdmissionTrackID = eventTrackID }
+                    if let candidate = event.candidate {
+                        let identityChanged = self.passageCropAssociation.record(passageTrackID: candidate.trackId,
+                            physicalTrackID: eventTrackID, activePassageTrackID: self.passageFinalizer.activePhysicalTrackID)
+                        if identityChanged, let detectorROI, TrafficSignROICensor.hasInternalBoundary(detectorROI) {
+                            // Semantic fusion may reuse its UUID for a different physical panel.
+                            // Cancel A before ingesting B; full-frame passage is unchanged.
+                            self.passageFinalizer.reset(); self.passageCropAssociation.reset()
+                            self.passageCropAssociation.record(passageTrackID: candidate.trackId,
+                                physicalTrackID: eventTrackID, activePassageTrackID: nil)
+                            cropLossCensored = true
+                            if let data = roadPathDiagnostic?.data(using: .utf8),
+                               var fields = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                               var roadside = fields["roadsideSignFilter"] as? [String: Any] {
+                                roadside["cropLossCensored"] = true; roadside["cropIdentityRebound"] = true
+                                fields["roadsideSignFilter"] = roadside
+                                roadPathDiagnostic = (try? JSONSerialization.data(withJSONObject: fields))
+                                    .flatMap { String(data: $0, encoding: .utf8) }
+                            }
+                        }
+                        self.liveAdmissionTrackID = eventTrackID
+                    }
                     // Raw confirmation remains available only to the annotation sink. It is
                     // never sent to preview, display, finalizer, resolver or correction storage.
                     var annotationEvent: TrafficSignRecognitionEvent? = nil
@@ -2358,12 +2434,13 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
         ))
     }
 
-    private func roadsideDecisions(item: WorkItem, batch: TSRFrameCandidateBatch,
-        diagnostic: TSRApplicabilityDiagnostic, width: Int, height: Int) -> [RoadsideSignDecision] {
-        let road = batch.road
+    private func roadsideFrame(item: WorkItem, scope: TSRApplicabilityScope,
+                               width: Int, height: Int) -> RoadsideSignFrame {
+        let road = item.snapshot.applicabilityMapFix?.snapshot(scope: scope)
+        let capturedAtMs = item.timestampUTC.timeIntervalSince1970 * 1000
         let reliable = road.map {
-            $0.scope == batch.scope && $0.wayId != nil && $0.matchedStable
-                && (0...1500).contains(batch.capturedAtMs - $0.capturedAtMs)
+            $0.scope == scope && $0.wayId != nil && $0.matchedStable
+                && (0...1500).contains(capturedAtMs - $0.capturedAtMs)
                 && $0.horizontalAccuracyM.map { $0.isFinite && (0...20).contains($0) } == true
                 && $0.courseAccuracyDeg.map { $0.isFinite && (0...25).contains($0) } == true
                 && $0.courseDeg?.isFinite == true && $0.localTangentDeg?.isFinite == true
@@ -2376,13 +2453,18 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
         case .left: rotation = 270
         default: rotation = -1
         }
-        let frame = RoadsideSignFrame(scopeID: String(describing: batch.scope),
+        return RoadsideSignFrame(scopeID: String(describing: scope),
             captureSessionID: item.snapshot.captureSessionId, captureHostSeconds: item.roadPathCapture?.captureHostSeconds,
             imageWidth: width, imageHeight: height, rotationDegrees: rotation,
-            calibrationRevision: item.visualCalibration?.revision,
+            calibrationRevision: item.suppliedCalibrationRevision ?? item.visualCalibration?.revision,
             drivesOnLeft: TrafficSignRoadsideWindow(countryCode: item.snapshot.drivingCountryCode,
                 calibration: item.visualCalibration).drivesOnLeft,
             roadContextReliable: item.source == .liveFrame && reliable)
+    }
+
+    private func roadsideDecisions(frame: RoadsideSignFrame, geometry: RoadsideSignGeometry?,
+        guidance: RoadsideSignGuidance?, batch: TSRFrameCandidateBatch,
+        diagnostic: TSRApplicabilityDiagnostic) -> [RoadsideSignDecision] {
         let observations = batch.candidates.map { candidate in
             let track = diagnostic.tracks.first { !$0.associationAmbiguous && $0.visibility == "observed"
                 && $0.samples.last?.frameId == batch.frameId && $0.samples.last?.candidate.candidateId == candidate.candidateId }
@@ -2390,12 +2472,13 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                 classID: candidate.rawClassId ?? "", x: candidate.box.x, y: candidate.box.y,
                 width: candidate.box.width, height: candidate.box.height, qualified: candidate.recognitionEligible)
         }
-        return roadsideSignFilter.evaluate(frame: frame, geometry: roadsideGeometryProvider(), observations: observations)
+        return roadsideSignFilter.evaluate(frame: frame, geometry: geometry, observations: observations, guidance: guidance)
     }
 
-    private func compatibleVisualCalibration(for image: Image, orientation: CGImagePropertyOrientation) -> VisualRoadCalibration? {
+    private func compatibleVisualCalibration(for image: Image, orientation: CGImagePropertyOrientation,
+                                            calibration: VisualRoadCalibration?) -> VisualRoadCalibration? {
         let dimensions = Self.orientedDimensions(for: image, orientation: orientation)
-        guard let calibration = visualCalibrationProvider(),
+        guard let calibration,
               calibration.compatible(width: dimensions.width, height: dimensions.height,
                   orientationKey: "rear:exif:\(orientation.rawValue)") else { return nil }
         return calibration

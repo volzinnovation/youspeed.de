@@ -827,15 +827,15 @@ class ConsumerSessionController(
     internal fun roadsideSignGeometry(): RoadsideSignGeometry? {
         val frame = roadPreview() ?: return null
         val outline = frame.outline ?: return null
-        val profile = visualRoadCalibration ?: return null
+        val profile = visualRoadCalibration
         val rotated = frame.geometry.rotationDegrees % 180 != 0
         val width = if (rotated) frame.geometry.height else frame.geometry.width
         val height = if (rotated) frame.geometry.width else frame.geometry.height
-        if (frame.outcome != "observed" || profile.revision != frame.calibrationRevision ||
-            !profile.compatible(width, height, "rear:rotation:${frame.geometry.rotationDegrees}") ||
+        if (frame.outcome != "observed" || profile?.revision != frame.calibrationRevision ||
+            (profile != null && !profile.compatible(width, height, "rear:rotation:${frame.geometry.rotationDegrees}")) ||
             SystemClock.elapsedRealtimeNanos() - frame.capturedAtNanos !in 0L..350_000_000L) return null
         return RoadsideSignGeometry(frame.scope.toString(), frame.capturedAtNanos / 1e9,
-            width, height, frame.geometry.rotationDegrees, profile.revision,
+            width, height, frame.geometry.rotationDegrees, profile?.revision ?: "default",
             outline.rows.map { RoadsideSignRoadRow(it.left.y, it.left.x, it.right.x) }, outline.rows.size >= 6)
     }
 

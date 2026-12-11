@@ -5,6 +5,49 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class TrafficSignDetectorGeometryTests {
+    @Test fun rightWindowMapsBothAxesBackToFullSource() {
+        val window=TrafficSignDetectorWindow(896,1024,1024,56)
+        val full=window.sourceBox(NormalizedTrafficSignBoundingBox(0.0,0.0,1.0,1.0),1920,1080)
+        assertEquals(896.0/1920,full.x,1e-12);assertEquals(56.0/1080,full.y,1e-12)
+        assertEquals(1024.0/1920,full.width,1e-12);assertEquals(1024.0/1080,full.height,1e-12)
+        val mapped=window.sourceBox(NormalizedTrafficSignBoundingBox(.25,.25,.1,.2),1920,1080)
+        assertEquals((896.0+256)/1920,mapped.x,1e-12);assertEquals((56.0+256)/1080,mapped.y,1e-12)
+        assertEquals(102.4/1920,mapped.width,1e-12);assertEquals(204.8/1080,mapped.height,1e-12)
+    }
+
+    @Test fun oneRightWindowDefaultsToNativeSquareAndNeverFallsBackToWholeFrame() {
+        val expected=TrafficSignDetectorWindow(896,1024,1024,56)
+        assertEquals(expected,TrafficSignDetectorWindow.rightRoadside(1920,1080,null))
+        val frame=RoadsideSignFrame("scope","camera",0.0,1920,1080,0,null,false,false)
+        val default=requireNotNull(RoadsideSignGuidance.resolve(frame,null,null))
+        assertEquals(expected,TrafficSignDetectorWindow.rightRoadside(1920,1080,default))
+        assertEquals(expected,TrafficSignDetectorWindow.rightRoadside(1920,1080,
+            default.copy(detectorLeft=0.0,detectorRight=1.0,detectorTop=0.0,detectorBottom=1.0)))
+        assertEquals(expected,TrafficSignDetectorWindow.rightRoadside(1920,1080,default.copy(detectorLeft=Double.NaN)))
+        assertEquals(TrafficSignDetectorWindow(1792,2048,2048,112),TrafficSignDetectorWindow.rightRoadside(3840,2160,null))
+        assertEquals(TrafficSignDetectorWindow(56,1024,1024,896),TrafficSignDetectorWindow.rightRoadside(1080,1920,null))
+    }
+
+    @Test fun guidedRightWindowRoundsOutwardAndKeepsActualRightSourceEdge() {
+        val guidance=RoadsideSignGuidance(.40,.72,.50,.92,"lane",.20,.92,.60,1.0)
+        val window=TrafficSignDetectorWindow.rightRoadside(1920,1080,guidance)
+        assertEquals(TrafficSignDetectorWindow(1152,768,778,216),window)
+        val roi=window.sourceBox(NormalizedTrafficSignBoundingBox(0.0,0.0,1.0,1.0),1920,1080)
+        assertEquals(1.0,roi.x+roi.width,1e-12)
+        org.junit.Assert.assertTrue(roi.y<=.20);org.junit.Assert.assertTrue(roi.y+roi.height>=.92)
+    }
+
+    @Test fun liveDetectorBoundaryAlwaysChoosesOneCropWhileOfflineComparisonsRemainAvailable() {
+        val expected=TrafficSignDetectorWindow(896,1024,1024,56)
+        val guided=TrafficSignDetectorWindow(1152,768,778,216)
+        for(legacyTwoWindows in listOf(false,true)) {
+            assertEquals(listOf(expected),TrafficSignDetectorWindow.inferenceWindows(1920,1080,null,legacyTwoWindows,true))
+            assertEquals(listOf(guided),TrafficSignDetectorWindow.inferenceWindows(1920,1080,guided,legacyTwoWindows,true))
+        }
+        assertEquals(listOf<TrafficSignDetectorWindow?>(null),TrafficSignDetectorWindow.inferenceWindows(1920,1080,null,false,false))
+        assertEquals(2,TrafficSignDetectorWindow.inferenceWindows(1920,1080,null,true,false).size)
+    }
+
     @Test fun roadOutlineUsesBottomConnectedEdgesAndTheirMidpoint() {
         val outline = requireNotNull(RoadMaskOutline.trace(20, 12) { x, y ->
             when {

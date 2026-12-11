@@ -94,4 +94,143 @@ final class RoadsideSignFilterTests: XCTestCase {
         XCTAssertEqual(filter.evaluate(frame:frame(0.3),geometry:road(0.3),observations:[sign()])[0].observations,1)
         XCTAssertEqual(filter.evaluate(frame:frame(0.4,scope:"new-way"),geometry:road(0.4),observations:[sign()])[0].observations,1)
     }
+    private var guidance: RoadsideSignGuidance {
+        .init(leftAnchorX:0.46,rightAnchorX:0.54,horizonY:0.42,roadBottomY:0.92,
+              source:"calibration",detectorTop:0.12,detectorBottom:0.92)
+    }
+    func testGuidedFilterRejectsBothSideStreetExamplesWithoutMapOrAsphaltAtPanel() {
+        for (x,code) in [(0.22,"maxspeed:30"),(0.73,"zone:30")] {
+            var filter=RoadsideSignFilter()
+            for (index,t) in [0.0,0.25,0.5,0.75,1.0].enumerated() {
+                let d=filter.evaluate(frame:frame(t,reliable:false),geometry:nil,
+                    observations:[sign(x,code:code,y:0.3)],guidance:guidance)[0]
+                XCTAssertTrue(d.shouldWithhold,"No false offer at \(t)")
+                XCTAssertEqual(d.status,index == 0 ? "pending" : "outside")
+            }
+        }
+    }
+    func testRightOnlyGuidanceKeepsRightSignsAndDoesNotMirrorOrAdmitLeftTownExit() {
+        for countryDrivesLeft in [false,true] {
+            for (x,code) in [(0.56,"maxspeed:70"),(0.61,"city:end")] {
+                var filter=RoadsideSignFilter()
+                let d=filter.evaluate(frame:frame(0,left:countryDrivesLeft,reliable:false),geometry:nil,
+                    observations:[sign(x,code:code,y:0.3)],guidance:guidance)[0]
+                XCTAssertEqual(d.status,"inside"); XCTAssertFalse(d.shouldWithhold)
+            }
+            var filter=RoadsideSignFilter()
+            XCTAssertTrue(filter.evaluate(frame:frame(0,left:countryDrivesLeft),geometry:nil,
+                observations:[sign(0.33,code:"city:end")],guidance:guidance)[0].shouldWithhold)
+        }
+    }
+    func testSameAcquiredPanelCanMoveToRightImageEdgeWithoutReenteringAcquisitionBand() {
+        for code in ["maxspeed:70","city:end"] {
+            var filter=RoadsideSignFilter()
+            for (i,cx) in [0.57,0.62,0.74,0.87,0.96].enumerated() {
+                let w=0.02+Double(i)*0.008
+                let o=RoadsideSignObservation(candidateID:"c",trackID:"t",classID:code,
+                    x:cx-w/2,y:0.6-Double(i)*0.025,width:w,height:w,qualified:true)
+                let d=filter.evaluate(frame:frame(Double(i)*0.25),geometry:nil,observations:[o],guidance:guidance)[0]
+                XCTAssertFalse(d.shouldWithhold,"Lost acquired positive at \(i)")
+            }
+        }
+    }
+    func testRightUpGrowingNegativeCannotAcquireOutsideRoadsideBand() {
+        var filter=RoadsideSignFilter()
+        for (i,x) in [0.70,0.73,0.77,0.82].enumerated() {
+            let o=RoadsideSignObservation(candidateID:"c",trackID:"t",classID:"zone:30",x:x,
+                y:0.65-Double(i)*0.01,width:0.02+Double(i)*0.003,height:0.03+Double(i)*0.004,qualified:true)
+            let d=filter.evaluate(frame:frame(Double(i)*0.25),geometry:nil,observations:[o],guidance:guidance)[0]
+            XCTAssertTrue(d.shouldWithhold)
+            if i>0 { XCTAssertEqual(d.trajectory,"outward_growing") }
+        }
+    }
+    func testTownPrivilegeCannotBeInheritedByAnOrdinaryClassOnSamePhysicalTrack() {
+        var filter=RoadsideSignFilter()
+        XCTAssertFalse(filter.evaluate(frame:frame(0),geometry:nil,observations:[sign(0.71,code:"city:end")],guidance:guidance)[0].shouldWithhold)
+        XCTAssertTrue(filter.evaluate(frame:frame(0.25),geometry:nil,observations:[sign(0.73,code:"maxspeed:30")],guidance:guidance)[0].shouldWithhold)
+    }
+    func testMissingFramesAndScopeChangesCannotKeepAnOldAcquisitionAlive() {
+        var filter=RoadsideSignFilter()
+        _=filter.evaluate(frame:frame(0),geometry:nil,observations:[sign(0.56)],guidance:guidance)
+        XCTAssertTrue(filter.evaluate(frame:frame(0.75),geometry:nil,observations:[sign(0.8)],guidance:guidance)[0].shouldWithhold)
+        _=filter.evaluate(frame:frame(1),geometry:nil,observations:[sign(0.56)],guidance:guidance)
+        XCTAssertTrue(filter.evaluate(frame:frame(1.25,scope:"new-way"),geometry:nil,observations:[sign(0.8)],guidance:guidance)[0].shouldWithhold)
+    }
+    func testStationaryAndSlightDownwardMotionDoNotRejectACompatiblePositive() {
+        var filter=RoadsideSignFilter()
+        for (i,y) in [0.5,0.51,0.50,0.52].enumerated() {
+            XCTAssertFalse(filter.evaluate(frame:frame(Double(i)*0.25),geometry:nil,
+                observations:[sign(0.56,y:y)],guidance:guidance)[0].shouldWithhold)
+        }
+    }
+    func testGuidanceUsesDefaultOrCalibrationAndIgnoresFutureLaneGeometry() throws {
+        var c=VisualRoadCalibration.defaults(width:1920,height:1080,orientationKey:"rear:exif:1")
+        c.revision="cal-1"
+        XCTAssertEqual(try XCTUnwrap(RoadsideSignGuidance.resolve(frame:frame(1,reliable:false),calibration:c,geometry:nil)).source,"calibration")
+        XCTAssertEqual(try XCTUnwrap(RoadsideSignGuidance.resolve(frame:frame(1),calibration:c,geometry:road(2))).source,"calibration")
+        XCTAssertEqual(try XCTUnwrap(RoadsideSignGuidance.resolve(frame:frame(1,revision:nil),calibration:nil,geometry:nil)).source,"default")
+        XCTAssertNil(RoadsideSignGuidance.resolve(frame:frame(1),calibration:nil,geometry:nil))
+        c.revision="wrong"
+        XCTAssertNil(RoadsideSignGuidance.resolve(frame:frame(1),calibration:c,geometry:nil))
+    }
+    func testNarrowFarTipDoesNotDiscardAllUsableLaneGuidance() throws {
+        var c=VisualRoadCalibration.defaults(width:1920,height:1080,orientationKey:"rear:exif:1");c.revision="cal-1"
+        let rows=[RoadsideSignRoadRow(y:0.48,leftX:0.5,rightX:0.51)]+(0..<8).map {
+            RoadsideSignRoadRow(y:0.50+Double($0)*0.02,leftX:0.40-Double($0)*0.01,rightX:0.60+Double($0)*0.01)
+        }
+        let geometry=RoadsideSignGeometry(captureSessionID:"camera",captureHostSeconds:1,imageWidth:1920,imageHeight:1080,
+            rotationDegrees:0,calibrationRevision:"cal-1",rows:rows,reliable:true)
+        XCTAssertEqual(try XCTUnwrap(RoadsideSignGuidance.resolve(frame:frame(1),calibration:c,geometry:geometry)).source,"lane")
+    }
+
+    func testOneMissDoesNotLoseAcquiredSignOrInventAnotherObservation() {
+        var filter=RoadsideSignFilter()
+        _=filter.evaluate(frame:frame(0),geometry:nil,observations:[sign(0.56)],guidance:guidance)
+        XCTAssertTrue(filter.evaluate(frame:frame(0.2),geometry:nil,observations:[],guidance:guidance).isEmpty)
+        let d=filter.evaluate(frame:frame(0.4),geometry:nil,observations:[sign(0.76)],guidance:guidance)[0]
+        XCTAssertFalse(d.shouldWithhold);XCTAssertEqual(d.observations,2)
+    }
+    func testRefiningAnchorDoesNotInventReverseMotionOrLoseAcquiredPositive() {
+        var filter=RoadsideSignFilter()
+        _=filter.evaluate(frame:frame(0),geometry:nil,observations:[sign(0.56)],guidance:guidance)
+        let refined=RoadsideSignGuidance(leftAnchorX:0.6,rightAnchorX:0.8,horizonY:0.7,roadBottomY:0.92,
+            source:"lane",detectorTop:0.12,detectorBottom:0.92)
+        let d=filter.evaluate(frame:frame(0.25),geometry:nil,observations:[sign(0.65)],guidance:refined)[0]
+        XCTAssertFalse(d.shouldWithhold);XCTAssertEqual(d.outwardDelta ?? 0,0.09,accuracy:0.000001)
+    }
+
+    func testDefaultWindowIsNativeFullHDLowerRightSquareAtBothResolutions() throws {
+        for scale in [1,2] {
+            let roi=RoadsideSignGuidance.defaultWindow(width:1920*scale,height:1080*scale)
+            XCTAssertEqual(roi.left*1920,896,accuracy:0.000001)
+            XCTAssertEqual(roi.top*1080,56,accuracy:0.000001)
+            XCTAssertEqual(roi.right,1); XCTAssertEqual(roi.bottom,1)
+        }
+        let g=try XCTUnwrap(RoadsideSignGuidance.resolve(frame:frame(1,revision:nil),calibration:nil,geometry:nil))
+        XCTAssertEqual(g.detectorLeft*1920,896,accuracy:0.000001)
+        XCTAssertEqual(g.detectorTop*1080,56,accuracy:0.000001)
+        XCTAssertEqual(g.detectorBottom,1)
+    }
+    func testLaneGuidanceTrimsOneRightWindowAndStaleRowsRestoreDefault() throws {
+        let f=frame(1,revision:nil)
+        let rows=(0..<8).map { RoadsideSignRoadRow(y:0.50+Double($0)*0.02,leftX:0.40,rightX:0.72) }
+        func geometry(_ at:Double)->RoadsideSignGeometry {
+            .init(captureSessionID:"camera",captureHostSeconds:at,imageWidth:1920,imageHeight:1080,
+                rotationDegrees:0,calibrationRevision:"default",rows:rows,reliable:true)
+        }
+        let g=try XCTUnwrap(RoadsideSignGuidance.resolve(frame:f,calibration:nil,geometry:geometry(0.8)))
+        XCTAssertEqual(g.source,"lane")
+        XCTAssertEqual(g.detectorLeft,0.60,accuracy:0.000001)
+        XCTAssertEqual(g.detectorRight,1)
+        XCTAssertEqual(g.detectorTop,0.20,accuracy:0.000001)
+        XCTAssertEqual(g.detectorBottom,0.92,accuracy:0.000001)
+        for at in [0.6,1.1] {
+            let fallback=try XCTUnwrap(RoadsideSignGuidance.resolve(frame:f,calibration:nil,geometry:geometry(at)))
+            XCTAssertEqual(fallback.source,"default")
+            XCTAssertEqual(fallback.detectorLeft*1920,896,accuracy:0.000001)
+            XCTAssertEqual(fallback.detectorTop*1080,56,accuracy:0.000001)
+            XCTAssertEqual(fallback.detectorBottom,1)
+        }
+    }
+
 }

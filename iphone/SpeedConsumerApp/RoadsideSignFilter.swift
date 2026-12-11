@@ -47,6 +47,11 @@ struct RoadsideSignDecision: Codable, Sendable {
     var roadAgeMs: Double? = nil
     var observations: Int = 0
     var distinctRoadFrames: Int = 0
+    var guidanceSource: String? = nil
+    var trajectory: String? = nil
+    var outwardDelta: Double? = nil
+    var verticalDelta: Double? = nil
+    var scaleGrowth: Double? = nil
     var shouldWithhold: Bool { status == "pending" || status == "outside" }
 }
 
@@ -76,15 +81,43 @@ struct RoadsideSignFilter {
     }
     private var scopeID: String?
     private var history: [String: History] = [:]
-    mutating func reset() { scopeID = nil; history.removeAll(keepingCapacity: true) }
+    private struct GuideSample {
+        let t, x, y, scale, relativeX: Double
+    }
+    private struct GuideHistory {
+        var classID: String
+        var side: Double
+        var anchor: Double
+        var samples: [GuideSample] = []
+        var admitted = false
+        var outsideSince: Double? = nil
+        var outsideCount = 0
+    }
+    private var guidedHistory: [String: GuideHistory] = [:]
+    mutating func reset() {
+        scopeID = nil; history.removeAll(keepingCapacity: true)
+        guidedHistory.removeAll(keepingCapacity: true)
+    }
 
     mutating func evaluate(frame: RoadsideSignFrame, geometry: RoadsideSignGeometry?,
-                           observations: [RoadsideSignObservation]) -> [RoadsideSignDecision] {
+                           observations: [RoadsideSignObservation], guidance: RoadsideSignGuidance? = nil) -> [RoadsideSignDecision] {
         let key = "\(frame.scopeID)|\(frame.captureSessionID ?? "none")|\(frame.imageWidth)x\(frame.imageHeight):\(frame.rotationDegrees)|\(frame.calibrationRevision ?? "none")|\(frame.drivesOnLeft)"
         if scopeID != key { reset(); scopeID = key }
         let bounded = Array(observations.prefix(32))
         let active = Set(bounded.compactMap(\.trackID))
         history = history.filter { active.contains($0.key) }
+        // A single missed detection is not track destruction. Physical IDs and
+        // the bounded TTL permit short occlusions without borrowing another sign.
+        if let now = frame.captureHostSeconds, now.isFinite {
+            guidedHistory = guidedHistory.filter { _, h in
+                h.samples.last.map { now >= $0.t && now-$0.t <= 0.5 } == true
+            }
+        } else { guidedHistory.removeAll(keepingCapacity:true) }
+        if let guidance {
+            history.removeAll(keepingCapacity: true)
+            return evaluateGuided(frame: frame, guidance: guidance, observations: bounded)
+        }
+        guidedHistory.removeAll(keepingCapacity: true)
         let invalid = invalidReason(frame: frame, geometry: geometry)
         if invalid != nil { history.removeAll(keepingCapacity: true) }
         return bounded.map { observation in
@@ -151,6 +184,91 @@ struct RoadsideSignFilter {
             return result
         }
     }
+    /// Acquire near a shoulder, then retain that same physical panel through its
+    /// outward approach. Position and motion are evidence, not a proof of legal
+    /// applicability. A right/up/growing side-street zone must not acquire merely
+    /// because it is somewhere on the right. No extra wait for compatible signs.
+    private mutating func evaluateGuided(frame: RoadsideSignFrame, guidance g: RoadsideSignGuidance,
+                                        observations: [RoadsideSignObservation]) -> [RoadsideSignDecision] {
+        guard let now = frame.captureHostSeconds, now.isFinite, frame.captureSessionID != nil,
+              [g.leftAnchorX,g.rightAnchorX,g.horizonY,g.detectorTop,g.detectorBottom,g.detectorLeft,g.detectorRight].allSatisfy(\.isFinite),
+              g.leftAnchorX >= 0, g.rightAnchorX <= 1, g.leftAnchorX < g.rightAnchorX,
+              g.detectorTop >= 0, g.detectorBottom <= 1, g.detectorTop < g.detectorBottom,
+              g.detectorLeft >= 0, g.detectorRight <= 1, g.detectorLeft < g.detectorRight else {
+            guidedHistory.removeAll(keepingCapacity:true)
+            return observations.map { .init(candidateID:$0.candidateID,trackID:$0.trackID,
+                status:"unknown",reason:"image_guidance_unavailable") }
+        }
+        return observations.map { o in
+            var d = RoadsideSignDecision(candidateID:o.candidateID,trackID:o.trackID,
+                status:"unknown",reason:"unqualified_observation",guidanceSource:g.source)
+            guard o.qualified, let track = o.trackID else {
+                if let track = o.trackID { guidedHistory.removeValue(forKey:track) }
+                return d
+            }
+            guard [o.x,o.y,o.width,o.height].allSatisfy(\.isFinite), o.x >= 0, o.y >= 0,
+                  o.width > 0, o.height > 0, o.x+o.width <= 1.001, o.y+o.height <= 1.001 else {
+                guidedHistory.removeValue(forKey:track); d.reason="invalid_sign_box"; return d
+            }
+            let x = o.x+o.width/2, y = o.y+o.height/2
+            // The one live D4 window is explicitly right-only, including town exits.
+            // Legacy country-aware filtering remains separate for non-guided callers.
+            let side = 1.0
+            let anchor = g.rightAnchorX
+            let outward = (o.classID == "city:end" ? 0.18 : 0.08) + min(0.08,o.width)
+            let inward = 0.06
+            let lower = side > 0 ? anchor-inward : anchor-outward
+            let upper = side > 0 ? anchor+outward : anchor+inward
+            d.bandLeft=lower; d.bandRight=upper
+            var h = guidedHistory[track] ?? GuideHistory(classID:o.classID,side:side,anchor:anchor)
+            if h.classID != o.classID || h.side != side || h.samples.last.map({ now < $0.t || now-$0.t > 0.5 }) == true {
+                h = GuideHistory(classID:o.classID,side:side,anchor:anchor)
+            }
+            let sample = GuideSample(t:now,x:x,y:y,scale:sqrt(o.width*o.height),relativeX:side*(x-anchor))
+            let previous = h.samples.last
+            let first = h.samples.first
+            if let first {
+                d.outwardDelta=side*(sample.x-first.x)
+                d.verticalDelta=y-first.y
+                d.scaleGrowth=sample.scale/first.scale
+                d.trajectory = d.outwardDelta! >= 0.005 && d.scaleGrowth! >= 1.02 ? "outward_growing"
+                    : d.outwardDelta! < -0.02 ? "inward_or_turning" : "limited_motion"
+            } else { d.trajectory="acquiring" }
+            let visibleInWindow = o.y+o.height >= g.detectorTop && o.y <= g.detectorBottom
+                && o.x+o.width >= g.detectorLeft && o.x <= g.detectorRight
+            let acquisition = visibleInWindow && x >= lower && x <= upper
+            // Retention cannot create ownership: only a previously admitted panel
+            // may travel out of the acquisition band. Pitch/grade need not give dy<0.
+            let continuing = visibleInWindow && h.admitted && previous.map { p in
+                now-p.t <= 0.5 && side*(x-h.anchor) >= -inward
+                    && side*(x-p.x) >= -0.06
+                    && abs(y-p.y) <= 0.20 && sample.scale/p.scale >= 0.70
+            } == true
+            let fresh = previous.map { now > $0.t+0.000001 } ?? true
+            if fresh { h.samples.append(sample); h.samples=Array(h.samples.suffix(6)) }
+            if acquisition || continuing {
+                h.admitted=true; h.outsideSince=nil; h.outsideCount=0
+                d.status="inside"; d.reason=acquisition ? "roadside_acquisition_band" : "retained_outward_approach"
+            } else {
+                h.admitted=false
+                if h.outsideSince == nil { h.outsideSince=now }
+                if fresh { h.outsideCount += 1 }
+                let confirmed = h.outsideCount >= 2 && now-h.outsideSince! >= 0.2-0.000001
+                d.status=confirmed ? "outside" : "pending"
+                d.reason=confirmed ? "persistent_outside_acquisition_band" : "pending_outside_acquisition_band"
+                // No confirmation timeout may turn a still-incompatible panel into
+                // an eligible sign. Pending scheduling remains the existing bounded burst.
+            }
+            d.observations=h.samples.count
+            if guidedHistory[track] == nil, guidedHistory.count >= 32,
+               let oldest = guidedHistory.min(by: { ($0.value.samples.last?.t ?? -.infinity) < ($1.value.samples.last?.t ?? -.infinity) })?.key {
+                guidedHistory.removeValue(forKey:oldest)
+            }
+            guidedHistory[track]=h
+            return d
+        }
+    }
+
     private func invalidReason(frame: RoadsideSignFrame, geometry: RoadsideSignGeometry?) -> String? {
         guard frame.roadContextReliable else { return "unreliable_road_context" }
         guard let geometry, geometry.reliable else { return "road_geometry_unavailable" }
@@ -176,5 +294,79 @@ struct RoadsideSignFilter {
             return .init(y: y, leftX: a.leftX+t*(b.leftX-a.leftX), rightX: a.rightX+t*(b.rightX-a.rightX))
         }
         return nil
+    }
+}
+
+
+/// Image-space acquisition guides, not a metric reconstruction or road ownership proof.
+/// The same immutable snapshot selects the one detector input and evaluates its proposals.
+struct RoadsideSignGuidance: Equatable, Sendable {
+    let leftAnchorX: Double
+    let rightAnchorX: Double
+    let horizonY: Double
+    let roadBottomY: Double
+    let source: String
+    let detectorTop: Double
+    let detectorBottom: Double
+    var detectorLeft: Double = 896.0 / 1920.0
+    var detectorRight: Double = 1
+
+    /// One native-size square at the lower right of a FullHD analysis image.
+    /// Larger source images use the equivalent normalized crop, not a second pass.
+    static func defaultWindow(width: Int, height: Int) -> (left: Double, top: Double, right: Double, bottom: Double) {
+        let w = Double(max(1, width)), h = Double(max(1, height))
+        let side = min(w, h, 1024 * max(w, h) / 1920)
+        return (1-side/w, 1-side/h, 1, 1)
+    }
+
+    static func resolve(frame: RoadsideSignFrame, calibration: VisualRoadCalibration?,
+                        geometry: RoadsideSignGeometry?) -> Self? {
+        guard frame.imageWidth > 0, frame.imageHeight > 0, [0,90,180,270].contains(frame.rotationDegrees) else { return nil }
+        if let c = calibration {
+            guard c.isValid, c.revision == frame.calibrationRevision,
+                  abs(Double(c.imageWidth)/Double(c.imageHeight) - Double(frame.imageWidth)/Double(frame.imageHeight)) < 0.015 else { return nil }
+        } else if frame.calibrationRevision != nil { return nil }
+        let c = calibration
+        var left = c?.leftTopX ?? 0.46
+        var right = c?.rightTopX ?? 0.54
+        var horizon = c?.horizonY ?? 0.42
+        let bottom = c?.roadBottomY ?? VisualRoadCalibration.defaultRoadBottomY
+        var source = c == nil ? "default" : "calibration"
+        if let g = geometry, let now = frame.captureHostSeconds, now.isFinite,
+           g.reliable, g.captureHostSeconds.isFinite, (0...0.35).contains(now-g.captureHostSeconds),
+           g.captureSessionID == frame.captureSessionID, g.imageWidth == frame.imageWidth,
+           g.imageHeight == frame.imageHeight, g.rotationDegrees == frame.rotationDegrees,
+           g.calibrationRevision == (frame.calibrationRevision ?? "default"),
+           (6...256).contains(g.rows.count), g.rows.allSatisfy({ row in
+               [row.y,row.leftX,row.rightX].allSatisfy(\.isFinite) && (0...1).contains(row.y)
+               && row.leftX >= 0 && row.rightX <= 1 && row.rightX > row.leftX
+           }) {
+            // A narrow horizon tip must not invalidate all usable nearby rows.
+            let usable = g.rows.filter { $0.rightX-$0.leftX >= 0.025 && $0.rightX-$0.leftX <= 0.70 }
+                .sorted { $0.y < $1.y }
+            if usable.count >= 6, let first = usable.first {
+                let top = Array(usable.prefix(3))
+                // Avoid combining fragments separated by a large image-space gap.
+                if top.count == 3 && top.last!.y-first.y <= 0.075 {
+                    left = top.map(\.leftX).sorted()[1]
+                    right = top.map(\.rightX).sorted()[1]
+                    horizon = max(horizon, first.y)
+                    source = "lane"
+                }
+            }
+        }
+        guard left < right, horizon < bottom else { return nil }
+        let fallback = defaultWindow(width: frame.imageWidth, height: frame.imageHeight)
+        // Keep the true right image edge visible through an acquired sign's exit.
+        // Calibration/lane guidance only removes source pixels; D4's tensor stays 1024.
+        let guided = source != "default"
+        let cropLeft = guided ? max(fallback.left, min(0.80, right-0.12)) : fallback.left
+        let cropTop = guided ? max(fallback.top, horizon-0.30) : fallback.top
+        let cropBottom = guided ? bottom : fallback.bottom
+        let validCrop = cropLeft < 1 && cropTop < cropBottom
+        return .init(leftAnchorX:left,rightAnchorX:right,horizonY:horizon,roadBottomY:bottom,
+            source:source,detectorTop:validCrop ? cropTop : fallback.top,
+            detectorBottom:validCrop ? cropBottom : fallback.bottom,
+            detectorLeft:validCrop ? cropLeft : fallback.left,detectorRight:1)
     }
 }

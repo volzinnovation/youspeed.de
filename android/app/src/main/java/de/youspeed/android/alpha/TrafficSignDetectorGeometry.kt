@@ -2,6 +2,8 @@ package de.youspeed.android.alpha
 
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlin.math.ceil
+import kotlin.math.floor
 
 /** Centered letterbox for the upright camera frame. */
 internal data class TrafficSignDetectorGeometry(val sourceWidth: Int, val sourceHeight: Int) {
@@ -65,19 +67,43 @@ internal class TrafficSignClassifierGeometry private constructor(
     }
 }
 
-/** Horizontal source window spanning the full upright frame height. */
-internal data class TrafficSignDetectorWindow(val left: Int, val width: Int, val height: Int) {
-    init { require(left >= 0 && width > 0 && height > 0) }
+/** One rectangular crop in upright source pixels; decoder results map back to the full frame. */
+internal data class TrafficSignDetectorWindow(val left: Int, val width: Int, val height: Int, val top: Int = 0) {
+    init { require(left >= 0 && top >= 0 && width > 0 && height > 0) }
 
-    fun sourceBox(box: NormalizedTrafficSignBoundingBox, sourceWidth: Int) =
+    fun sourceBox(box: NormalizedTrafficSignBoundingBox, sourceWidth: Int, sourceHeight: Int = height) =
         NormalizedTrafficSignBoundingBox(
             x = (left + box.x * width) / sourceWidth,
-            y = box.y,
+            y = (top + box.y * height) / sourceHeight,
             width = box.width * width / sourceWidth,
-            height = box.height,
+            height = box.height * height / sourceHeight,
         )
 
     companion object {
+        /** The live D4 boundary remains one right crop even if a caller has no guidance. */
+        fun inferenceWindows(width: Int,height: Int,roadside: TrafficSignDetectorWindow?,
+            useTwoDetectorWindows: Boolean,liveRightRoadsideOnly: Boolean): List<TrafficSignDetectorWindow?> = when {
+            liveRightRoadsideOnly -> listOf(roadside ?: rightRoadside(width,height,null))
+            roadside != null -> listOf(roadside)
+            useTwoDetectorWindows -> twoEdges(width,height)
+            else -> listOf(null)
+        }
+
+        /** One right source window, rounded outward. Invalid guidance keeps the lower-right default. */
+        fun rightRoadside(width: Int,height: Int,guidance: RoadsideSignGuidance?): TrafficSignDetectorWindow {
+            require(width > 0 && height > 0)
+            val fallback=RoadsideSignGuidance.defaultWindow(width,height)
+            val bounds=guidance?.takeIf { it.source!="default" }?.let { g ->
+                RoadsideSignGuidance.DetectorBounds(g.detectorLeft,g.detectorTop,g.detectorRight,g.detectorBottom)
+            }?.takeIf { b -> listOf(b.left,b.top,b.right,b.bottom).all { it.isFinite() } &&
+                b.left >= 0 && b.top >= 0 && b.right <= 1 && b.bottom <= 1 && b.left < b.right && b.top < b.bottom } ?: fallback
+            val left=floor(bounds.left*width+1e-8).toInt().coerceIn(0,width-1)
+            val right=ceil(bounds.right*width-1e-8).toInt().coerceIn(left+1,width)
+            val top=floor(bounds.top*height+1e-8).toInt().coerceIn(0,height-1)
+            val bottom=ceil(bounds.bottom*height-1e-8).toInt().coerceIn(top+1,height)
+            return TrafficSignDetectorWindow(left,right-left,bottom-top,top)
+        }
+
         fun roadside(width: Int, height: Int, countryCode: String?, calibration: VisualRoadCalibration?): TrafficSignDetectorWindow {
             require(width > 0 && height > 0)
             val drivesOnLeft = when (countryCode?.trim()?.uppercase(Locale.ROOT)) {

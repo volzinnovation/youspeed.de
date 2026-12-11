@@ -2,11 +2,13 @@ import CoreGraphics
 import CoreImage
 import ImageIO
 
-/// Selects one D4 input in upright source coordinates. Keep the guide's entire
-/// vertical range so proposals and classifier crops still use source pixels.
+/// Selects exactly one right-side D4 input in upright source coordinates.
+/// The model tensor stays 1024 square; moving/shrinking this source window
+/// changes image coverage, not the fixed model's operation count.
 struct TrafficSignRoadsideWindow {
     let countryCode: String?
     let calibration: VisualRoadCalibration?
+    var guidance: RoadsideSignGuidance? = nil
 
     var drivesOnLeft: Bool {
         switch countryCode?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() {
@@ -15,20 +17,117 @@ struct TrafficSignRoadsideWindow {
         }
     }
 
+    static func defaultBounds(width: Int, height: Int) -> CGRect {
+        precondition(width > 0 && height > 0)
+        let g = RoadsideSignGuidance.defaultWindow(width: width, height: height)
+        return pixelBounds(width: width, height: height, left: g.left, top: g.top, right: g.right, bottom: g.bottom)
+    }
+
     func bounds(width: Int, height: Int) -> CGRect {
         precondition(width > 0 && height > 0)
-        let side = min(width, height)
-        let lastStart = width - side
-        let start: Int
-        if let calibration {
-            // Centre on the chosen shoulder guide, halfway between its horizon and lower endpoints.
-            let shoulderX = drivesOnLeft ? (calibration.leftTopX + calibration.leftBottom.x) / 2
-                : (calibration.rightTopX + calibration.rightBottom.x) / 2
-            start = Int((shoulderX * Double(width) - Double(side) / 2).rounded())
-        } else {
-            start = drivesOnLeft ? 0 : lastStart
+        let fallback = Self.defaultBounds(width: width, height: height)
+        guard let g = guidance, g.source != "default",
+              [g.detectorLeft,g.detectorRight,g.detectorTop,g.detectorBottom].allSatisfy(\.isFinite),
+              g.detectorLeft >= 0, g.detectorRight <= 1, g.detectorLeft < g.detectorRight,
+              g.detectorTop >= 0, g.detectorBottom <= 1, g.detectorTop < g.detectorBottom else { return fallback }
+        return Self.pixelBounds(width: width, height: height, left: g.detectorLeft,
+            top: g.detectorTop, right: g.detectorRight, bottom: g.detectorBottom)
+    }
+
+    private static func pixelBounds(width: Int, height: Int, left: Double, top: Double,
+                                    right: Double, bottom: Double) -> CGRect {
+        // Enclose the requested crop, suppressing only floating-point roundoff at integer pixels.
+        let x0 = Int(floor(left * Double(width) + 1e-8))
+        let x1 = Int(ceil(right * Double(width) - 1e-8))
+        let y0 = Int(floor(top * Double(height) + 1e-8))
+        let y1 = Int(ceil(bottom * Double(height) - 1e-8))
+        return CGRect(x: x0, y: height - y1, width: x1 - x0, height: y1 - y0)
+    }
+
+    func normalizedBounds(width: Int, height: Int) -> CGRect {
+        let window = bounds(width: width, height: height)
+        return CGRect(x: window.minX / Double(width), y: 1 - window.maxY / Double(height),
+                      width: window.width / Double(width), height: window.height / Double(height))
+    }
+}
+
+/// A detector crop is not the camera's field of view. Missing observations near an
+/// internal crop edge cannot establish that the physical sign has been passed.
+struct TrafficSignCropObservation {
+    let box: CGRect // Upright, full-source normalized coordinates, top-left origin.
+    let capturedAtMs: Double
+}
+
+/// Shadow fusion IDs may differ from physical track IDs and may retain A while
+/// queuing B. Keep only the active passage and current candidate associations.
+struct TrafficSignPassageCropAssociation {
+    private var physicalByPassage: [String: String] = [:]
+
+    mutating func reset() { physicalByPassage.removeAll(keepingCapacity: true) }
+
+    func physicalTrackID(activePassageTrackID: String?, liveAdmissionTrackID: String?) -> String? {
+        if let activePassageTrackID { return physicalByPassage[activePassageTrackID] }
+        return liveAdmissionTrackID
+    }
+
+    /// True means an active fusion identity was rebound to a different or unknown
+    /// physical panel. A partial crop cannot turn that change into passage evidence.
+    @discardableResult
+    mutating func record(passageTrackID: String?, physicalTrackID: String?,
+                         activePassageTrackID: String?) -> Bool {
+        let identityChanged = passageTrackID != nil && passageTrackID == activePassageTrackID
+            && passageTrackID.flatMap { physicalByPassage[$0] }.map { $0 != physicalTrackID } == true
+        let keep = Set([activePassageTrackID, passageTrackID].compactMap { $0 })
+        physicalByPassage = physicalByPassage.filter { keep.contains($0.key) }
+        if let passageTrackID {
+            if let physicalTrackID { physicalByPassage[passageTrackID] = physicalTrackID }
+            else { physicalByPassage.removeValue(forKey: passageTrackID) }
         }
-        return CGRect(x: min(lastStart, max(0, start)), y: 0, width: side, height: height)
+        return identityChanged
+    }
+}
+
+enum TrafficSignROICensor {
+    static func hasInternalBoundary(_ roi: CGRect) -> Bool {
+        roi.minX > 0.000001 || roi.maxX < 0.999999
+            || roi.minY > 0.000001 || roi.maxY < 0.999999
+    }
+
+    static func lossIsCensored(samples: [TrafficSignCropObservation], currentAtMs: Double, roi: CGRect) -> Bool {
+        guard [roi.minX, roi.maxX, roi.minY, roi.maxY].allSatisfy(\.isFinite),
+              roi.width > 0, roi.height > 0, roi.minX >= 0, roi.minY >= 0,
+              roi.maxX <= 1.000001, roi.maxY <= 1.000001 else { return true }
+        guard hasInternalBoundary(roi) else { return false }
+        guard let last = samples.last, currentAtMs.isFinite, last.capturedAtMs.isFinite,
+              [last.box.minX, last.box.maxX, last.box.minY, last.box.maxY].allSatisfy(\.isFinite),
+              last.box.width > 0, last.box.height > 0, currentAtMs >= last.capturedAtMs else { return true }
+        // Bounded detector-box uncertainty only controls cancellation, never admission.
+        let marginX = max(0.01, min(0.04, last.box.width / 2))
+        let marginY = max(0.01, min(0.04, last.box.height / 2))
+        func crossesInternalEdge(_ box: CGRect) -> Bool {
+            (roi.minX > 0.000001 && box.minX <= roi.minX + marginX)
+                || (roi.maxX < 0.999999 && box.maxX >= roi.maxX - marginX)
+                || (roi.minY > 0.000001 && box.minY <= roi.minY + marginY)
+                || (roi.maxY < 0.999999 && box.maxY >= roi.maxY - marginY)
+        }
+        if crossesInternalEdge(last.box) { return true }
+        let gap = (currentAtMs - last.capturedAtMs) / 1000
+        // Unobserved stale geometry cannot establish a loss inside this crop.
+        guard gap <= 0.5 else { return true }
+        guard samples.count >= 2 else { return false }
+        let previous = samples[samples.count - 2]
+        let interval = (last.capturedAtMs - previous.capturedAtMs) / 1000
+        guard interval.isFinite, interval > 0, interval <= 0.5,
+              [previous.box.minX, previous.box.maxX, previous.box.minY, previous.box.maxY].allSatisfy(\.isFinite) else { return false }
+        func predicted(_ current: CGFloat, _ earlier: CGFloat) -> CGFloat {
+            current + max(-0.9, min(0.9, (current - earlier) / interval)) * gap
+        }
+        let left = predicted(last.box.minX, previous.box.minX)
+        let right = predicted(last.box.maxX, previous.box.maxX)
+        let top = predicted(last.box.minY, previous.box.minY)
+        let bottom = predicted(last.box.maxY, previous.box.maxY)
+        guard right > left, bottom > top else { return true }
+        return crossesInternalEdge(CGRect(x: left, y: top, width: right - left, height: bottom - top))
     }
 }
 
@@ -58,6 +157,19 @@ struct TrafficSignDetectorGeometry {
                       y: (window.minY + (clipped.minY - content.minY) / content.height * window.height) / Double(sourceHeight),
                       width: clipped.width / content.width * window.width / Double(sourceWidth),
                       height: clipped.height / content.height * window.height / Double(sourceHeight))
+    }
+
+    /// Enforce one live D4 pass at the engine boundary, including callers that
+    /// have no calibration/window supplier. Legacy non-live paths retain their contract.
+    static func inferenceWindows(width: Int, height: Int, live: Bool, usesGermanD4: Bool,
+                                 usesTwoDetectorWindows: Bool, roadside: TrafficSignRoadsideWindow?) -> [CGRect] {
+        precondition(width > 0 && height > 0)
+        if live && usesGermanD4 {
+            return [roadside?.bounds(width: width, height: height)
+                ?? TrafficSignRoadsideWindow.defaultBounds(width: width, height: height)]
+        }
+        if usesTwoDetectorWindows { return twoEdgeWindows(width: width, height: height) }
+        return [CGRect(x: 0, y: 0, width: width, height: height)]
     }
 
     static func twoEdgeWindows(width: Int, height: Int) -> [CGRect] {

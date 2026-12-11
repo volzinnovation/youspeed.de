@@ -8,23 +8,203 @@ import CoreML
 final class TrafficSignDetectorInputTests: XCTestCase {
     private let context = CIContext(options: [.cacheIntermediates: false])
 
-    func testRoadsideWindowMirrorsUKAndFollowsTheSavedShoulder() {
-        let right = TrafficSignRoadsideWindow(countryCode: "DE", calibration: nil)
-        for code in ["GB", "GBR", " uk "] {
-            let left = TrafficSignRoadsideWindow(countryCode: code, calibration: nil)
-            XCTAssertEqual(left.bounds(width: 1920, height: 1080), CGRect(x: 0, y: 0, width: 1080, height: 1080))
+    func testGuidedSingleWindowUsesRightLowerFullHDDefaultRegardlessCountry() throws {
+        let frame = RoadsideSignFrame(scopeID: "test", captureSessionID: "capture", captureHostSeconds: 10,
+            imageWidth: 1920, imageHeight: 1080, rotationDegrees: 0, calibrationRevision: nil,
+            drivesOnLeft: false, roadContextReliable: false)
+        let guidance = try XCTUnwrap(RoadsideSignGuidance.resolve(frame: frame, calibration: nil, geometry: nil))
+        for country in ["DE", "UK"] {
+            let selection = TrafficSignRoadsideWindow(countryCode: country, calibration: nil, guidance: guidance)
+            XCTAssertEqual(selection.bounds(width: 1920, height: 1080), CGRect(x: 896, y: 0, width: 1024, height: 1024))
+            XCTAssertEqual(selection.bounds(width: 3840, height: 2160), CGRect(x: 1792, y: 0, width: 2048, height: 2048))
+            let roi = selection.normalizedBounds(width: 1920, height: 1080)
+            XCTAssertEqual(roi.minX, 896.0 / 1920, accuracy: 0.000001)
+            XCTAssertEqual(roi.minY, 56.0 / 1080, accuracy: 0.000001)
+            XCTAssertEqual(roi.maxX, 1)
+            XCTAssertEqual(roi.maxY, 1)
+            // Deliberate right-only coverage: the former left-town exception cannot add a second crop.
+            XCTAssertFalse(roi.contains(CGPoint(x: 0.39, y: 0.67)))
+            XCTAssertTrue(roi.contains(CGPoint(x: 0.77, y: 0.55)))
         }
-        XCTAssertEqual(right.bounds(width: 1920, height: 1080), CGRect(x: 840, y: 0, width: 1080, height: 1080))
-        XCTAssertEqual(right.bounds(width: 1080, height: 1920), CGRect(x: 0, y: 0, width: 1080, height: 1920))
+    }
+
+    func testLiveD4EngineBoundarySelectsOneRightWindowWithoutSupplier() {
+        for legacyTwoWindows in [false, true] {
+            let windows = TrafficSignDetectorGeometry.inferenceWindows(width: 1920, height: 1080,
+                live: true, usesGermanD4: true, usesTwoDetectorWindows: legacyTwoWindows, roadside: nil)
+            XCTAssertEqual(windows, [CGRect(x: 896, y: 0, width: 1024, height: 1024)])
+        }
+        // Preserve the established non-live selection behavior.
+        XCTAssertEqual(TrafficSignDetectorGeometry.inferenceWindows(width: 1920, height: 1080,
+            live: false, usesGermanD4: true, usesTwoDetectorWindows: true, roadside: nil).count, 2)
+        XCTAssertEqual(TrafficSignDetectorGeometry.inferenceWindows(width: 1920, height: 1080,
+            live: false, usesGermanD4: false, usesTwoDetectorWindows: false, roadside: nil),
+            [CGRect(x: 0, y: 0, width: 1920, height: 1080)])
+    }
+
+    func testDefaultGuidanceCannotOverrideExactRightFallbackWithCustomFields() {
+        let guidance = RoadsideSignGuidance(leftAnchorX: 0.46, rightAnchorX: 0.54, horizonY: 0.42,
+            roadBottomY: 0.92, source: "default", detectorTop: 0.4, detectorBottom: 0.8,
+            detectorLeft: 0.7, detectorRight: 0.9)
+        let selection = TrafficSignRoadsideWindow(countryCode: "DE", calibration: nil, guidance: guidance)
+        XCTAssertEqual(TrafficSignDetectorGeometry.inferenceWindows(width: 1920, height: 1080,
+            live: true, usesGermanD4: true, usesTwoDetectorWindows: true, roadside: selection),
+            [CGRect(x: 896, y: 0, width: 1024, height: 1024)])
+    }
+
+    func testGuidedRightWindowShrinksAndPreservesFullSourceCoordinates() throws {
         var calibration = VisualRoadCalibration.defaults(width: 1920, height: 1080, orientationKey: "rear:exif:1")
-        calibration.rightTopX = 0.5
-        calibration.rightBottom = LanePoint(x: 0.75, y: 1)
-        let selected = TrafficSignRoadsideWindow(countryCode: "DE", calibration: calibration)
-        let window = selected.bounds(width: 1920, height: 1080)
-        XCTAssertEqual(window, CGRect(x: 660, y: 0, width: 1080, height: 1080))
+        calibration.rightTopX = 0.74; calibration.horizonY = 0.56; calibration.roadBottomY = 0.90
+        let frame = RoadsideSignFrame(scopeID: "test", captureSessionID: "capture", captureHostSeconds: 10,
+            imageWidth: 1920, imageHeight: 1080, rotationDegrees: 0, calibrationRevision: calibration.revision,
+            drivesOnLeft: false, roadContextReliable: false)
+        let guidance = try XCTUnwrap(RoadsideSignGuidance.resolve(frame: frame, calibration: calibration, geometry: nil))
+        let selection = TrafficSignRoadsideWindow(countryCode: "DE", calibration: calibration, guidance: guidance)
+        let window = selection.bounds(width: 1920, height: 1080)
+        XCTAssertEqual(window.maxX, 1920)
+        XCTAssertGreaterThan(window.minX, 896)
+        XCTAssertGreaterThan(window.minY, 0)
+        XCTAssertLessThan(window.width * window.height, 1024 * 1024)
         let geometry = TrafficSignDetectorGeometry(sourceWidth: 1920, sourceHeight: 1080, sourceWindow: window)
-        XCTAssertEqual(geometry.sourceRegion(for: CGRect(x: 0, y: 0, width: 1, height: 1)),
-                       CGRect(x: 660.0 / 1920, y: 0, width: 1080.0 / 1920, height: 1))
+        let expected = CGRect(x: 0.77, y: 0.25, width: 0.04, height: 0.06) // Vision/source bottom-left.
+        let detector = CGRect(x: ((expected.minX * 1920 - window.minX) * geometry.scale + geometry.left) / 1024,
+            y: ((expected.minY * 1080 - window.minY) * geometry.scale + geometry.bottom) / 1024,
+            width: expected.width * 1920 * geometry.scale / 1024,
+            height: expected.height * 1080 * geometry.scale / 1024)
+        let actual = try XCTUnwrap(geometry.sourceRegion(for: detector))
+        XCTAssertEqual(actual.minX, expected.minX, accuracy: 0.000001)
+        XCTAssertEqual(actual.minY, expected.minY, accuracy: 0.000001)
+        XCTAssertEqual(actual.width, expected.width, accuracy: 0.000001)
+        XCTAssertEqual(actual.height, expected.height, accuracy: 0.000001)
+        let roi = selection.normalizedBounds(width: 1920, height: 1080)
+        XCTAssertEqual(roi.minY, 1 - window.maxY / 1080, accuracy: 0.000001)
+    }
+
+    func testUnavailableLiveGuidanceUsesOneRightDefaultWindow() {
+        let frame = RoadsideSignFrame(scopeID: "test", captureSessionID: "capture", captureHostSeconds: 10,
+            imageWidth: 1920, imageHeight: 1080, rotationDegrees: 0, calibrationRevision: "saved",
+            drivesOnLeft: false, roadContextReliable: false)
+        let guidance = RoadsideSignGuidance.resolve(frame: frame, calibration: nil, geometry: nil)
+        XCTAssertNil(guidance)
+        for country in ["DE", "UK"] {
+            let selection = TrafficSignRoadsideWindow(countryCode: country, calibration: nil, guidance: guidance)
+            XCTAssertEqual(selection.bounds(width: 1920, height: 1080), CGRect(x: 896, y: 0, width: 1024, height: 1024))
+            XCTAssertEqual(selection.bounds(width: 1080, height: 1920), CGRect(x: 56, y: 0, width: 1024, height: 1024))
+            XCTAssertTrue(TrafficSignROICensor.hasInternalBoundary(selection.normalizedBounds(width: 1920, height: 1080)))
+        }
+    }
+
+    func testCropLossCensorsInternalEdgesButPreservesFullCameraLoss() {
+        let roi = CGRect(x: 0, y: 0.2, width: 1, height: 0.6)
+        func sample(_ y: Double, _ time: Double = 1000) -> TrafficSignCropObservation {
+            .init(box: CGRect(x: 0.6, y: y, width: 0.04, height: 0.04), capturedAtMs: time)
+        }
+        XCTAssertTrue(TrafficSignROICensor.lossIsCensored(samples: [sample(0.205)], currentAtMs: 1200, roi: roi))
+        XCTAssertTrue(TrafficSignROICensor.lossIsCensored(samples: [sample(0.76)], currentAtMs: 1200, roi: roi))
+        XCTAssertFalse(TrafficSignROICensor.lossIsCensored(samples: [sample(0.4)], currentAtMs: 1200, roi: roi))
+        XCTAssertFalse(TrafficSignROICensor.lossIsCensored(samples: [sample(0.98)], currentAtMs: 1200,
+            roi: CGRect(x: 0, y: 0, width: 1, height: 1)))
+    }
+
+    func testCropLossPredictionAndMissingHistoryCannotBecomePassageEvidence() {
+        let roi = CGRect(x: 0, y: 0.2, width: 1, height: 0.6)
+        func sample(_ y: Double, _ time: Double) -> TrafficSignCropObservation {
+            .init(box: CGRect(x: 0.6, y: y, width: 0.04, height: 0.04), capturedAtMs: time)
+        }
+        XCTAssertTrue(TrafficSignROICensor.lossIsCensored(samples: [sample(0.35, 1000), sample(0.30, 1200)],
+            currentAtMs: 1600, roi: roi))
+        XCTAssertFalse(TrafficSignROICensor.lossIsCensored(samples: [sample(0.30, 1000), sample(0.35, 1200)],
+            currentAtMs: 1400, roi: roi))
+        XCTAssertTrue(TrafficSignROICensor.lossIsCensored(samples: [], currentAtMs: 1200, roi: roi))
+        XCTAssertTrue(TrafficSignROICensor.lossIsCensored(samples: [sample(0.4, 1000)], currentAtMs: 1600, roi: roi))
+    }
+
+    func testCropLossCensorsHorizontalEdgesAndWindowMotion() {
+        let rightWindow = CGRect(x: 0.46, y: 0.05, width: 0.54, height: 0.95)
+        func sample(_ x: Double, _ time: Double = 1_000) -> TrafficSignCropObservation {
+            .init(box: CGRect(x: x, y: 0.5, width: 0.04, height: 0.04), capturedAtMs: time)
+        }
+        XCTAssertTrue(TrafficSignROICensor.hasInternalBoundary(rightWindow))
+        XCTAssertTrue(TrafficSignROICensor.lossIsCensored(samples: [sample(0.47)], currentAtMs: 1_200, roi: rightWindow))
+        XCTAssertFalse(TrafficSignROICensor.lossIsCensored(samples: [sample(0.94)], currentAtMs: 1_200, roi: rightWindow))
+        XCTAssertTrue(TrafficSignROICensor.lossIsCensored(samples: [sample(0.59, 1_000), sample(0.55, 1_200)],
+            currentAtMs: 1_600, roi: rightWindow))
+        // A lane-following move can itself sweep the crop edge past the old sign.
+        let moved = CGRect(x: 0.60, y: 0.05, width: 0.35, height: 0.90)
+        XCTAssertTrue(TrafficSignROICensor.lossIsCensored(samples: [sample(0.55)], currentAtMs: 1_200, roi: moved))
+        XCTAssertTrue(TrafficSignROICensor.lossIsCensored(samples: [sample(0.93)], currentAtMs: 1_200, roi: moved))
+        XCTAssertFalse(TrafficSignROICensor.lossIsCensored(samples: [sample(0.75)], currentAtMs: 1_200, roi: moved))
+    }
+
+    private func roadRequest(_ time: Double = 10.15, revision: String? = nil) -> RoadsideSignFrame {
+        .init(scopeID: "test", captureSessionID: "capture", captureHostSeconds: time,
+            imageWidth: 1920, imageHeight: 1080, rotationDegrees: 0, calibrationRevision: revision,
+            drivesOnLeft: false, roadContextReliable: false)
+    }
+
+    private func roadResult(_ time: Double, outcome: String = "observed", session: String = "capture",
+                            revision: String? = nil) -> IntelRoadPreviewFrame {
+        let rows = (0..<6).map { index in
+            RoadMaskOutline.Row(left: .init(x: 0.3, y: 0.6 + Double(index) * 0.04),
+                                right: .init(x: 0.7, y: 0.6 + Double(index) * 0.04))
+        }
+        return .init(overlay: outcome == "observed" ? .init(outline: .init(rows: rows), centerMarkings: []) : nil,
+            captureSessionID: session, captureHostSeconds: time, completedHostSeconds: time + 0.05,
+            rawWidth: 1920, rawHeight: 1080, rotationDegrees: 0, calibrationRevision: revision, outcome: outcome)
+    }
+
+    func testCropLossUsesArmedSignAWhileNewSignBRemainsVisible() {
+        var association = TrafficSignPassageCropAssociation()
+        XCTAssertFalse(association.record(passageTrackID: "fusion-A", physicalTrackID: "physical-A", activePassageTrackID: nil))
+        XCTAssertFalse(association.record(passageTrackID: "fusion-B", physicalTrackID: "physical-B", activePassageTrackID: "fusion-A"))
+        let active = association.physicalTrackID(activePassageTrackID: "fusion-A", liveAdmissionTrackID: "physical-B")
+        XCTAssertEqual(active, "physical-A")
+        let a = TrafficSignCropObservation(box: CGRect(x: 0.6, y: 0.15, width: 0.05, height: 0.08), capturedAtMs: 1_000)
+        let b = TrafficSignCropObservation(box: CGRect(x: 0.6, y: 0.50, width: 0.05, height: 0.08), capturedAtMs: 1_200)
+        let rows = ["physical-A": [a], "physical-B": [b]]
+        let samples = active.flatMap { rows[$0] } ?? []
+        let cropped = CGRect(x: 0, y: 0.12, width: 1, height: 0.80)
+        XCTAssertTrue(TrafficSignROICensor.lossIsCensored(samples: samples, currentAtMs: 1_200, roi: cropped))
+        XCTAssertFalse(TrafficSignROICensor.lossIsCensored(samples: [b], currentAtMs: 1_200, roi: cropped))
+        XCTAssertFalse(TrafficSignROICensor.lossIsCensored(samples: samples, currentAtMs: 1_200,
+            roi: CGRect(x: 0, y: 0, width: 1, height: 1)))
+        // If B is later promoted, its previously recorded association is still available.
+        XCTAssertEqual(association.physicalTrackID(activePassageTrackID: "fusion-B", liveAdmissionTrackID: "physical-B"), "physical-B")
+    }
+
+    func testPassageCropIdentityRebindingAndScopeResetCannotBorrowNewSign() {
+        var association = TrafficSignPassageCropAssociation()
+        association.record(passageTrackID: "semantic-fusion", physicalTrackID: "physical-A", activePassageTrackID: nil)
+        XCTAssertTrue(association.record(passageTrackID: "semantic-fusion", physicalTrackID: "physical-B", activePassageTrackID: "semantic-fusion"))
+        XCTAssertTrue(association.record(passageTrackID: "semantic-fusion", physicalTrackID: nil, activePassageTrackID: "semantic-fusion"))
+        association.reset()
+        // An unknown active association must not fall back to the latest visible B.
+        XCTAssertNil(association.physicalTrackID(activePassageTrackID: "semantic-fusion", liveAdmissionTrackID: "physical-B"))
+        XCTAssertEqual(association.physicalTrackID(activePassageTrackID: nil, liveAdmissionTrackID: "physical-B"), "physical-B")
+        association.record(passageTrackID: "old", physicalTrackID: "old-physical", activePassageTrackID: nil)
+        association.record(passageTrackID: "current", physicalTrackID: "current-physical", activePassageTrackID: nil)
+        XCTAssertNil(association.physicalTrackID(activePassageTrackID: "old", liveAdmissionTrackID: nil))
+    }
+
+    func testCausalRoadLookupUsesOlderCompatibleFrameRatherThanFutureLatest() throws {
+        let geometry = try XCTUnwrap(IntelRoadPreviewRuntime.causalGeometry(for: roadRequest(),
+            history: [roadResult(10), roadResult(10.2)], nowHostSeconds: 10.25))
+        XCTAssertEqual(geometry.captureHostSeconds, 10)
+        XCTAssertEqual(geometry.calibrationRevision, "default")
+        XCTAssertTrue(geometry.reliable)
+        XCTAssertNil(IntelRoadPreviewRuntime.causalGeometry(for: roadRequest(), history: [roadResult(10.2)], nowHostSeconds: 10.25))
+        XCTAssertNil(IntelRoadPreviewRuntime.causalGeometry(for: roadRequest(), history: [roadResult(10)], nowHostSeconds: 10.14))
+        XCTAssertNil(IntelRoadPreviewRuntime.causalGeometry(for: roadRequest(10), history: [roadResult(10)], nowHostSeconds: 10.04))
+    }
+
+    func testCausalRoadLookupRetainsNoRoadAndRejectsStaleOrMismatchedEvidence() {
+        XCTAssertNil(IntelRoadPreviewRuntime.causalGeometry(for: roadRequest(),
+            history: [roadResult(10), roadResult(10.1, outcome: "no_road")], nowHostSeconds: 10.25))
+        XCTAssertNil(IntelRoadPreviewRuntime.causalGeometry(for: roadRequest(), history: [roadResult(10)], nowHostSeconds: 10.36))
+        XCTAssertNil(IntelRoadPreviewRuntime.causalGeometry(for: roadRequest(), history: [roadResult(10, session: "other")], nowHostSeconds: 10.25))
+        XCTAssertNil(IntelRoadPreviewRuntime.causalGeometry(for: roadRequest(revision: "saved"), history: [roadResult(10)], nowHostSeconds: 10.25))
+        XCTAssertNil(IntelRoadPreviewRuntime.causalGeometry(for: roadRequest(),
+            history: [roadResult(10)] + (1...6).map { roadResult(10.15 + Double($0) * 0.01) }, nowHostSeconds: 10.25))
     }
 
     func testClassifierCropChecksAspectInSourcePixels() {

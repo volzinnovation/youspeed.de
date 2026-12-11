@@ -122,6 +122,7 @@ final class IntelRoadPreviewRuntime: DriveVideoFrameConsumer, @unchecked Sendabl
     private var lastStarted = -Double.infinity
     private var inFlight = false
     private var frame: IntelRoadPreviewFrame?
+    private var recentFrames: [IntelRoadPreviewFrame] = []
     /// Set once before camera admission. Called on the inference queue, outside its state lock.
     var onFrame: ((IntelRoadPreviewFrame) -> Void)?
     private static let log = Logger(subsystem: "de.youspeed.SpeedConsumer", category: "intel-road")
@@ -171,6 +172,7 @@ final class IntelRoadPreviewRuntime: DriveVideoFrameConsumer, @unchecked Sendabl
     private func invalidate() {
         revision &+= 1
         frame = nil
+        recentFrames.removeAll(keepingCapacity: true)
         lastStarted = -.infinity
     }
 
@@ -179,20 +181,40 @@ final class IntelRoadPreviewRuntime: DriveVideoFrameConsumer, @unchecked Sendabl
         return frame
     }
 
-    /// Source and calibration identity accompany every snapshot. No waiting for inference.
-    func geometryForSigns() -> RoadsideSignGeometry? {
+    /// Select only evidence that existed at this sign's exposure. Keep a small history
+    /// so a newer road completion cannot hide an otherwise compatible causal result.
+    func geometryForSigns(_ request: RoadsideSignFrame) -> RoadsideSignGeometry? {
         let thermal = ProcessInfo.processInfo.thermalState
         guard thermal != .serious, thermal != .critical else { return nil }
-        guard let frame = latestFrame(), frame.outcome == "observed", let overlay = frame.overlay,
-              let calibration = calibrationStore.snapshot(), calibration.revision == frame.calibrationRevision,
-              calibration.compatible(width: frame.imageWidth, height: frame.imageHeight,
-                  orientationKey: "rear:exif:\(Self.exifOrientation(frame.rotationDegrees))") else { return nil }
-        let now = CMTimeGetSeconds(CMClockGetTime(CMClockGetHostTimeClock()))
-        guard (0...0.35).contains(now - frame.captureHostSeconds) else { return nil }
+        let calibration = calibrationStore.snapshot()
+        guard calibration?.revision == request.calibrationRevision else { return nil }
+        if let calibration, !calibration.compatible(width: request.imageWidth, height: request.imageHeight,
+                orientationKey: "rear:exif:\(Self.exifOrientation(request.rotationDegrees))") { return nil }
+        lock.lock(); let history = recentFrames; lock.unlock()
+        return Self.causalGeometry(for: request, history: history,
+            nowHostSeconds: CMTimeGetSeconds(CMClockGetTime(CMClockGetHostTimeClock())))
+    }
+
+    static func causalGeometry(for request: RoadsideSignFrame, history: [IntelRoadPreviewFrame],
+                               nowHostSeconds: Double) -> RoadsideSignGeometry? {
+        guard let capture = request.captureHostSeconds, capture.isFinite, capture >= 0,
+              nowHostSeconds.isFinite, nowHostSeconds >= capture, let session = request.captureSessionID, !session.isEmpty else { return nil }
+        let candidate = history.suffix(6).filter {
+            $0.captureSessionID == session && $0.imageWidth == request.imageWidth
+                && $0.imageHeight == request.imageHeight && $0.rotationDegrees == request.rotationDegrees
+                && $0.calibrationRevision == request.calibrationRevision
+                && $0.captureHostSeconds.isFinite && $0.completedHostSeconds.isFinite
+                && $0.completedHostSeconds >= $0.captureHostSeconds && $0.completedHostSeconds <= nowHostSeconds
+                && (0...0.35).contains(capture - $0.captureHostSeconds)
+                && (0...0.35).contains(nowHostSeconds - $0.captureHostSeconds)
+        }.max { $0.captureHostSeconds < $1.captureHostSeconds }
+        // A newer causal no-road/error result invalidates older good geometry. Never
+        // search past it merely to find a successful result.
+        guard let frame = candidate, frame.outcome == "observed", let overlay = frame.overlay else { return nil }
         return RoadsideSignGeometry(captureSessionID: frame.captureSessionID,
             captureHostSeconds: frame.captureHostSeconds, imageWidth: frame.imageWidth,
             imageHeight: frame.imageHeight, rotationDegrees: frame.rotationDegrees,
-            calibrationRevision: calibration.revision,
+            calibrationRevision: frame.calibrationRevision ?? "default",
             rows: overlay.outline.rows.map { RoadsideSignRoadRow(y: $0.left.y, leftX: $0.left.x, rightX: $0.right.x) },
             reliable: overlay.outline.rows.count >= 6)
     }
@@ -269,6 +291,8 @@ final class IntelRoadPreviewRuntime: DriveVideoFrameConsumer, @unchecked Sendabl
             lock.lock()
             guard revision == admittedRevision else { lock.unlock(); return }
             frame = result
+            recentFrames.append(result)
+            if recentFrames.count > 6 { recentFrames.removeFirst(recentFrames.count - 6) }
             lock.unlock()
             onFrame?(result)
         }

@@ -3626,7 +3626,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
             switch result {
             case .ready(let runtime):
                 let roadRuntime = self.intelRoadPreview
-                runtime.roadsideGeometryProvider = { roadRuntime.geometryForSigns() }
+                runtime.roadsideGeometryProvider = { request in roadRuntime.geometryForSigns(request) }
                 self.trafficSignRuntime = runtime
                 self.trafficSignRuntimeCountryCode = countryCode
                 self.trafficSignDebugRuntimeUnhealthy = false

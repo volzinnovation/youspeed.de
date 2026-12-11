@@ -105,6 +105,9 @@ sealed interface TrafficSignBackendResult {
         val supplementaryPictogramClassIds: Set<String>? = null,
         val verifiedZoneIndices: Set<Int> = emptySet(),
         val usesDetectorWindow: Boolean = false,
+        /** Actual full-source normalized input crop and immutable camera/calibration scope. */
+        val detectorRegion: NormalizedTrafficSignBoundingBox? = null,
+        val detectorScopeID: String? = null,
     ) : TrafficSignBackendResult
 
     data class Unavailable(
@@ -200,9 +203,11 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
     private val fusionEngine: TrafficSignFusionEngine
     private val annotationFusion: TrafficSignFusionEngine
     private val passageFinalizer = TrafficSignPassageFinalizer()
+    private val passageCropAssociation = TrafficSignPassageCropAssociation()
     private val applicabilitySession = TSRApplicabilitySession()
     private var applicabilityScope: TSRApplicabilityScope? = null
     private var liveAdmissionTrackId: String? = null
+    private var lastDetectorScopeID: String? = null
     private val frameSlot = TrafficSignLatestFrameSlot<AcceptedFrame<F>> { accepted ->
         accepted.frame.releaseSafely()
     }
@@ -392,7 +397,7 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
             currentOverrideEligibleRouteRelationGroupIds = emptySet()
             currentContextGeneration = null
             fusionEngine.reset(); annotationFusion.reset()
-            passageFinalizer.reset()
+            passageFinalizer.reset(); passageCropAssociation.reset()
             applicabilitySession.reset()
             supplementaryTracker.reset()
             hadOverride
@@ -434,7 +439,7 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
             pathInvalidated?.invoke()
             currentOverrideEligibleRouteRelationGroupIds = emptySet()
             fusionEngine.reset(); annotationFusion.reset()
-            passageFinalizer.reset(contextGeneration)
+            passageFinalizer.reset(contextGeneration); passageCropAssociation.reset()
             applicabilitySession.reset()
         }
         return if (previousOverride != currentOverride) OverrideNotification(currentOverride) else null
@@ -483,7 +488,7 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
             currentScopeEpoch += 1L
             currentEligibleRouteRelationGroupIds = context.routeRelationGroupIds
             fusionEngine.reset(); annotationFusion.reset()
-            passageFinalizer.reset(contextGeneration)
+            passageFinalizer.reset(contextGeneration); passageCropAssociation.reset()
             applicabilitySession.reset()
         } else if (hadActiveTrack) {
             val reconciliation = requireNotNull(trackReconciliation)
@@ -499,7 +504,7 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
             currentScopeEpoch += 1L
             currentEligibleRouteRelationGroupIds = context.routeRelationGroupIds
             fusionEngine.reset(); annotationFusion.reset()
-            passageFinalizer.reset(contextGeneration)
+            passageFinalizer.reset(contextGeneration); passageCropAssociation.reset()
             applicabilitySession.reset()
         } else if (previousContext == null) {
             currentEligibleRouteRelationGroupIds = context.routeRelationGroupIds
@@ -836,21 +841,53 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
             rawDetections.size, runtimeArtifact.sha256, modelPack.preprocessing.version,
             active.accepted.applicabilityMapFix?.snapshot(scope), country = modelPack.countries.singleOrNull())
         if (sourceIsCurrent && TSRApplicabilityConfiguration.defaultMode != "shadow" && applicabilityScope != scope) {
-            fusionEngine.reset(); annotationFusion.reset(); passageFinalizer.reset(active.accepted.contextGeneration)
+            fusionEngine.reset(); annotationFusion.reset(); passageFinalizer.reset(active.accepted.contextGeneration); passageCropAssociation.reset()
         }
-        if (sourceIsCurrent && applicabilityScope != scope) liveAdmissionTrackId = null
+        if (sourceIsCurrent && applicabilityScope != scope) {
+            liveAdmissionTrackId = null; passageCropAssociation.reset()
+        }
         if (sourceIsCurrent) applicabilityScope = scope
+        val detectorResult = backendResult as? TrafficSignBackendResult.Recognition
+        var roiLossCensored = false
+        var cropIdentityRebound = false
+        if (sourceIsCurrent && detectorResult != null) {
+            if (lastDetectorScopeID != null && (lastDetectorScopeID != detectorResult.detectorScopeID)) {
+                // Camera/orientation/calibration changes cancel loss evidence. Ordinary moving ROI does not reset fusion.
+                fusionEngine.reset(); passageFinalizer.reset(active.accepted.contextGeneration); passageCropAssociation.reset(); liveAdmissionTrackId = null
+                roiLossCensored = true
+            }
+            lastDetectorScopeID = detectorResult.detectorScopeID
+        }
         val verifiedZones = (backendResult as? TrafficSignBackendResult.Recognition)?.verifiedZoneIndices.orEmpty()
             .map { "${batch.frameId}:$it" }.toSet()
         val applicability = if (sourceIsCurrent) applicabilitySession.evaluate(batch, verifiedZones) else null
+        val partialDetectorROI = sourceIsCurrent && detectorResult?.detectorRegion?.let {
+            TrafficSignROICensor.hasInternalBoundary(it)
+        } == true
+        if (partialDetectorROI && (liveAdmissionTrackId != null || passageFinalizer.hasActiveTrack())) {
+            // A newer event may be queued while the finalizer still owns an older panel.
+            // An unknown active association must not borrow the newer visible panel.
+            val cropPhysicalTrackID = passageCropAssociation.physicalTrackID(
+                passageFinalizer.activePhysicalTrackId(), liveAdmissionTrackId)
+            val previousTrack = applicability?.tracks?.firstOrNull { it.trackId == cropPhysicalTrackID }
+            val stillObserved = previousTrack?.visibility == "observed" && !previousTrack.associationAmbiguous
+            if (!stillObserved && TrafficSignROICensor.lossIsCensored(
+                    previousTrack?.samples.orEmpty().takeLast(2).map { sample ->
+                        val box = sample.candidate.box
+                        TrafficSignCropObservation(NormalizedTrafficSignBoundingBox(box.x, box.y, box.width, box.height), sample.capturedAtMs)
+                    }, batch.capturedAtMs, requireNotNull(detectorResult?.detectorRegion))) {
+                fusionEngine.reset(); passageFinalizer.reset(active.accepted.contextGeneration); passageCropAssociation.reset(); liveAdmissionTrackId = null
+                roiLossCensored = true
+            }
+        }
         val roadsideDecisions = applicability?.takeIf { batch.status == "analyzed" }?.let {
             runCatching { roadsideEvaluator?.invoke(active.accepted.frame, it) }.getOrNull()
         }.orEmpty()
         val roadsideWithheld = roadsideDecisions.filter { it.shouldWithhold }.map { it.candidateID }.toSet()
         if (liveAdmissionTrackId?.let { previous -> roadsideDecisions.any { it.trackID == previous && it.shouldWithhold } } == true) {
-            fusionEngine.reset(); passageFinalizer.reset(active.accepted.contextGeneration); liveAdmissionTrackId = null
+            fusionEngine.reset(); passageFinalizer.reset(active.accepted.contextGeneration); passageCropAssociation.reset(); liveAdmissionTrackId = null
         }
-        val roadPathDiagnostic = applicability?.takeIf { batch.status == "analyzed" }?.let {
+        var roadPathDiagnostic = applicability?.takeIf { batch.status == "analyzed" }?.let {
             runCatching { pathEvaluator?.invoke(active.accepted.frame, it) }.getOrNull()
         }
         val exitWithheld = if (sourceIsCurrent) TSRMotorwayExitPolicy.withheldCandidates(batch) else emptySet()
@@ -866,14 +903,14 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
         }
         if (liveAdmissionTrackId?.let { previous -> applicability?.decisions?.any {
                 it.trackId == previous && TSRLiveSignAdmission.blocks(it) } } == true) {
-            fusionEngine.reset(); passageFinalizer.reset(active.accepted.contextGeneration); liveAdmissionTrackId = null
+            fusionEngine.reset(); passageFinalizer.reset(active.accepted.contextGeneration); passageCropAssociation.reset(); liveAdmissionTrackId = null
         }
         if (exitWithheld.isNotEmpty()) {
-            fusionEngine.reset(); passageFinalizer.reset(active.accepted.contextGeneration)
+            fusionEngine.reset(); passageFinalizer.reset(active.accepted.contextGeneration); passageCropAssociation.reset()
         }
         val enforcing = TSRApplicabilityConfiguration.defaultMode != "shadow"
         if (enforcing && applicability != null && passageFinalizer.activePhysicalTrackId()?.let { id -> applicability.tracks.none { it.trackId == id } } == true) {
-            passageFinalizer.reset(active.accepted.contextGeneration) // Expiry is cancellation, never passage.
+            passageFinalizer.reset(active.accepted.contextGeneration); passageCropAssociation.reset() // Expiry is cancellation, never passage.
         }
         val selectedTrack = applicability?.tracks?.filter { track -> track.samples.lastOrNull()?.candidate?.candidateId !in roadsideWithheld &&
             applicability.decisions.any { it.trackId == track.trackId && it.immediateEligible } }
@@ -971,9 +1008,27 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
                 }
             },
         )
-        if (sourceIsCurrent && event.candidate != null) liveAdmissionTrackId = eventTrackId
+        if (sourceIsCurrent && event.candidate != null) {
+            val rebound = passageCropAssociation.record(event.candidate.trackId, eventTrackId,
+                passageFinalizer.activePhysicalTrackId())
+            if (partialDetectorROI && rebound) {
+                // The valid new event survives; only the older panel's accumulated loss is cancelled.
+                passageFinalizer.reset(active.accepted.contextGeneration); passageCropAssociation.reset()
+                passageCropAssociation.record(event.candidate.trackId, eventTrackId, null)
+                roiLossCensored = true; cropIdentityRebound = true
+            }
+            liveAdmissionTrackId = eventTrackId
+        }
+        if (roiLossCensored) roadPathDiagnostic = roadPathDiagnostic?.let { diagnostic -> runCatching {
+            org.json.JSONObject(diagnostic).put("roiLossCensored", true).apply {
+                val roadside = optJSONObject("roadsideSignFilter") ?: org.json.JSONObject()
+                roadside.put("cropLossCensored", true)
+                if (cropIdentityRebound) roadside.put("cropIdentityRebound", true)
+                put("roadsideSignFilter", roadside)
+            }.toString()
+        }.getOrDefault(diagnostic) }
         // Independent raw confirmation feeds only the existing annotation sink.
-        val annotationEvent = if ((enforcing || exitWithheld.isNotEmpty() || accessWithheld.isNotEmpty() || liveWithheld.isNotEmpty() || roadsideWithheld.isNotEmpty()) && sourceIsCurrent && backendResult is TrafficSignBackendResult.Recognition) {
+        val annotationEvent = if ((roiLossCensored || enforcing || exitWithheld.isNotEmpty() || accessWithheld.isNotEmpty() || liveWithheld.isNotEmpty() || roadsideWithheld.isNotEmpty()) && sourceIsCurrent && backendResult is TrafficSignBackendResult.Recognition) {
             val raw = annotationFusion.observe(backendResult.detection,
                 observedAtMs = active.accepted.metadata.capturedAtMonotonicNanos / NANOS_PER_MILLISECOND)
             val index = rawDetections.indexOf(backendResult.detection)

@@ -12,6 +12,108 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TrafficSignRecognitionOrchestratorTests {
+    @Test fun ordinaryLaneDrivenWindowMovementKeepsSignConfirmation() {
+        val harness=Harness()
+        repeat(3) { i ->
+            harness.clockNanos=i*500_000_000L
+            assertTrue(harness.orchestrator.submit(harness.frame("moving-window-$i",capturedAtNanos=harness.clockNanos)))
+            val left=.46+i*.01
+            harness.backend.completeNext(TrafficSignBackendResult.Recognition(detection(),
+                detectorRegion=NormalizedTrafficSignBoundingBox(left,.05,1-left,.95),detectorScopeID="camera:calibration"))
+        }
+        assertEquals(TrafficSignRecognitionState.CONFIRMED,harness.observer.outputs.last().event.state)
+        assertEquals(1,harness.observer.outputs.map { it.event.candidate?.trackId }.toSet().size)
+    }
+
+    @Test fun queuedVisibleSignCannotHideArmedOlderPanelsCropExit() {
+        val cropped=Harness();val full=Harness()
+        val a=detection()
+        val b=a.copy(candidate=a.candidate.copy(rawClassId="speed_limit_50",rawLabel="Maximum speed 50",
+            semantic=TrafficSignSemantic(TrafficSignSemanticKind.MAXIMUM_SPEED,50,"km/h"),
+            rawScore=.98,calibratedConfidence=.98,boundingBox=NormalizedTrafficSignBoundingBox(.72,.40,.08,.12)))
+        for (harness in listOf(cropped,full)) {
+            repeat(6) { i ->
+                harness.clockNanos=i*500_000_000L
+                assertTrue(harness.orchestrator.submit(harness.frame("overlap-$i",capturedAtNanos=harness.clockNanos)))
+                val detections=when { i<3 -> listOf(a); i==3 -> listOf(a,b); else -> listOf(b) }
+                harness.backend.completeNext(TrafficSignBackendResult.Recognition(if(i<3) a else b,
+                    displayDetections=detections,
+                    detectorRegion=if(harness===cropped) NormalizedTrafficSignBoundingBox(0.0,.12,1.0,.80) else null,
+                    detectorScopeID=if(harness===cropped) "camera:calibration" else null))
+            }
+            assertEquals(50,harness.observer.outputs[3].event.candidate?.semantic?.value)
+            assertEquals(2,harness.observer.outputs[3].applicabilityDiagnostic?.tracks?.count { it.visibility=="observed" })
+            assertTrue(harness.observer.outputs.take(3).any { it.event.state==TrafficSignRecognitionState.CONFIRMED })
+        }
+        assertTrue(cropped.observer.outputs.none { it.passageEvent?.resolution?.speedKmh==30 })
+        assertTrue(full.observer.outputs.any { it.passageEvent?.resolution?.speedKmh==30 })
+        assertEquals(50,cropped.observer.outputs.last().event.candidate?.semantic?.value)
+    }
+
+    @Test fun croppedOutArmedSignIsCancelledAndLaterMissingFramesCannotFinalizeIt() {
+        val cropped=Harness();val full=Harness()
+        for (harness in listOf(cropped,full)) {
+            repeat(6) { index ->
+                harness.clockNanos=index*500_000_000L
+                assertTrue(harness.orchestrator.submit(harness.frame("roi-$index",capturedAtNanos=harness.clockNanos)))
+                val box=if(index<3) detection() else null
+                harness.backend.completeNext(TrafficSignBackendResult.Recognition(box,
+                    detectorRegion=if(harness===cropped) NormalizedTrafficSignBoundingBox(0.0,.12,1.0,.80) else null,
+                    detectorScopeID=if(harness===cropped) "camera:calibration" else null))
+            }
+        }
+        assertTrue(cropped.observer.outputs.take(3).any { it.event.state==TrafficSignRecognitionState.CONFIRMED })
+        assertTrue(cropped.observer.outputs.none { it.passageEvent!=null })
+        assertTrue(full.observer.outputs.any { it.passageEvent?.resolution?.speedKmh==30 })
+    }
+
+    @Test fun cropChangeCancelsOldLossEvidenceWithoutSuppressingNewRecognition() {
+        val harness=Harness()
+        repeat(5) { index ->
+            harness.clockNanos=index*500_000_000L
+            assertTrue(harness.orchestrator.submit(harness.frame("recrop-$index",capturedAtNanos=harness.clockNanos)))
+            harness.backend.completeNext(TrafficSignBackendResult.Recognition(if(index<3) detection() else null,
+                detectorRegion=if(index<3) NormalizedTrafficSignBoundingBox(0.0,0.0,1.0,1.0)
+                    else NormalizedTrafficSignBoundingBox(0.0,.12,1.0,.80),detectorScopeID="camera:calibration"))
+        }
+        assertTrue(harness.observer.outputs.none { it.passageEvent!=null })
+        harness.clockNanos=2_500_000_000L
+        assertTrue(harness.orchestrator.submit(harness.frame("new-inside",capturedAtNanos=harness.clockNanos)))
+        val inside=detection().let { it.copy(candidate=it.candidate.copy(boundingBox=NormalizedTrafficSignBoundingBox(.7,.4,.08,.12))) }
+        harness.backend.completeNext(TrafficSignBackendResult.Recognition(inside,
+            detectorRegion=NormalizedTrafficSignBoundingBox(0.0,.12,1.0,.80),detectorScopeID="camera:calibration"))
+        assertNotNull(harness.observer.outputs.last().event.candidate)
+    }
+
+    @Test fun calibratedAcquisitionHoldUsesOnlyExistingLowSpeedBurstAndNeverLeaksAuthority() {
+        val filter=RoadsideSignFilter();val statuses=mutableListOf<String>()
+        val harness=Harness(pack=twoFramePack(),roadsideEvaluator={ frame,diagnostic ->
+            val t=frame.capturedAtMonotonicNanos/1e9
+            val input=RoadsideSignFrame("scope","camera",t,frame.widthPixels,frame.heightPixels,0,null,false,false)
+            val guidance=requireNotNull(RoadsideSignGuidance.resolve(input,null,null))
+            val candidates=diagnostic.batch.candidates.map { c ->
+                val track=diagnostic.tracks.firstOrNull { it.samples.lastOrNull()?.candidate?.candidateId==c.candidateId }
+                RoadsideSignObservation(c.candidateId,track?.trackId,c.rawClassId.orEmpty(),c.box.x,c.box.y,c.box.width,c.box.height,c.recognitionEligible)
+            }
+            filter.evaluate(input,null,candidates,guidance).also { statuses+=it.map { d -> d.status } }
+        })
+        val outside=detection().let { it.copy(candidate=it.candidate.copy(boundingBox=NormalizedTrafficSignBoundingBox(.9,.30,.03,.05))) }
+        repeat(16) { i ->
+            harness.clockNanos=i*101_000_000L
+            assertTrue(harness.orchestrator.submit(harness.frame("guided-$i",capturedAtNanos=harness.clockNanos)))
+            assertFalse(harness.backend.activeFrameIds().isEmpty())
+            harness.backend.completeNext(TrafficSignBackendResult.Recognition(outside))
+            val output=harness.observer.outputs.last()
+            assertNull(output.event.candidate);assertNull(output.displayObservation);assertNull(output.passageEvent)
+            assertTrue(output.collectionDetections.isNotEmpty());assertNull(harness.orchestrator.speedOverride())
+        }
+        assertEquals(listOf("pending","pending","outside"),statuses.take(3))
+        assertTrue(statuses.drop(2).all { it=="outside" })
+        harness.clockNanos=1_700_000_000L
+        assertTrue(harness.orchestrator.submit(harness.frame("guided-expired",capturedAtNanos=harness.clockNanos)))
+        assertTrue(harness.backend.activeFrameIds().isEmpty())
+    }
+
     @Test fun lowSpeedRoadsidePendingUsesBoundedBurstAndConfirmedExclusionCannotRenewIt() {
         val filter=RoadsideSignFilter()
         val statuses=mutableListOf<String>()
