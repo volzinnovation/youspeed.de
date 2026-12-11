@@ -233,4 +233,18 @@ final class RoadsideSignFilterTests: XCTestCase {
         }
     }
 
+    func testNearFieldRoadFragmentCannotPushSignCropDownToItsFirstRow() throws {
+        let rows=(0..<8).map { RoadsideSignRoadRow(y:0.73+Double($0)*0.02,leftX:0.40,rightX:0.60) }
+        let road=RoadsideSignGeometry(captureSessionID:"camera",captureHostSeconds:0.8,imageWidth:1920,imageHeight:1080,
+            rotationDegrees:0,calibrationRevision:"default",rows:rows,reliable:true)
+        let g=try XCTUnwrap(RoadsideSignGuidance.resolve(frame:frame(1,revision:nil),calibration:nil,geometry:road))
+        XCTAssertEqual(g.source,"lane")
+        XCTAssertEqual(g.horizonY,0.73,accuracy:0.000001)
+        XCTAssertEqual(g.detectorTop,0.22,accuracy:0.000001)
+        // Reproduces the late right-70 panel above the near-field mask fragment.
+        var filter=RoadsideSignFilter()
+        XCTAssertFalse(filter.evaluate(frame:frame(1,revision:nil),geometry:road,
+            observations:[sign(0.56,code:"maxspeed:70",y:0.38)],guidance:g)[0].shouldWithhold)
+    }
+
 }

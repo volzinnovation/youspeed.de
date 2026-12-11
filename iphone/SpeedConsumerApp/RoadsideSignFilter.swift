@@ -361,7 +361,11 @@ struct RoadsideSignGuidance: Equatable, Sendable {
         // Calibration/lane guidance only removes source pixels; D4's tensor stays 1024.
         let guided = source != "default"
         let cropLeft = guided ? max(fallback.left, min(0.80, right-0.12)) : fallback.left
-        let cropTop = guided ? max(fallback.top, horizon-0.30) : fallback.top
+        // The first visible road row may be an occluded near-field fragment, not
+        // the horizon. Bound its downward influence so an approaching sign is not
+        // cut away simply because the road mask starts lower in this frame.
+        let cropHorizon = min(horizon, (c?.horizonY ?? 0.42)+0.10)
+        let cropTop = guided ? max(fallback.top, cropHorizon-0.30) : fallback.top
         let cropBottom = guided ? bottom : fallback.bottom
         let validCrop = cropLeft < 1 && cropTop < cropBottom
         return .init(leftAnchorX:left,rightAnchorX:right,horizonY:horizon,roadBottomY:bottom,

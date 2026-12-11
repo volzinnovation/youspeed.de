@@ -284,7 +284,9 @@ data class RoadsideSignGuidance(
             // Preserve the actual right image edge through sign exit. D4's tensor remains1024.
             val guided=source!="default"
             val cropLeft=if(guided) max(fallback.left,min(0.80,right-0.12)) else fallback.left
-            val cropTop=if(guided) max(fallback.top,horizon-0.30) else fallback.top
+            // The first visible road row may be well below the true horizon.
+            // Bound its downward influence so an incomplete mask cannot crop away elevated signs.
+            val cropTop=if(guided) max(fallback.top,min(horizon,(calibration?.horizonY ?: 0.42)+0.10)-0.30) else fallback.top
             val cropBottom=if(guided) bottom else fallback.bottom
             val validCrop=cropLeft<1 && cropTop<cropBottom
             return RoadsideSignGuidance(left,right,horizon,bottom,source,

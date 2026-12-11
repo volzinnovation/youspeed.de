@@ -55,4 +55,15 @@ class RoadsideSignGuidanceTests {
             assertEquals(56.0/1080,fallback.detectorTop,1e-12);assertEquals(1.0,fallback.detectorBottom,0.0)
         }
     }
+
+    @Test fun lateVisibleRoadRowsCannotMoveCropBelowTheBoundedHorizonPadding() {
+        val rows=List(8) { RoadsideSignRoadRow(.73+it*.02,.40,.72) }
+        val inferred=requireNotNull(RoadsideSignGuidance.resolve(frame(),null,road().copy(rows=rows)))
+        assertEquals("lane",inferred.source)
+        assertEquals(.73,inferred.horizonY,1e-12);assertEquals(.72,inferred.rightAnchorX,1e-12)
+        assertEquals(.22,inferred.detectorTop,1e-12);assertEquals(.60,inferred.detectorLeft,1e-12)
+        val saved=requireNotNull(RoadsideSignGuidance.resolve(frame("saved"),profile(),road("saved").copy(rows=rows)))
+        assertEquals(.30,saved.detectorTop,1e-12)
+        assertEquals(.72,saved.rightAnchorX,1e-12)
+    }
 }

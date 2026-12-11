@@ -80,6 +80,29 @@ final class TrafficSignDetectorInputTests: XCTestCase {
         XCTAssertEqual(roi.minY, 1 - window.maxY / 1080, accuracy: 0.000001)
     }
 
+    func testNearFieldRoadRowsDoNotCropApproachingSignHeadroom() throws {
+        let frame = RoadsideSignFrame(scopeID: "test", captureSessionID: "capture", captureHostSeconds: 10,
+            imageWidth: 1920, imageHeight: 1080, rotationDegrees: 0, calibrationRevision: nil,
+            drivesOnLeft: false, roadContextReliable: false)
+        let road = RoadsideSignGeometry(captureSessionID: "capture", captureHostSeconds: 9.9,
+            imageWidth: 1920, imageHeight: 1080, rotationDegrees: 0, calibrationRevision: "default",
+            rows: (0..<6).map { .init(y: 0.727 + Double($0) * 0.02, leftX: 0.3, rightX: 0.7) }, reliable: true)
+        let guidance = try XCTUnwrap(RoadsideSignGuidance.resolve(frame: frame, calibration: nil, geometry: road))
+        XCTAssertEqual(guidance.source, "lane")
+        XCTAssertEqual(guidance.horizonY, 0.727, accuracy: 0.000001)
+        XCTAssertEqual(guidance.detectorTop, 0.22, accuracy: 0.000001)
+        let selection = TrafficSignRoadsideWindow(countryCode: "DE", calibration: nil, guidance: guidance)
+        let windows = TrafficSignDetectorGeometry.inferenceWindows(width: 1920, height: 1080,
+            live: true, usesGermanD4: true, usesTwoDetectorWindows: true, roadside: selection)
+        XCTAssertEqual(windows.count, 1)
+        let window = try XCTUnwrap(windows.first)
+        // A board beginning at source y=.40 must survive a road mask starting at .727.
+        let board = CGRect(x: 0.65 * 1920, y: (1 - 0.40 - 0.11) * 1080,
+            width: 0.06 * 1920, height: 0.11 * 1080)
+        XCTAssertTrue(window.contains(board))
+        XCTAssertEqual(window.maxX, 1920)
+    }
+
     func testUnavailableLiveGuidanceUsesOneRightDefaultWindow() {
         let frame = RoadsideSignFrame(scopeID: "test", captureSessionID: "capture", captureHostSeconds: 10,
             imageWidth: 1920, imageHeight: 1080, rotationDegrees: 0, calibrationRevision: "saved",
