@@ -138,7 +138,7 @@
     <string name="startup_logs_failed">Nie udało się sprawdzić lub usunąć dzienników</string>
     <string name="settings_debug_logging">Dziennik diagnostyczny</string>
     <string name="calibration_title">Kalibracja kamery</string>
-    <string name="calibration_step">Krok %1$d z 5</string>
+    <string name="calibration_step">Krok %1$d z 6</string>
     <string name="calibration_horizon">Ustaw horyzont</string>
     <string name="calibration_left_lower">Lewa krawędź drogi · dolny punkt</string>
     <string name="calibration_left_upper">Lewa krawędź drogi · górny punkt</string>

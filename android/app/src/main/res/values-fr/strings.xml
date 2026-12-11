@@ -120,7 +120,7 @@
 
     <!-- Store readiness: complete camera calibration translations. -->
     <string name="calibration_title">Calibrage de la caméra</string>
-    <string name="calibration_step">Étape %1$d sur 5</string>
+    <string name="calibration_step">Étape %1$d sur 6</string>
     <string name="calibration_horizon">Définir l’horizon</string>
     <string name="calibration_left_lower">Bord gauche de la route · point inférieur</string>
     <string name="calibration_left_upper">Bord gauche de la route · point supérieur</string>
@@ -266,4 +266,6 @@
     <string name="photo_gallery_upload_failed">Échec de l’envoi</string>
     <string name="photo_gallery_stopped">Arrêtée</string>
     <string name="photo_gallery_captured_photo">Photo capturée</string>
+    <string name="calibration_road_bottom">Placer la limite inférieure de la route au-dessus du tableau de bord</string>
+    <string name="calibration_road_bottom_hint">La zone ombrée est exclue de la détection. Gardez la route visible au-dessus de la ligne.</string>
 </resources>

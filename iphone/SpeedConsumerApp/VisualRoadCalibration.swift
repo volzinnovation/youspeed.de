@@ -3,6 +3,9 @@ import Foundation
 /// User-adjusted visual guides in the full, upright analysis image. These do not
 /// establish metric intrinsics, camera attitude or authority over a sign.
 struct VisualRoadCalibration: Equatable, Sendable, Codable {
+    /// Conservative visual exclusion, not a metric mounting calibration.
+    static let defaultRoadBottomY = 0.92
+    var roadBottomY: Double
     var horizonY: Double
     var leftBottom: LanePoint
     var leftTopX: Double
@@ -20,10 +23,10 @@ struct VisualRoadCalibration: Equatable, Sendable, Codable {
     }
 
     var isValid: Bool {
-        let values = [horizonY, leftBottom.x, leftBottom.y, leftTopX, rightBottom.x, rightBottom.y, rightTopX]
+        let values = [roadBottomY, horizonY, leftBottom.x, leftBottom.y, leftTopX, rightBottom.x, rightBottom.y, rightTopX]
         return values.allSatisfy { $0.isFinite && (0...1).contains($0) }
             && imageWidth > 0 && imageHeight > 0 && !orientationKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !revision.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && horizonY >= 0.05 && horizonY <= 0.80
+            && horizonY >= 0.05 && horizonY <= 0.80 && roadBottomY >= horizonY + 0.05
             && leftBottom.y >= horizonY + 0.05 && rightBottom.y >= horizonY + 0.05
             && leftTopX <= rightTopX && leftTopX <= 0.95 && leftBottom.x + 0.02 < rightBottom.x
     }
@@ -37,7 +40,7 @@ struct VisualRoadCalibration: Equatable, Sendable, Codable {
         func clamp(_ value: Double, _ low: Double, _ high: Double) -> Double { min(high, max(low, value)) }
         switch step {
         case 0:
-            horizonY = clamp(horizonY + dy, 0.05, min(0.80, min(leftBottom.y, rightBottom.y) - 0.05))
+            horizonY = clamp(horizonY + dy, 0.05, min(0.80, min(roadBottomY, min(leftBottom.y, rightBottom.y)) - 0.05))
         case 1:
             leftBottom = LanePoint(x: clamp(leftBottom.x + dx, 0, 1),
                                    y: clamp(leftBottom.y + dy, horizonY + 0.05, 1))
@@ -46,14 +49,17 @@ struct VisualRoadCalibration: Equatable, Sendable, Codable {
             rightBottom = LanePoint(x: clamp(rightBottom.x + dx, 0, 1),
                                     y: clamp(rightBottom.y + dy, horizonY + 0.05, 1))
         case 4: rightTopX = clamp(rightTopX + dx, 0, 1)
+        case 5: roadBottomY = clamp(roadBottomY + dy, horizonY + 0.05, 1)
         default: break
         }
     }
 
-    private enum CodingKeys: String, CodingKey { case schemaVersion, horizonY, leftBottom, leftTopX, rightBottom, rightTopX, revision, imageWidth, imageHeight, orientationKey }
+    private enum CodingKeys: String, CodingKey { case schemaVersion, roadBottomY, horizonY, leftBottom, leftTopX, rightBottom, rightTopX, revision, imageWidth, imageHeight, orientationKey }
     private struct Point: Codable { let x: Double; let y: Double }
     init(horizonY: Double, leftBottom: LanePoint, leftTopX: Double, rightBottom: LanePoint, rightTopX: Double,
-         revision: String, imageWidth: Int, imageHeight: Int, orientationKey: String) {
+         revision: String, imageWidth: Int, imageHeight: Int, orientationKey: String,
+         roadBottomY: Double = Self.defaultRoadBottomY) {
+        self.roadBottomY = roadBottomY
         self.horizonY = horizonY; self.leftBottom = leftBottom; self.leftTopX = leftTopX
         self.rightBottom = rightBottom; self.rightTopX = rightTopX; self.revision = revision
         self.imageWidth = imageWidth; self.imageHeight = imageHeight; self.orientationKey = orientationKey
@@ -66,11 +72,13 @@ struct VisualRoadCalibration: Equatable, Sendable, Codable {
                   leftTopX: try c.decode(Double.self, forKey: .leftTopX), rightBottom: LanePoint(x: right.x, y: right.y),
                   rightTopX: try c.decode(Double.self, forKey: .rightTopX), revision: try c.decode(String.self, forKey: .revision),
                   imageWidth: try c.decode(Int.self, forKey: .imageWidth), imageHeight: try c.decode(Int.self, forKey: .imageHeight),
-                  orientationKey: try c.decode(String.self, forKey: .orientationKey))
+                  orientationKey: try c.decode(String.self, forKey: .orientationKey),
+                  roadBottomY: try c.decodeIfPresent(Double.self, forKey: .roadBottomY) ?? Self.defaultRoadBottomY)
     }
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(1, forKey: .schemaVersion)
+        try c.encode(roadBottomY, forKey: .roadBottomY)
         try c.encode(horizonY, forKey: .horizonY); try c.encode(Point(x: leftBottom.x, y: leftBottom.y), forKey: .leftBottom)
         try c.encode(leftTopX, forKey: .leftTopX); try c.encode(Point(x: rightBottom.x, y: rightBottom.y), forKey: .rightBottom)
         try c.encode(rightTopX, forKey: .rightTopX); try c.encode(revision, forKey: .revision)

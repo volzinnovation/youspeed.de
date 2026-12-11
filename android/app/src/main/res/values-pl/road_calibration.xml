@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calibration_road_bottom">Ustaw dolną granicę drogi nad deską rozdzielczą</string>
+    <string name="calibration_road_bottom_hint">Zacieniony obszar jest wykluczony z wykrywania. Widoczna droga powinna znajdować się nad linią.</string>
+</resources>

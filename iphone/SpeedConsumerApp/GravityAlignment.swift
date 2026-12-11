@@ -1,4 +1,5 @@
 import CoreMotion
+import CoreMedia
 import SwiftUI
 
 /// Runs throughout foreground use, including while Settings or another sheet is open.
@@ -6,6 +7,7 @@ import SwiftUI
 final class DrivingControlPostureMotion {
     private let manager = CMMotionManager()
     private var generation: UUID?
+    var onRotation: ((Double, Double) -> Void)?
 
     func start(onChange: @escaping @MainActor (Double?) -> Void) {
         guard generation == nil else { return }
@@ -16,7 +18,19 @@ final class DrivingControlPostureMotion {
         manager.startDeviceMotionUpdates(using: .xArbitraryZVertical, to: .main) { [weak self] motion, error in
             Task { @MainActor [weak self] in
                 guard let self, self.generation == token else { return }
-                guard let gravity = motion?.gravity, error == nil else { onChange(nil); return }
+                let hostNow = CMTimeGetSeconds(CMClockGetTime(CMClockGetHostTimeClock()))
+                guard let motion, error == nil else {
+                    self.onRotation?(hostNow, .nan); onChange(nil); return
+                }
+                let gravity = motion.gravity
+                let rate = motion.rotationRate
+                let magnitude = sqrt(rate.x * rate.x + rate.y * rate.y + rate.z * rate.z) * 180 / .pi
+                // Core Motion timestamps use boot-relative uptime. Preserve sensor age when
+                // mapping to the camera host clock; queued callbacks must not become fresh.
+                let age = ProcessInfo.processInfo.systemUptime - motion.timestamp
+                if age.isFinite, (0...0.35).contains(age) {
+                    self.onRotation?(hostNow - age, magnitude)
+                } else { self.onRotation?(hostNow, .nan) }
                 onChange(DrivingControlPosturePolicy.angleDegrees(x: gravity.x, y: gravity.y, z: gravity.z))
             }
         }

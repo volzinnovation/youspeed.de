@@ -421,7 +421,7 @@
 "calibration.cancel" = "Annuleren";
 "calibration.waiting" = "Wachten op het live camerabeeld…";
 "calibration.live" = "Kalibratiecamera actief";
-"calibration.step" = "Stap %d van 5";
+"calibration.step" = "Stap %d van 6";
 "calibration.horizon" = "Verplaats de horizon omhoog of omlaag";
 "calibration.left_bottom" = "Verplaats het punt linksonder";
 "calibration.left_top" = "Verplaats het punt linksboven langs de horizon";
@@ -650,3 +650,6 @@
 "bundle.validation.checking" = "Kaartgegevens controleren";
 "bundle.validation.remaining" = "Nog ongeveer %@";
 "bundle.validation.longer" = "De controle duurt langer dan geschat";
+
+"calibration.road_bottom" = "Stel de onderste weggrens boven het dashboard in";
+"calibration.road_bottom_note" = "Het gearceerde gebied wordt niet gebruikt voor wegdetectie. Houd de zichtbare weg boven de lijn.";

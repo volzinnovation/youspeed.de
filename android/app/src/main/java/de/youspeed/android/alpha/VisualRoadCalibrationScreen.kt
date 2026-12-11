@@ -40,9 +40,9 @@ internal fun VisualRoadCalibrationScreen(controller: ConsumerSessionController) 
     var saveFailed by remember { mutableStateOf(false) }
     val step = VisualRoadCalibrationStep.entries[index]
     val titles = listOf(R.string.calibration_horizon, R.string.calibration_left_lower, R.string.calibration_left_upper,
-        R.string.calibration_right_lower, R.string.calibration_right_upper)
+        R.string.calibration_right_lower, R.string.calibration_right_upper, R.string.calibration_road_bottom)
     val hints = listOf(R.string.calibration_horizon_hint, R.string.calibration_lower_hint, R.string.calibration_upper_hint,
-        R.string.calibration_lower_hint, R.string.calibration_upper_hint)
+        R.string.calibration_lower_hint, R.string.calibration_upper_hint, R.string.calibration_road_bottom_hint)
     val video: @Composable (Modifier) -> Unit = { modifier ->
         Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
             if (preview == null) {
@@ -66,6 +66,8 @@ internal fun VisualRoadCalibrationScreen(controller: ConsumerSessionController) 
                     val green = Color(0xFF39FF14)
                     line(LanePoint(0.0,reference.horizonY),LanePoint(1.0,reference.horizonY),
                         if (step == VisualRoadCalibrationStep.HORIZON) Color.Yellow else Color.White)
+                    drawRect(Color.Black.copy(alpha=.45f),topLeft=point(LanePoint(0.0,reference.roadBottomY)),size=androidx.compose.ui.geometry.Size(width,(1-reference.roadBottomY).toFloat()*height))
+                    line(LanePoint(0.0,reference.roadBottomY),LanePoint(1.0,reference.roadBottomY),if(step==VisualRoadCalibrationStep.ROAD_BOTTOM)Color.Yellow else Color(0xFFFF9800))
                     line(reference.leftTop,reference.leftBottom,green)
                     line(reference.rightTop,reference.rightBottom,green)
                     drawLine(Color.White.copy(alpha = .8f), point(LanePoint(reference.leftTopX,0.0)),
@@ -77,6 +79,7 @@ internal fun VisualRoadCalibrationScreen(controller: ConsumerSessionController) 
                         VisualRoadCalibrationStep.LEFT_TOP -> reference.leftTop
                         VisualRoadCalibrationStep.RIGHT_BOTTOM -> reference.rightBottom
                         VisualRoadCalibrationStep.RIGHT_TOP -> reference.rightTop
+                        VisualRoadCalibrationStep.ROAD_BOTTOM -> LanePoint(0.5,reference.roadBottomY)
                     }
                     for (p in listOf(reference.leftTop,reference.leftBottom,reference.rightTop,reference.rightBottom)) {
                         drawCircle(Color.Black,7.dp.toPx(),point(p));drawCircle(green,5.dp.toPx(),point(p))
@@ -98,24 +101,24 @@ internal fun VisualRoadCalibrationScreen(controller: ConsumerSessionController) 
             val downLabel = stringResource(R.string.calibration_down)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 fun adjust(dx: Int, dy: Int) { draft = draft?.adjust(step,dx,dy); saveFailed=false }
-                if (step != VisualRoadCalibrationStep.HORIZON) {
+                if (step != VisualRoadCalibrationStep.HORIZON && step != VisualRoadCalibrationStep.ROAD_BOTTOM) {
                     OutlinedButton(onClick={adjust(-1,0)},enabled=draft!=null,modifier=Modifier.testTag("calibration-left").semantics { contentDescription=leftLabel }) { Text("←",fontSize=24.sp) }
                     OutlinedButton(onClick={adjust(1,0)},enabled=draft!=null,modifier=Modifier.testTag("calibration-right").semantics { contentDescription=rightLabel }) { Text("→",fontSize=24.sp) }
                 }
-                if (lower || step == VisualRoadCalibrationStep.HORIZON) {
+                if (lower || step == VisualRoadCalibrationStep.HORIZON || step == VisualRoadCalibrationStep.ROAD_BOTTOM) {
                     OutlinedButton(onClick={adjust(0,-1)},enabled=draft!=null,modifier=Modifier.testTag("calibration-up").semantics { contentDescription=upLabel }) { Text("↑",fontSize=24.sp) }
                     OutlinedButton(onClick={adjust(0,1)},enabled=draft!=null,modifier=Modifier.testTag("calibration-down").semantics { contentDescription=downLabel }) { Text("↓",fontSize=24.sp) }
                 }
             }
-            if (saveFailed || (index == 4 && draft?.isValid == false)) Text(stringResource(R.string.calibration_invalid),color=Color.Yellow,fontSize=13.sp)
+            if (saveFailed || (index == 5 && draft?.isValid == false)) Text(stringResource(R.string.calibration_invalid),color=Color.Yellow,fontSize=13.sp)
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                 TextButton(onClick={if(index>0)index-- else controller.endVisualCalibration()},modifier=Modifier.testTag("calibration-back")) {
                     Text(stringResource(if(index>0)R.string.calibration_back else R.string.calibration_cancel))
                 }
                 Button(onClick={
-                    if(index<4)index++ else { saveFailed = draft?.let { !controller.saveVisualCalibration(it) } ?: true }
-                },enabled=draft!=null && (index<4 || draft?.isValid==true),modifier=Modifier.testTag("calibration-next")) {
-                    Text(stringResource(if(index==4)R.string.calibration_save else R.string.calibration_next))
+                    if(index<5)index++ else { saveFailed = draft?.let { !controller.saveVisualCalibration(it) } ?: true }
+                },enabled=draft!=null && (index<5 || draft?.isValid==true),modifier=Modifier.testTag("calibration-next")) {
+                    Text(stringResource(if(index==5)R.string.calibration_save else R.string.calibration_next))
                 }
             }
             if(index>0) TextButton(onClick=controller::endVisualCalibration,modifier=Modifier.testTag("calibration-cancel")) {

@@ -194,6 +194,7 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
     private val pathEvaluator: ((F, TSRApplicabilityDiagnostic) -> String?)? = null,
     private val pathPreparer: ((F, TrafficSignPathPreparationContext) -> Unit)? = null,
     private val pathInvalidated: (() -> Unit)? = null,
+    private val roadsideEvaluator: ((F, TSRApplicabilityDiagnostic) -> List<RoadsideSignDecision>)? = null,
 ) {
     private val lock = Any()
     private val fusionEngine: TrafficSignFusionEngine
@@ -672,7 +673,7 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
                         TrafficSignRecognitionState.CONFIRMED,
                         TrafficSignRecognitionState.UNKNOWN,
                     )
-                    if (candidateSeen) {
+                    if (candidateSeen || created.roadsidePendingForBurst) {
                         candidateBurstUntilNanos = monotonicClockNanos() + CANDIDATE_BURST_NANOS
                     }
                 }
@@ -842,15 +843,26 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
         val verifiedZones = (backendResult as? TrafficSignBackendResult.Recognition)?.verifiedZoneIndices.orEmpty()
             .map { "${batch.frameId}:$it" }.toSet()
         val applicability = if (sourceIsCurrent) applicabilitySession.evaluate(batch, verifiedZones) else null
+        val roadsideDecisions = applicability?.takeIf { batch.status == "analyzed" }?.let {
+            runCatching { roadsideEvaluator?.invoke(active.accepted.frame, it) }.getOrNull()
+        }.orEmpty()
+        val roadsideWithheld = roadsideDecisions.filter { it.shouldWithhold }.map { it.candidateID }.toSet()
+        if (liveAdmissionTrackId?.let { previous -> roadsideDecisions.any { it.trackID == previous && it.shouldWithhold } } == true) {
+            fusionEngine.reset(); passageFinalizer.reset(active.accepted.contextGeneration); liveAdmissionTrackId = null
+        }
         val roadPathDiagnostic = applicability?.takeIf { batch.status == "analyzed" }?.let {
             runCatching { pathEvaluator?.invoke(active.accepted.frame, it) }.getOrNull()
         }
         val exitWithheld = if (sourceIsCurrent) TSRMotorwayExitPolicy.withheldCandidates(batch) else emptySet()
         val accessWithheld = if (sourceIsCurrent) applicabilitySession.accessRoadWithheldCandidateIDs else emptySet()
         val liveWithheld = if (sourceIsCurrent) applicabilitySession.liveWithheldCandidateIDs else emptySet()
+        val roadsidePendingForBurst = sourceIsCurrent && active.accepted.metadata.source == TrafficSignInputSource.LIVE_FRAME &&
+            RoadsideSignFilter.requestsCandidateBurst(roadsideDecisions,
+                batch.candidates.filter { it.recognitionEligible }.map { it.candidateId }.toSet(),
+                exitWithheld + accessWithheld + liveWithheld)
         val exitEligibleDetections = rawDetections.filterIndexed { index, _ ->
             "${batch.frameId}:$index" !in exitWithheld && (batch.frameId + ":" + index) !in accessWithheld &&
-                "${batch.frameId}:$index" !in liveWithheld
+                "${batch.frameId}:$index" !in liveWithheld && "${batch.frameId}:$index" !in roadsideWithheld
         }
         if (liveAdmissionTrackId?.let { previous -> applicability?.decisions?.any {
                 it.trackId == previous && TSRLiveSignAdmission.blocks(it) } } == true) {
@@ -863,7 +875,8 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
         if (enforcing && applicability != null && passageFinalizer.activePhysicalTrackId()?.let { id -> applicability.tracks.none { it.trackId == id } } == true) {
             passageFinalizer.reset(active.accepted.contextGeneration) // Expiry is cancellation, never passage.
         }
-        val selectedTrack = applicability?.tracks?.filter { track -> applicability.decisions.any { it.trackId == track.trackId && it.immediateEligible } }
+        val selectedTrack = applicability?.tracks?.filter { track -> track.samples.lastOrNull()?.candidate?.candidateId !in roadsideWithheld &&
+            applicability.decisions.any { it.trackId == track.trackId && it.immediateEligible } }
             ?.sortedWith(compareByDescending<TSRPhysicalTrackSnapshot> { track ->
                 track.samples.lastOrNull()?.candidate?.candidateId?.substringAfterLast(':')?.toIntOrNull()
                     ?.let { rawDetections.getOrNull(it)?.candidate?.numericSupplementarySpeed() != null } == true
@@ -960,7 +973,7 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
         )
         if (sourceIsCurrent && event.candidate != null) liveAdmissionTrackId = eventTrackId
         // Independent raw confirmation feeds only the existing annotation sink.
-        val annotationEvent = if ((enforcing || exitWithheld.isNotEmpty() || accessWithheld.isNotEmpty() || liveWithheld.isNotEmpty()) && sourceIsCurrent && backendResult is TrafficSignBackendResult.Recognition) {
+        val annotationEvent = if ((enforcing || exitWithheld.isNotEmpty() || accessWithheld.isNotEmpty() || liveWithheld.isNotEmpty() || roadsideWithheld.isNotEmpty()) && sourceIsCurrent && backendResult is TrafficSignBackendResult.Recognition) {
             val raw = annotationFusion.observe(backendResult.detection,
                 observedAtMs = active.accepted.metadata.capturedAtMonotonicNanos / NANOS_PER_MILLISECOND)
             val index = rawDetections.indexOf(backendResult.detection)
@@ -977,6 +990,7 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
             roadPathDiagnostic = roadPathDiagnostic,
             annotationEvent = annotationEvent,
             collectionDetections = rawDetections.toList(),
+            roadsidePendingForBurst = roadsidePendingForBurst,
             selectedTrackId = selectedTrack?.trackId,
             supplementaryCandidate = selectedDetection?.candidate,
             displayDetections = exitEligibleDetections,
@@ -1075,6 +1089,7 @@ class TrafficSignRecognitionOrchestrator<F : TrafficSignNormalizedFrameHandle>(
         val annotationEvent: TrafficSignRecognitionEvent?,
         val collectionDetections: List<TrafficSignDetection>,
         val supplementaryCandidate: TrafficSignCandidate? = null,
+        val roadsidePendingForBurst: Boolean = false,
     )
 
     private data class ActiveInference<T : TrafficSignNormalizedFrameHandle>(

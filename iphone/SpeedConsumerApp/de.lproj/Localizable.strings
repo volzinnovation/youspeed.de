@@ -421,7 +421,7 @@
 "calibration.cancel" = "Abbrechen";
 "calibration.waiting" = "Warte auf das Live-Kamerabild …";
 "calibration.live" = "Kalibrierungskamera aktiv";
-"calibration.step" = "Schritt %d von 5";
+"calibration.step" = "Schritt %d von 6";
 "calibration.horizon" = "Horizont nach oben oder unten verschieben";
 "calibration.left_bottom" = "Unteren linken Punkt verschieben";
 "calibration.left_top" = "Oberen linken Punkt am Horizont verschieben";
@@ -650,3 +650,6 @@
 "bundle.validation.checking" = "Datenbank wird geprüft";
 "bundle.validation.remaining" = "Noch etwa %@";
 "bundle.validation.longer" = "Datenbankprüfung dauert länger als geschätzt";
+
+"calibration.road_bottom" = "Untere Straßengrenze oberhalb des Armaturenbretts setzen";
+"calibration.road_bottom_note" = "Der schattierte Bereich wird bei der Straßenerkennung ausgeschlossen. Die sichtbare Straße soll oberhalb der Linie liegen.";

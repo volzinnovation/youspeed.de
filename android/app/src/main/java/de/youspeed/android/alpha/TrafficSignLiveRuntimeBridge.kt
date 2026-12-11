@@ -19,6 +19,7 @@ class TrafficSignLiveRuntimeBridge<F : TrafficSignNormalizedFrameHandle>(
     pathEvaluator: ((F, TSRApplicabilityDiagnostic) -> String?)? = null,
     pathPreparer: ((F, TrafficSignPathPreparationContext) -> Unit)? = null,
     pathInvalidated: (() -> Unit)? = null,
+    roadsideEvaluator: ((F, TSRApplicabilityDiagnostic) -> List<RoadsideSignDecision>)? = null,
 ) : AutoCloseable {
     private val forwarder = TrafficSignFinalizedPassageForwarder(
         submitFinalizedPassage = controller::submitFinalizedTrafficSignPassage,
@@ -61,6 +62,7 @@ class TrafficSignLiveRuntimeBridge<F : TrafficSignNormalizedFrameHandle>(
             pathEvaluator = pathEvaluator,
             pathPreparer = pathPreparer,
             pathInvalidated = pathInvalidated,
+            roadsideEvaluator = roadsideEvaluator,
         )
     }
 

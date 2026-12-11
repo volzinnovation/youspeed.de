@@ -120,7 +120,7 @@
     <string name="startup_logs_failed">Could not check or clear logs</string>
     <string name="settings_debug_logging">Debug logging</string>
     <string name="calibration_title">Camera calibration</string>
-    <string name="calibration_step">Step %1$d of 5</string>
+    <string name="calibration_step">Step %1$d of 6</string>
     <string name="calibration_horizon">Set the horizon</string>
     <string name="calibration_left_lower">Left road edge · lower point</string>
     <string name="calibration_left_upper">Left road edge · upper point</string>
@@ -266,4 +266,6 @@
     <string name="photo_gallery_upload_failed">Upload failed</string>
     <string name="photo_gallery_stopped">Stopped</string>
     <string name="photo_gallery_captured_photo">Captured photo</string>
+    <string name="calibration_road_bottom">Set the lower road limit above the dashboard</string>
+    <string name="calibration_road_bottom_hint">The shaded area is excluded from road detection. Keep the visible road above the line.</string>
 </resources>

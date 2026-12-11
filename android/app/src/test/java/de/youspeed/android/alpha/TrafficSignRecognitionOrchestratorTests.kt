@@ -5,12 +5,116 @@ import java.time.Instant
 import java.util.ArrayDeque
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TrafficSignRecognitionOrchestratorTests {
+    @Test fun lowSpeedRoadsidePendingUsesBoundedBurstAndConfirmedExclusionCannotRenewIt() {
+        val filter=RoadsideSignFilter()
+        val statuses=mutableListOf<String>()
+        val harness=Harness(pack=twoFramePack(),roadsideEvaluator={ frame, diagnostic ->
+            val t=frame.capturedAtMonotonicNanos/1e9
+            val roadTime=kotlin.math.floor(t/.2)*.2 // Independent road pipeline at 5 Hz.
+            val input=RoadsideSignFrame("scope","camera",t,frame.widthPixels,frame.heightPixels,0,"cal",false,true)
+            val geometry=RoadsideSignGeometry("camera",roadTime,frame.widthPixels,frame.heightPixels,0,"cal",
+                listOf(RoadsideSignRoadRow(.5,.4,.6),RoadsideSignRoadRow(.9,.4,.6)),true)
+            val candidates=diagnostic.batch.candidates.map { c ->
+                val track=diagnostic.tracks.firstOrNull { it.samples.lastOrNull()?.candidate?.candidateId==c.candidateId }
+                RoadsideSignObservation(c.candidateId,track?.trackId,c.rawClassId.orEmpty(),c.box.x,c.box.y,c.box.width,c.box.height,c.recognitionEligible)
+            }
+            filter.evaluate(input,geometry,candidates).also { statuses+=it.map { d -> d.status } }
+        })
+        val sign=detection().let { it.copy(candidate=it.candidate.copy(boundingBox=NormalizedTrafficSignBoundingBox(.9,.55,.03,.05))) }
+        // Default unknown/low speed is 2 Hz; only the existing candidate burst permits these frames.
+        repeat(16) { index ->
+            harness.clockNanos=index*101_000_000L
+            val id="slow-$index"
+            assertTrue(harness.orchestrator.submit(harness.frame(id,capturedAtNanos=harness.clockNanos)))
+            assertEquals(listOf(id),harness.backend.activeFrameIds())
+            harness.backend.completeNext(TrafficSignBackendResult.Recognition(sign))
+            val output=harness.observer.outputs.last()
+            assertNull(output.event.candidate);assertNull(output.displayObservation);assertNull(output.passageEvent)
+            assertTrue(output.collectionDetections.isNotEmpty());assertNull(harness.orchestrator.speedOverride())
+        }
+        assertEquals(listOf("pending","pending","outside"),statuses.take(3))
+        assertTrue(statuses.drop(2).all { it=="outside" })
+        // Last pending frame was101ms; the existing1.5s burst expires at1.601s.
+        // Persistent confirmed exclusions must not keep extending it.
+        harness.clockNanos=1_700_000_000L
+        val throttled=harness.frame("after-burst",capturedAtNanos=harness.clockNanos)
+        assertTrue(harness.orchestrator.submit(throttled))
+        assertTrue(harness.backend.activeFrameIds().isEmpty())
+        assertEquals(1,throttled.releaseCount);assertEquals(16,harness.observer.outputs.size)
+    }
+
+    @Test fun roadsidePendingAndOutsideNeverReachAuthorityButRawEvidenceSurvives() {
+        var evaluatedFrames = 0
+        val harness = Harness(pack = twoFramePack(), roadsideEvaluator = { _, diagnostic ->
+            evaluatedFrames++
+            diagnostic.batch.candidates.map {
+                RoadsideSignDecision(it.candidateId, null, if (evaluatedFrames < 3) "pending" else "outside",
+                    if (evaluatedFrames < 3) "pending_outside_evidence" else "persistent_outside_roadside_band")
+            }
+        })
+        // Use explicit moving cadence here; the separate low-speed regression
+        // exercises bounded pending evidence and the production candidate burst.
+        harness.conditions = TrafficSignAnalysisConditions(speedMetersPerSecond = 10.0)
+        repeat(3) { index ->
+            harness.clockNanos = index * 251_000_000L
+            assertTrue(harness.orchestrator.submit(harness.frame("outside-$index", capturedAtNanos=harness.clockNanos)))
+            assertEquals(listOf("outside-$index"), harness.backend.activeFrameIds())
+            harness.backend.completeNext(TrafficSignBackendResult.Recognition(detection()))
+            val output = harness.observer.outputs.last()
+            assertNull(output.event.candidate)
+            assertNull(output.displayObservation)
+            assertNull(output.passageEvent)
+            assertTrue(output.collectionDetections.isNotEmpty())
+            assertTrue(output.applicabilityDiagnostic?.batch?.candidates?.isNotEmpty() == true)
+            assertNotNull(output.annotationEvent)
+        }
+        assertEquals(3, evaluatedFrames)
+        assertEquals(3, harness.observer.outputs.size)
+        assertNull(harness.orchestrator.speedOverride())
+    }
+
+    @Test fun roadsideHoldCancelsPreviouslyAdmittedTrackWithoutSyntheticPassage() {
+        var hold=false
+        val harness=Harness(pack=twoFramePack(),roadsideEvaluator={ _, diagnostic ->
+            if (!hold) emptyList() else diagnostic.batch.candidates.map { candidate ->
+                val track=diagnostic.tracks.firstOrNull { it.samples.lastOrNull()?.candidate?.candidateId==candidate.candidateId }
+                RoadsideSignDecision(candidate.candidateId,track?.trackId,"pending","pending_outside_evidence")
+            }
+        })
+        repeat(2) { index ->
+            harness.clockNanos=index*201_000_000L
+            harness.orchestrator.submit(harness.frame("inside-$index",capturedAtNanos=harness.clockNanos))
+            harness.backend.completeNext(TrafficSignBackendResult.Recognition(detection()))
+        }
+        assertNotNull(harness.observer.outputs.last().event.candidate)
+        hold=true;harness.clockNanos=402_000_000L
+        harness.orchestrator.submit(harness.frame("held",capturedAtNanos=harness.clockNanos))
+        harness.backend.completeNext(TrafficSignBackendResult.Recognition(detection()))
+        assertNull(harness.observer.outputs.last().event.candidate)
+        assertNull(harness.observer.outputs.last().displayObservation)
+        assertNull(harness.observer.outputs.last().passageEvent)
+    }
+
+    @Test fun roadsideUnknownPreservesBaselineConfirmationAndCameraOffer() {
+        val harness = Harness(pack=twoFramePack(),roadsideEvaluator={ _, diagnostic ->
+            diagnostic.batch.candidates.map { RoadsideSignDecision(it.candidateId,null,"unknown","road_geometry_unavailable") }
+        })
+        repeat(2) { index ->
+            harness.clockNanos=index*201_000_000L
+            assertTrue(harness.orchestrator.submit(harness.frame("unknown-$index",capturedAtNanos=harness.clockNanos)))
+            harness.backend.completeNext(TrafficSignBackendResult.Recognition(detection()))
+        }
+        assertEquals(30,harness.orchestrator.speedOverride()?.speedKmh)
+        assertNotNull(harness.observer.outputs.last().displayObservation)
+    }
+
     @Test fun collectionPhoneMatchIsFrozenAtAdmissionAndNullNeverBlocksRecognition() {
         val harness = Harness()
         val at = Instant.parse("2026-09-01T10:00:00Z")
@@ -1364,6 +1468,7 @@ class TrafficSignRecognitionOrchestratorTests {
         pathEvaluator: ((FakeFrame, TSRApplicabilityDiagnostic) -> String?)? = null,
         pathPreparer: ((FakeFrame, TrafficSignPathPreparationContext) -> Unit)? = null,
         pathInvalidated: (() -> Unit)? = null,
+        roadsideEvaluator: ((FakeFrame, TSRApplicabilityDiagnostic) -> List<RoadsideSignDecision>)? = null,
     ) {
         val backend = FakeBackend()
         val observer = RecordingObserver()
@@ -1394,6 +1499,7 @@ class TrafficSignRecognitionOrchestratorTests {
             pathEvaluator = pathEvaluator,
             pathPreparer = pathPreparer,
             pathInvalidated = pathInvalidated,
+            roadsideEvaluator = roadsideEvaluator,
         )
 
         fun frame(

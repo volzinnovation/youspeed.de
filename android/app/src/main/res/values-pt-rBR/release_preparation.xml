@@ -137,7 +137,7 @@
     <string name="startup_logs_failed">Não foi possível verificar ou limpar os registros</string>
     <string name="settings_debug_logging">Registros de diagnóstico</string>
     <string name="calibration_title">Calibração da câmera</string>
-    <string name="calibration_step">Etapa %1$d de 5</string>
+    <string name="calibration_step">Etapa %1$d de 6</string>
     <string name="calibration_horizon">Definir horizonte</string>
     <string name="calibration_left_lower">Borda esquerda da via · ponto inferior</string>
     <string name="calibration_left_upper">Borda esquerda da via · ponto superior</string>

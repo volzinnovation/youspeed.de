@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 work=$(mktemp -d "${TMPDIR:-/tmp}/youspeed-lane-tests.XXXXXX")
 trap 'rm -rf "$work"' EXIT
-names=(RoadBoundaryDetectorTests RoadPathSessionTests RoadBoundaryTemporalTrackerTests RoadBoundaryPresentationGateTests RoadBoundaryMotionHintTests LanePreviewPresentationTests)
+names=(RoadBoundaryDetectorTests RoadPathSessionTests RoadBoundaryTemporalTrackerTests RoadBoundaryPresentationGateTests RoadBoundaryMotionHintTests LanePreviewPresentationTests IntelRoadGeometryTests RoadsideSignFilterTests LaneDepartureEvaluatorTests LaneDepartureMotionHistoryTests)
 files=()
 printf 'import XCTest\nlet suite = XCTestSuite(name: "Lane preview")\n' > "$work/main.swift"
 for name in "${names[@]}"; do
@@ -14,7 +14,7 @@ for name in "${names[@]}"; do
 done
 printf 'suite.run()\nexit(suite.testRun!.hasSucceeded ? 0 : 1)\n' >> "$work/main.swift"
 core=()
-for name in LaneDetection RoadBoundaryDetector VisualRoadCalibration RoadBoundaryTemporalTracker RoadBoundaryPresentationGate RoadBoundaryMotionHint RoadPathEvidence TrafficSignApplicability RoadPathSession LanePreviewPresentation; do
+for name in LaneDetection RoadBoundaryDetector VisualRoadCalibration RoadBoundaryTemporalTracker RoadBoundaryPresentationGate RoadBoundaryMotionHint RoadPathEvidence TrafficSignApplicability RoadPathSession LanePreviewPresentation IntelRoadGeometry RoadsideSignFilter LaneDepartureEvaluator LaneDepartureMotionHistory; do
     core+=("iphone/SpeedConsumerApp/$name.swift")
 done
 xcode_developer=$(xcode-select -p)

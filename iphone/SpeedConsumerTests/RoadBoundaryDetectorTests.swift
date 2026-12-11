@@ -21,8 +21,8 @@ final class RoadBoundaryDetectorTests: XCTestCase {
 
     func testIntelRoadCropPreservesLandscapeAspectAndRemapsHorizon() {
         let source = CGSize(width: 1920, height: 1080)
-        let high = IntelRoadCrop(sourceSize: source, horizon: 0.38)
-        let low = IntelRoadCrop(sourceSize: source, horizon: 0.52)
+        let high = IntelRoadCrop(sourceSize: source, horizon: 0.38, roadBottomY: 1)
+        let low = IntelRoadCrop(sourceSize: source, horizon: 0.52, roadBottomY: 1)
         XCTAssertEqual(high.scale, 896.0 / 1920, accuracy: 1e-9)
         XCTAssertEqual(high.scaledHeight, 504, accuracy: 1e-9)
         XCTAssertEqual(high.top, -8, accuracy: 1e-9)

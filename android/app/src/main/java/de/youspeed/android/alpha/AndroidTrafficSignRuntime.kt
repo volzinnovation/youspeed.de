@@ -231,6 +231,7 @@ internal class CameraXTrafficSignFrame(
     private val pathCameraGeneration: Long = 0,
     savedVisualCalibration: VisualRoadCalibration? = null,
     val drivingCountryCode: String? = null,
+    val roadsideCaptureScope: String? = null,
     onCameraReleased: (String, Double) -> Unit = { _, _ -> },
 ) : TrafficSignNormalizedFrameHandle {
     val receivedAtNanos: Long = System.nanoTime()
@@ -238,7 +239,7 @@ internal class CameraXTrafficSignFrame(
     private val imageLease = CameraXImageLease(image::close) { reason ->
         onCameraReleased(reason, (System.nanoTime()-receivedAtNanos)/1e6)
     }
-    private val rotationDegrees = image.imageInfo.rotationDegrees
+    val rotationDegrees = image.imageInfo.rotationDegrees
 
     override val frameId: String = UUID.randomUUID().toString().lowercase(Locale.US)
     override val source: TrafficSignInputSource = TrafficSignInputSource.LIVE_FRAME
@@ -262,6 +263,8 @@ internal class CameraXTrafficSignFrame(
     var roadPathPreparationFailure: String? = null
     var roadPathInferenceStartedNanos: Long? = null
     var recognitionInputMode = "full_frame_letterbox_1024"
+    var roadsideSignDecisions: List<RoadsideSignDecision> = emptyList()
+    var roadsideSignProcessingMs: Double? = null
 
     fun roadPathFrame(): RoadPathCameraFrame? {
         check(!imageLease.isClosed) { "Road geometry must be copied before closing camera pixels" }
@@ -821,6 +824,7 @@ internal class AndroidLiteRtTrafficSignBackend(
         throw (failure.cause ?: failure)
     }
     private val rotationBuffer = AndroidTrafficSignBitmapRotation()
+    private val centerMarkingTracker = IntelCenterMarkingTracker()
     private val roadDetector = lazy {
         roadPreviewContext?.let { context ->
             runCatching { IntelRoadDetector(context.assets) }.onFailure { failure ->
@@ -947,26 +951,46 @@ internal class AndroidLiteRtTrafficSignBackend(
 
     private fun detectRoad(frame: CameraXTrafficSignFrame, bitmap: Bitmap, signsReadyAt: Long, classifierCalls: Int) {
         val scope = roadPreviewScope() ?: return
-        val path = frame.preparedRoadPath?.frame ?: return
-        if (!path.clockKnown || closed.get() ||
-            (thermalState()?.toIntOrNull() ?: PowerManager.THERMAL_STATUS_NONE) >= PowerManager.THERMAL_STATUS_SEVERE) return
+        if (closed.get()) return
+        val path = frame.preparedRoadPath?.frame
+        val rotated = frame.rotationDegrees == 90 || frame.rotationDegrees == 270
+        val geometry = path?.let { LaneImageGeometry(it.rawWidth, it.rawHeight, it.rotationDegrees, it.sensorToBuffer) }
+            ?: LaneImageGeometry(if (rotated) frame.heightPixels else frame.widthPixels,
+                if (rotated) frame.widthPixels else frame.heightPixels, frame.rotationDegrees, emptyList())
         val captured = frame.capturedAtMonotonicNanos
         val signMs = (signsReadyAt - captured) / 1e6
+        fun publish(outcome: String, overlay: IntelRoadOverlay? = null) {
+            if (closed.get() || roadPreviewScope() != scope) return
+            val completed = android.os.SystemClock.elapsedRealtimeNanos()
+            val marks = if (overlay != null) centerMarkingTracker.update(overlay.centerMarkings,
+                captured / 1e9, "$scope:${frame.widthPixels}x${frame.heightPixels}:${frame.rotationDegrees}:${frame.visualCalibration?.revision}")
+                else { centerMarkingTracker.reset(); emptyList() }
+            publishRoadPreview(IntelRoadPreviewFrame(overlay?.outline, geometry, scope, captured,
+                centerMarkings = marks, calibrationRevision = frame.visualCalibration?.revision,
+                completedAtNanos = completed, outcome = outcome))
+        }
+        if ((thermalState()?.toIntOrNull() ?: PowerManager.THERMAL_STATUS_NONE) >= PowerManager.THERMAL_STATUS_SEVERE) {
+            publish("thermal_paused"); return
+        }
+        if (path?.clockKnown != true) { publish("capture_clock_unavailable"); return }
         if (signsReadyAt - captured !in 0L..IntelRoadDetector.BUDGET_NANOS) {
+            publish("signs_exceeded_budget")
             android.util.Log.d("IntelRoad", "outcome=signs_exceeded_budget sign_ms=$signMs classifier_calls=$classifierCalls")
             return
         }
         runCatching {
-            val detector = roadDetector.value ?: return
-            val outline = detector.outline(bitmap)
+            val detector = roadDetector.value
+            if (detector == null) { publish("model_unavailable"); return }
+            val overlay = detector.overlay(bitmap, frame.visualCalibration)
             val elapsed = android.os.SystemClock.elapsedRealtimeNanos() - captured
             val withinBudget = elapsed in 0L..IntelRoadDetector.BUDGET_NANOS
             android.util.Log.d("IntelRoad", "within_budget=$withinBudget sign_ms=$signMs both_ms=${elapsed / 1e6} classifier_calls=$classifierCalls")
-            if (withinBudget && !closed.get() && roadPreviewScope() == scope) {
-                publishRoadPreview(IntelRoadPreviewFrame(outline,
-                    LaneImageGeometry(path.rawWidth, path.rawHeight, path.rotationDegrees, path.sensorToBuffer), scope, captured))
-            }
-        }.onFailure { android.util.Log.w("IntelRoad", "Road mask inference failed", it) }
+            publish(if (!withinBudget) "budget_exceeded" else if (overlay == null) "no_road" else "observed",
+                overlay.takeIf { withinBudget })
+        }.onFailure {
+            publish("inference_failed")
+            android.util.Log.w("IntelRoad", "Road mask inference failed", it)
+        }
     }
 
     override fun close() {
@@ -1193,7 +1217,8 @@ internal class AndroidTrafficSignCameraRuntime(
                             analysisCadence.event("tsr_submitted")
                             val frame = CameraXTrafficSignFrame(image, pathIntrinsics, laneClockIsRealtime,
                                 generation.get(), controller.visualRoadCalibration,
-                                controller.trafficSignRoadsideCountryCode()) { reason, _ ->
+                                controller.trafficSignRoadsideCountryCode(),
+                                roadsideCaptureScope = controller.lanePreviewSourceScope()?.toString()) { reason, _ ->
                                 analysisCadence.closed(reason, (System.nanoTime()-deliveredAt)/1e6)
                             }
                             try { current.submitCameraFrame(frame) { reason -> analysisCadence.event("source_drop_$reason") } }
@@ -1224,6 +1249,7 @@ internal class AndroidTrafficSignCameraRuntime(
                         pack.modelPack.countries.firstOrNull() ?: "unknown",
                         pack.manifestSHA256, pack.classifierArtifact.sha256, labels)
                 }
+                val roadsideFilter = RoadsideSignFilter()
                 val runtimeBridge = try { TrafficSignLiveRuntimeBridge(
                     pathPreparer = { frame: CameraXTrafficSignFrame, preparation ->
                         val thermal = context.getSystemService(PowerManager::class.java)?.currentThermalStatus ?: PowerManager.THERMAL_STATUS_NONE
@@ -1243,6 +1269,29 @@ internal class AndroidTrafficSignCameraRuntime(
                         }
                     },
                     pathInvalidated = controller.roadPathSession::invalidateOverlay,
+                    roadsideEvaluator = { frame: CameraXTrafficSignFrame, diagnostic ->
+                        val started = System.nanoTime()
+                        val batch = diagnostic.batch
+                        val road = batch.road
+                        val reliable = road != null && road.scope == batch.scope && road.wayId != null && road.matchedStable &&
+                            batch.capturedAtMs - road.capturedAtMs in 0.0..1500.0 &&
+                            road.horizontalAccuracyM?.let { it.isFinite() && it in 0.0..20.0 } == true &&
+                            road.courseAccuracyDeg?.let { it.isFinite() && it in 0.0..25.0 } == true &&
+                            road.courseDeg?.isFinite() == true && road.localTangentDeg?.isFinite() == true
+                        val input = RoadsideSignFrame(batch.scope.toString(), frame.roadsideCaptureScope,
+                            frame.capturedAtMonotonicNanos.div(1e9).takeIf { frame.collectionCaptureAtUtc != null },
+                            frame.widthPixels, frame.heightPixels, frame.rotationDegrees, frame.visualCalibration?.revision,
+                            frame.drivingCountryCode?.trim()?.uppercase(Locale.ROOT) in setOf("GB", "GBR", "UK"), reliable)
+                        val candidates = batch.candidates.map { candidate ->
+                            val track = diagnostic.tracks.firstOrNull { !it.associationAmbiguous && it.visibility == "observed" &&
+                                it.samples.lastOrNull()?.frameId == batch.frameId && it.samples.lastOrNull()?.candidate?.candidateId == candidate.candidateId }
+                            RoadsideSignObservation(candidate.candidateId, track?.trackId, candidate.rawClassId.orEmpty(),
+                                candidate.box.x, candidate.box.y, candidate.box.width, candidate.box.height, candidate.recognitionEligible)
+                        }
+                        frame.roadsideSignDecisions = roadsideFilter.evaluate(input, controller.roadsideSignGeometry(), candidates)
+                        frame.roadsideSignProcessingMs = (System.nanoTime() - started) / 1e6
+                        frame.roadsideSignDecisions
+                    },
                     pathEvaluator = { frame: CameraXTrafficSignFrame, diagnostic ->
                         val prepared = frame.preparedRoadPath
                         val result = if (prepared != null) controller.roadPathSession.evaluate(prepared, diagnostic, associateSigns = false) else
@@ -1261,6 +1310,11 @@ internal class AndroidTrafficSignCameraRuntime(
                             }
                             put("recognitionInputMode", frame.recognitionInputMode)
                             put("signCoordinateSpace", "full_frame")
+                            put("roadsideSignFilter", org.json.JSONObject().apply {
+                                put("schemaVersion", 1)
+                                put("processingMs", frame.roadsideSignProcessingMs)
+                                put("decisions", org.json.JSONArray(frame.roadsideSignDecisions.map { org.json.JSONObject(it.diagnosticFields()) }))
+                            })
                         }.toString()
                     },
                     controller = controller,

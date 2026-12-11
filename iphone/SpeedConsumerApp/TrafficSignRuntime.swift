@@ -1446,6 +1446,7 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
         let displayDetections: [TrafficSignDetection]
         let annotationEvent: TrafficSignRecognitionEvent?
         let collectionDetections: [TrafficSignDetection]
+        let roadsidePendingForBurst: Bool
     }
 
     private struct SchedulingState {
@@ -1498,6 +1499,10 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
     private var annotationFusion: TrafficSignFusionEngine
     private var passageFinalizer = TrafficSignPassageFinalizer()
     private var applicabilitySession = TSRApplicabilitySession()
+    private var roadsideSignFilter = RoadsideSignFilter()
+    // Set during bootstrap before attaching the camera consumer. The supplier is a bounded,
+    // thread-safe snapshot read; it must not start another detector invocation.
+    var roadsideGeometryProvider: @Sendable () -> RoadsideSignGeometry? = { nil }
     private let roadPathSession: RoadPathSession?
     private static let intelRoadLog = Logger(subsystem: "de.youspeed.SpeedConsumer", category: "intel-road")
     private let visualCalibrationProvider: @Sendable () -> VisualRoadCalibration?
@@ -1883,7 +1888,7 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                     self.applicabilityScope = scope
                     let applicability = self.applicabilitySession.evaluate(batch,
                         verifiedZones: Set(verifiedZoneIndices.map { "\(item.frameId):\($0)" }))
-                    let roadPathDiagnostic: String?
+                    var roadPathDiagnostic: String?
                     if let session = self.roadPathSession {
                         func skipped(_ reason: String) -> String? {
                             session.invalidateOverlay()
@@ -1900,12 +1905,34 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                                 ?? skipped("path_processing_failed")
                         } else { roadPathDiagnostic = skipped(preparationUnavailableReason) }
                     } else { roadPathDiagnostic = nil }
+                    let roadsideStartedAt = ProcessInfo.processInfo.systemUptime
+                    let roadsideDecisions = self.roadsideDecisions(item: item, batch: batch,
+                        diagnostic: applicability, width: dimensions.width, height: dimensions.height)
+                    let roadsideWithheld = Set(roadsideDecisions.filter(\.shouldWithhold).map(\.candidateID))
+                    if let data = try? JSONEncoder().encode(roadsideDecisions),
+                       let decisions = try? JSONSerialization.jsonObject(with: data) {
+                        var fields = roadPathDiagnostic.flatMap { $0.data(using: .utf8) }
+                            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+                            ?? ["schemaVersion": 1, "frameId": item.frameId]
+                        fields["roadsideSignFilter"] = ["schemaVersion": 1, "decisions": decisions,
+                            "processingMs": max(0, (ProcessInfo.processInfo.systemUptime - roadsideStartedAt) * 1000)]
+                        roadPathDiagnostic = (try? JSONSerialization.data(withJSONObject: fields))
+                            .flatMap { String(data: $0, encoding: .utf8) }
+                    }
+                    if let previous = self.liveAdmissionTrackID,
+                       roadsideDecisions.contains(where: { $0.trackID == previous && $0.shouldWithhold }) {
+                        self.fusion.reset(); self.passageFinalizer.reset(); self.liveAdmissionTrackID = nil
+                    }
                     let exitWithheld = TSRMotorwayExitPolicy.withheldCandidates(batch)
                     let accessWithheld = self.applicabilitySession.accessRoadWithheldCandidateIDs
                     let liveWithheld = self.applicabilitySession.liveWithheldCandidateIDs
+                    let roadsidePendingForBurst = item.source == .liveFrame && RoadsideSignFilter.requestsCandidateBurst(
+                        roadsideDecisions, qualifiedCandidateIDs: Set(batch.candidates.filter(\.recognitionEligible).map(\.candidateId)),
+                        otherwiseWithheld: exitWithheld.union(accessWithheld).union(liveWithheld))
                     let exitEligibleDetections = detections.enumerated().filter {
                         !exitWithheld.contains("\(item.frameId):\($0.offset)") && !accessWithheld.contains("\(item.frameId):\($0.offset)")
                             && !liveWithheld.contains("\(item.frameId):\($0.offset)")
+                            && !roadsideWithheld.contains("\(item.frameId):\($0.offset)")
                     }.map(\.element)
                     if let previous = self.liveAdmissionTrackID,
                        applicability.decisions.contains(where: { $0.trackId == previous && TSRLiveSignAdmission.blocks($0) }) {
@@ -1924,7 +1951,8 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                     }
                     let activeTrackID = self.passageFinalizer.activePhysicalTrackID
                     let eligibleTracks = applicability.tracks.filter { track in
-                        applicability.decisions.contains { $0.trackId == track.trackId && $0.immediateEligible }
+                        !roadsideWithheld.contains(track.samples.last?.candidate.candidateId ?? "")
+                            && applicability.decisions.contains { $0.trackId == track.trackId && $0.immediateEligible }
                     }.sorted {
                         let leftSemantic = $0.samples.last?.candidate.semanticKey ?? ""
                         let rightSemantic = $1.samples.last?.candidate.semanticKey ?? ""
@@ -1966,7 +1994,7 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                     // Raw confirmation remains available only to the annotation sink. It is
                     // never sent to preview, display, finalizer, resolver or correction storage.
                     var annotationEvent: TrafficSignRecognitionEvent? = nil
-                    if enforcing || !exitWithheld.isEmpty || !accessWithheld.isEmpty || !liveWithheld.isEmpty {
+                    if enforcing || !exitWithheld.isEmpty || !accessWithheld.isEmpty || !liveWithheld.isEmpty || !roadsideWithheld.isEmpty {
                         var raw = self.annotationFusion.ingest(detections: detections, source: item.source,
                             timestamp: item.timestampUTC, roadContext: item.snapshot.context, latencyMs: latencyMs,
                             thermalState: item.snapshot.conditions.thermalState, frameID: item.frameId,
@@ -2008,7 +2036,8 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                             return applicability.decisions.contains { $0.trackId == track.trackId && $0.displayEligible }
                         } : exitEligibleDetections,
                         annotationEvent: annotationEvent,
-                        collectionDetections: detections
+                        collectionDetections: detections,
+                        roadsidePendingForBurst: roadsidePendingForBurst
                     )
                 }
 
@@ -2068,7 +2097,8 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                     ocrPhase: pendingPlate ? .pending : .notRequired,
                     applicabilityDiagnostic: processed.applicabilityDiagnostic,
                     roadPathDiagnostic: processed.roadPathDiagnostic, annotationEvent: processed.annotationEvent,
-                    collectionDetections: processed.collectionDetections)
+                    collectionDetections: processed.collectionDetections,
+                    roadsidePendingForBurst: processed.roadsidePendingForBurst)
                 self.scheduleSupplementary(.init(item: item, processed: processed, displayObservation: displayObservation))
 
             } catch {
@@ -2324,6 +2354,41 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
         ))
     }
 
+    private func roadsideDecisions(item: WorkItem, batch: TSRFrameCandidateBatch,
+        diagnostic: TSRApplicabilityDiagnostic, width: Int, height: Int) -> [RoadsideSignDecision] {
+        let road = batch.road
+        let reliable = road.map {
+            $0.scope == batch.scope && $0.wayId != nil && $0.matchedStable
+                && (0...1500).contains(batch.capturedAtMs - $0.capturedAtMs)
+                && $0.horizontalAccuracyM.map { $0.isFinite && (0...20).contains($0) } == true
+                && $0.courseAccuracyDeg.map { $0.isFinite && (0...25).contains($0) } == true
+                && $0.courseDeg?.isFinite == true && $0.localTangentDeg?.isFinite == true
+        } ?? false
+        let rotation: Int
+        switch item.orientation {
+        case .up: rotation = 0
+        case .right: rotation = 90
+        case .down: rotation = 180
+        case .left: rotation = 270
+        default: rotation = -1
+        }
+        let frame = RoadsideSignFrame(scopeID: String(describing: batch.scope),
+            captureSessionID: item.snapshot.captureSessionId, captureHostSeconds: item.roadPathCapture?.captureHostSeconds,
+            imageWidth: width, imageHeight: height, rotationDegrees: rotation,
+            calibrationRevision: item.visualCalibration?.revision,
+            drivesOnLeft: TrafficSignRoadsideWindow(countryCode: item.snapshot.drivingCountryCode,
+                calibration: item.visualCalibration).drivesOnLeft,
+            roadContextReliable: item.source == .liveFrame && reliable)
+        let observations = batch.candidates.map { candidate in
+            let track = diagnostic.tracks.first { !$0.associationAmbiguous && $0.visibility == "observed"
+                && $0.samples.last?.frameId == batch.frameId && $0.samples.last?.candidate.candidateId == candidate.candidateId }
+            return RoadsideSignObservation(candidateID: candidate.candidateId, trackID: track?.trackId,
+                classID: candidate.rawClassId ?? "", x: candidate.box.x, y: candidate.box.y,
+                width: candidate.box.width, height: candidate.box.height, qualified: candidate.recognitionEligible)
+        }
+        return roadsideSignFilter.evaluate(frame: frame, geometry: roadsideGeometryProvider(), observations: observations)
+    }
+
     private func compatibleVisualCalibration(for image: Image, orientation: CGImagePropertyOrientation) -> VisualRoadCalibration? {
         let dimensions = Self.orientedDimensions(for: image, orientation: orientation)
         guard let calibration = visualCalibrationProvider(),
@@ -2440,7 +2505,8 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
         applicabilityDiagnostic: TSRApplicabilityDiagnostic? = nil,
         roadPathDiagnostic: String? = nil,
         annotationEvent: TrafficSignRecognitionEvent? = nil,
-        collectionDetections: [TrafficSignDetection] = []
+        collectionDetections: [TrafficSignDetection] = [],
+        roadsidePendingForBurst: Bool = false
     ) {
         let now = ProcessInfo.processInfo.systemUptime
         var next: WorkItem?
@@ -2448,7 +2514,7 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
         lock.lock()
         schedulingState.completedInferences &+= 1
         schedulingState.consecutiveInferenceFailures = 0
-        if event.state == .provisional || event.state == .confirmed || event.state == .unknown {
+        if event.state == .provisional || event.state == .confirmed || event.state == .unknown || roadsidePendingForBurst {
             schedulingState.candidateBurstUntilUptime = now + 1.5
         }
         if schedulingState.stopped || schedulingState.unavailable != nil {

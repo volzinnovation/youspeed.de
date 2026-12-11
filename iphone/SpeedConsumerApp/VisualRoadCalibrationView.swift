@@ -60,7 +60,8 @@ struct VisualRoadCalibrationView: View {
         "calibration.left_bottom",
         "calibration.left_top",
         "calibration.right_bottom",
-        "calibration.right_top"
+        "calibration.right_top",
+        "calibration.road_bottom"
     ]
 
     var body: some View {
@@ -99,6 +100,9 @@ struct VisualRoadCalibrationView: View {
                                 context.stroke(path, with: .color(color), lineWidth: active ? 3 : 2)
                             }
                             line(LanePoint(x: 0, y: draft.horizonY), LanePoint(x: 1, y: draft.horizonY), color: step == 0 ? .yellow : .white, active: step == 0)
+                            let excluded = CGRect(x:0,y:draft.roadBottomY*canvas.height,width:canvas.width,height:(1-draft.roadBottomY)*canvas.height)
+                            context.fill(Path(excluded),with:.color(.black.opacity(0.45)))
+                            line(LanePoint(x:0,y:draft.roadBottomY),LanePoint(x:1,y:draft.roadBottomY),color:step == 5 ? .yellow : .orange,active:step == 5)
                             let leftTop = LanePoint(x: draft.leftTopX, y: draft.horizonY)
                             let rightTop = LanePoint(x: draft.rightTopX, y: draft.horizonY)
                             line(draft.leftBottom, leftTop, color: guide, active: step == 1 || step == 2)
@@ -127,20 +131,20 @@ struct VisualRoadCalibrationView: View {
         VStack(spacing: 10) {
             Text(String(format: NSLocalizedString("calibration.step", comment: ""), step + 1)).font(.caption)
             Text(stepTitles[step]).font(.headline).multilineTextAlignment(.center)
-            Text("calibration.crop_note").font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Text(LocalizedStringKey(step == 5 ? "calibration.road_bottom_note" : "calibration.crop_note")).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
             VStack(spacing: 5) {
-                if step == 0 || step == 1 || step == 3 { arrow("arrow.up", dx: 0, dy: -0.005, label: "calibration.up") }
-                if step != 0 { HStack(spacing: 30) {
+                if step == 0 || step == 1 || step == 3 || step == 5 { arrow("arrow.up", dx: 0, dy: -0.005, label: "calibration.up") }
+                if step != 0 && step != 5 { HStack(spacing: 30) {
                     arrow("arrow.left", dx: -0.005, dy: 0, label: "calibration.left")
                     arrow("arrow.right", dx: 0.005, dy: 0, label: "calibration.right")
                 } }
-                if step == 0 || step == 1 || step == 3 { arrow("arrow.down", dx: 0, dy: 0.005, label: "calibration.down") }
+                if step == 0 || step == 1 || step == 3 || step == 5 { arrow("arrow.down", dx: 0, dy: 0.005, label: "calibration.down") }
             }.disabled(draft == nil || !viewModel.drivingControlsAllowed)
             if draft?.isValid == false { Text("calibration.invalid").font(.caption).foregroundStyle(.orange) }
             HStack {
                 Button("calibration.previous") { step -= 1 }.disabled(step == 0)
                 Spacer()
-                if step == 4 {
+                if step == 5 {
                     Button("calibration.save") {
                         guard let draft, viewModel.saveVisualRoadCalibration(draft) else { return }; dismiss()
                     }.disabled(draft?.isValid != true || !viewModel.drivingControlsAllowed)

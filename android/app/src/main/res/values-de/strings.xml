@@ -118,7 +118,7 @@
     <string name="startup_logs_failed">Logs konnten nicht geprüft oder gelöscht werden</string>
     <string name="settings_debug_logging">Debug-Protokollierung</string>
     <string name="calibration_title">Kamera kalibrieren</string>
-    <string name="calibration_step">Schritt %1$d von 5</string>
+    <string name="calibration_step">Schritt %1$d von 6</string>
     <string name="calibration_horizon">Horizont einstellen</string>
     <string name="calibration_left_lower">Linker Straßenrand · unten</string>
     <string name="calibration_left_upper">Linker Straßenrand · oben</string>
@@ -264,4 +264,6 @@
     <string name="photo_gallery_upload_failed">Upload fehlgeschlagen</string>
     <string name="photo_gallery_stopped">Gestoppt</string>
     <string name="photo_gallery_captured_photo">Aufgenommenes Foto</string>
+    <string name="calibration_road_bottom">Untere Straßengrenze oberhalb des Armaturenbretts setzen</string>
+    <string name="calibration_road_bottom_hint">Der schattierte Bereich wird bei der Straßenerkennung ausgeschlossen. Die sichtbare Straße soll oberhalb der Linie liegen.</string>
 </resources>

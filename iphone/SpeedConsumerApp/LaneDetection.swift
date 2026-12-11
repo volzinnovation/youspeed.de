@@ -16,9 +16,11 @@ struct RoadMaskOutline: Equatable, Sendable {
     let rows: [Row]
 
     static func trace(width: Int, height: Int, imageRows: Range<Int>? = nil,
+                      lowerCleanupStartY: Double? = nil,
                       isRoad: (Int, Int) -> Bool) -> Self? {
         let visibleRows = imageRows ?? 0..<height
-        guard width >= 2, height >= 3, visibleRows.count >= 3 else { return nil }
+        guard width >= 2, height >= 3, visibleRows.count >= 3,
+              visibleRows.lowerBound >= 0, visibleRows.upperBound <= height else { return nil }
         let nearCamera = visibleRows.upperBound - height / 3
         let minimumSpan = max(2, width / 100)
         let step = max(1, height / 64)
@@ -54,6 +56,16 @@ struct RoadMaskOutline: Equatable, Sendable {
                 continue
             }
             let rowY = Double(y) / Double(height - 1)
+            // Only trim the near-camera tail. Curves/horizontal geometry farther
+            // ahead remain evidence; never bridge over a rejected lower segment.
+            if let lowerCleanupStartY, rowY >= lowerCleanupStartY, let last = rows.last {
+                let dy = abs(last.left.y - rowY)
+                let spanWidth = Double(span.count) / Double(width)
+                let expansion = spanWidth - (last.right.x - last.left.x)
+                // Normal perspective can have very steep side slopes. A dashboard
+                // seed instead opens abruptly wider when tracing away from it.
+                if expansion > max(0.035, 2 * dy) { rows.removeAll(keepingCapacity:true) }
+            }
             rows.append(Row(left: LanePoint(x: Double(span.lowerBound) / Double(width), y: rowY),
                             right: LanePoint(x: Double(span.upperBound) / Double(width), y: rowY)))
             previous = span

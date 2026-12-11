@@ -133,7 +133,7 @@
     <string name="startup_logs_failed">Impossibile verificare o cancellare i registri</string>
     <string name="settings_debug_logging">Registrazione diagnostica</string>
     <string name="calibration_title">Calibrazione della fotocamera</string>
-    <string name="calibration_step">Passaggio %1$d di 5</string>
+    <string name="calibration_step">Passaggio %1$d di 6</string>
     <string name="calibration_horizon">Imposta l\'orizzonte</string>
     <string name="calibration_left_lower">Bordo sinistro della strada · punto inferiore</string>
     <string name="calibration_left_upper">Bordo sinistro della strada · punto superiore</string>

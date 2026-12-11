@@ -411,7 +411,12 @@ private fun BoxScope.LanePreviewOverlay(controller: ConsumerSessionController) {
             add(RoadMaskOutline.Row::left)
             add(RoadMaskOutline.Row::right)
         }
-        val center = Path().apply { add(RoadMaskOutline.Row::center) }
+        val center = Path().apply {
+            for(segment in current.centerMarkings) for((index,point) in segment.withIndex()) {
+                val projected=LaneOverlayGeometry.project(point,current.geometry,destination) ?: break
+                if(index==0)moveTo(projected.x.toFloat(),projected.y.toFloat()) else lineTo(projected.x.toFloat(),projected.y.toFloat())
+            }
+        }
         val width = LanePreviewStyle.strokeWidth.toPx()
         val halo = width + 2 * LanePreviewStyle.outlineWidth.toPx()
         val dashed = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))

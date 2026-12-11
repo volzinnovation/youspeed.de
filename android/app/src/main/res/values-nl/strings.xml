@@ -120,7 +120,7 @@
 
     <!-- Store readiness: complete camera calibration translations. -->
     <string name="calibration_title">Camerakalibratie</string>
-    <string name="calibration_step">Stap %1$d van 5</string>
+    <string name="calibration_step">Stap %1$d van 6</string>
     <string name="calibration_horizon">Horizon instellen</string>
     <string name="calibration_left_lower">Linker wegrand · onderste punt</string>
     <string name="calibration_left_upper">Linker wegrand · bovenste punt</string>
@@ -266,4 +266,6 @@
     <string name="photo_gallery_upload_failed">Upload mislukt</string>
     <string name="photo_gallery_stopped">Gestopt</string>
     <string name="photo_gallery_captured_photo">Gemaakte foto</string>
+    <string name="calibration_road_bottom">Stel de onderste weggrens boven het dashboard in</string>
+    <string name="calibration_road_bottom_hint">Het gearceerde gebied wordt niet gebruikt voor wegdetectie. Houd de zichtbare weg boven de lijn.</string>
 </resources>

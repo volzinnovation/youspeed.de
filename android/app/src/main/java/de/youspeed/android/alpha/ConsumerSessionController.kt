@@ -780,7 +780,16 @@ class ConsumerSessionController(
     private var phoneScreenAngleDegrees: Double? = null
     private var drivingControlObservedAt: Instant? = null
     private var drivingControlAccuracy: Double? = null
-    private val drivingControlPostureMotion = DrivingControlPostureMotion(appContext, ::updateDrivingControlPosture)
+    private val laneDepartureEvaluator = LaneDepartureEvaluator()
+    private val laneDepartureMotionHistory = LaneDepartureMotionHistory()
+    private var roadAssistanceScope: String? = null
+    private var lastDepartureFixNanos = Long.MIN_VALUE
+    private var lastRoadGeometryLogTime = Double.NEGATIVE_INFINITY
+    private var lastDepartureDiagnostic: String? = null
+    private var lastDepartureLogTime = Double.NEGATIVE_INFINITY
+    private val drivingControlPostureMotion = DrivingControlPostureMotion(appContext, ::updateDrivingControlPosture).apply {
+        onRotation = { time, rate -> laneDepartureMotionHistory.recordRotation(time, rate) }
+    }
     @Volatile private var lanePreviewVisible = false
     @Volatile private var lanePreviewScope = 0L
     @Volatile internal var lanePreviewSource: LanePreviewSourceGeometry? = null
@@ -797,9 +806,95 @@ class ConsumerSessionController(
     internal val roadPathSession = RoadPathSession()
     private val roadPreview = java.util.concurrent.atomic.AtomicReference<IntelRoadPreviewFrame?>()
 
-    internal fun publishRoadPreview(frame: IntelRoadPreviewFrame) { roadPreview.set(frame) }
+    internal fun publishRoadPreview(frame: IntelRoadPreviewFrame) {
+        if (frame.scope != lanePreviewSourceScope()) return
+        while (true) {
+            if (frame.scope != lanePreviewSourceScope()) return
+            val previous = roadPreview.get()
+            if (previous != null && (previous.scope > frame.scope ||
+                    previous.scope == frame.scope && previous.capturedAtNanos > frame.capturedAtNanos)) return
+            if (roadPreview.compareAndSet(previous, frame)) break
+        }
+        mainHandler.post {
+            // A newer completion may reach the main thread before this callback.
+            if (frame.scope == lanePreviewSourceScope() && roadPreview.get() === frame) recordRoadAssistance(frame)
+        }
+    }
     internal fun roadPreview(): IntelRoadPreviewFrame? = roadPreview.get()?.takeIf {
         it.scope == lanePreviewSourceScope()
+    }
+
+    internal fun roadsideSignGeometry(): RoadsideSignGeometry? {
+        val frame = roadPreview() ?: return null
+        val outline = frame.outline ?: return null
+        val profile = visualRoadCalibration ?: return null
+        val rotated = frame.geometry.rotationDegrees % 180 != 0
+        val width = if (rotated) frame.geometry.height else frame.geometry.width
+        val height = if (rotated) frame.geometry.width else frame.geometry.height
+        if (frame.outcome != "observed" || profile.revision != frame.calibrationRevision ||
+            !profile.compatible(width, height, "rear:rotation:${frame.geometry.rotationDegrees}") ||
+            SystemClock.elapsedRealtimeNanos() - frame.capturedAtNanos !in 0L..350_000_000L) return null
+        return RoadsideSignGeometry(frame.scope.toString(), frame.capturedAtNanos / 1e9,
+            width, height, frame.geometry.rotationDegrees, profile.revision,
+            outline.rows.map { RoadsideSignRoadRow(it.left.y, it.left.x, it.right.x) }, outline.rows.size >= 6)
+    }
+
+    private fun recordRoadAssistance(frame: IntelRoadPreviewFrame) {
+        val scope = "${frame.scope}:${frame.geometry}:${frame.calibrationRevision}"
+        if (scope != roadAssistanceScope) {
+            roadAssistanceScope = scope
+            laneDepartureEvaluator.reset(); laneDepartureMotionHistory.reset()
+            lastDepartureFixNanos = Long.MIN_VALUE; lastDepartureDiagnostic = null
+        }
+        val now = SystemClock.elapsedRealtimeNanos() / 1e9
+        val captured = frame.capturedAtNanos / 1e9
+        val profile = visualRoadCalibration?.takeIf { it.revision == frame.calibrationRevision }
+        val rows = frame.outline?.rows.orEmpty()
+        val targetY = minOf(0.82, (profile?.roadBottomY ?: 0.92) - 0.06)
+        val row = rows.minByOrNull { abs(it.left.y - targetY) }?.takeIf { abs(it.left.y - targetY) <= 0.035 }
+        val reference = if (profile != null && row != null) {
+            fun guide(bottom: LanePoint, topX: Double): Double? {
+                if (row.left.y !in profile.horizonY..bottom.y) return null
+                return topX + (row.left.y - profile.horizonY) / (bottom.y - profile.horizonY) * (bottom.x - topX)
+            }
+            val left = guide(profile.leftBottom, profile.leftTopX)
+            val right = guide(profile.rightBottom, profile.rightTopX)
+            if (left != null && right != null) (left + right) / 2 else null
+        } else null
+        val rotated = frame.geometry.rotationDegrees % 180 != 0
+        val width = if (rotated) frame.geometry.height else frame.geometry.width
+        val height = if (rotated) frame.geometry.width else frame.geometry.height
+        val evaluation = laneDepartureEvaluator.evaluate(LaneDepartureSample(
+            LaneDepartureContext(frame.scope.toString(), width, height, frame.geometry.rotationDegrees.toString(),
+                profile?.revision ?: "unavailable"), captured, now,
+            row?.let { LaneDepartureBoundaries(it.left.x, it.right.x, it.left.y, null,
+                LaneDepartureBoundaryKind.ROAD_ENVELOPE, false) },
+            null, reference, laneDepartureMotionHistory.motion(captured)))
+        val fields = mutableMapOf<String, Any?>("schemaVersion" to 1,
+            "model" to "road-segmentation-adas-0001", "pipelineRevision" to "v1.6-road-context-v1",
+            "inputWidth" to 896, "inputHeight" to 512, "captureSessionID" to frame.scope.toString(),
+            "captureHostSeconds" to captured, "completedHostSeconds" to frame.completedAtNanos / 1e9,
+            "captureToRoadOutputMs" to (frame.completedAtNanos - frame.capturedAtNanos) / 1e6,
+            "outcome" to frame.outcome, "imageWidth" to width, "imageHeight" to height,
+            "rotationDegrees" to frame.geometry.rotationDegrees, "calibrationRevision" to frame.calibrationRevision,
+            "roadRowCount" to rows.size, "centerSegmentCount" to frame.centerMarkings.size,
+            "visibleResponseMeasured" to false)
+        if (captured - lastRoadGeometryLogTime >= 1) {
+            lastRoadGeometryLogTime = captured
+            fields["roadRows"] = rows.map { listOf(it.left.y, it.left.x, it.right.x) }
+            fields["centerMarkings"] = frame.centerMarkings.map { it.map { p -> listOf(p.x, p.y) } }
+        }
+        appendRuntimeDiagnosticEvent("intel_road_frame_v1", fields)
+        val diagnostic = mapOf<String, Any?>("mode" to evaluation.mode, "status" to evaluation.status.rawValue,
+            "side" to evaluation.side?.rawValue, "basis" to evaluation.basis.rawValue, "reason" to evaluation.reason,
+            "shouldLogEvent" to evaluation.shouldLogEvent, "persistenceSeconds" to evaluation.persistenceSeconds,
+            "supportingFrames" to evaluation.supportingFrames)
+        val signature = "${evaluation.status}:${evaluation.side}:${evaluation.basis}:${evaluation.reason}"
+        if (evaluation.shouldLogEvent || signature != lastDepartureDiagnostic || now - lastDepartureLogTime >= 5) {
+            lastDepartureDiagnostic = signature; lastDepartureLogTime = now
+            appendRuntimeDiagnosticEvent("lane_departure_silent_v1", diagnostic + mapOf(
+                "captureSessionID" to frame.scope.toString(), "captureHostSeconds" to captured))
+        }
     }
     internal val lanePreviewSession = RoadPathSession(previewMode = true)
     @Volatile internal var visualRoadCalibration: VisualRoadCalibration? =
@@ -1551,7 +1646,8 @@ class ConsumerSessionController(
     }
 
     internal fun lanePreviewSourceScope(): Long? = lanePreviewScope.takeIf {
-        applicationActive && lanePreviewVisible && uiState.showDetectedLanes && isDriveRecorderSessionActive()
+        applicationActive && ((lanePreviewVisible && uiState.showDetectedLanes && isDriveRecorderSessionActive()) ||
+            isTrafficSignRecognitionRuntimeEnabled())
     }
 
     internal fun onLanePreviewSource(source: LanePreviewSourceGeometry) {
@@ -5864,6 +5960,15 @@ class ConsumerSessionController(
             receivedAtMs, SystemClock.elapsedRealtimeNanos(),
         )
         if (intake is PreciseLocationIntakeResult.Rejected) {
+            val invalidMotionFix = intake.reason == PreciseLocationRejection.INVALID_COORDINATES ||
+                intake.reason == PreciseLocationRejection.INVALID_HORIZONTAL_ACCURACY
+            val fixNanos = incomingLocation.elapsedRealtimeNanos
+            if (invalidMotionFix && fixNanos > 0L && fixNanos > lastDepartureFixNanos &&
+                fixNanos <= SystemClock.elapsedRealtimeNanos()) {
+                // A new invalid fix revokes motion evidence; delayed older fixes do not.
+                lastDepartureFixNanos = fixNanos
+                laneDepartureMotionHistory.reset()
+            }
             if (intake.reason != PreciseLocationRejection.DUPLICATE_FIX) { clearUpcomingSpeedLimit(); updateState { this } }
             if (intake.reason != PreciseLocationRejection.DUPLICATE_FIX &&
                 receivedAtMs - lastPreciseLocationDiagnosticAtMs >= 5_000) {
@@ -5902,6 +6007,18 @@ class ConsumerSessionController(
         }
         signCollection.recordLocation(location)
         latestCaptureLocation = Location(location)
+        if (location.elapsedRealtimeNanos > lastDepartureFixNanos) {
+            val age = SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos
+            if (age in 0L..2_000_000_000L) {
+                lastDepartureFixNanos = location.elapsedRealtimeNanos
+                val valid = location.hasSpeed() && location.hasBearing() && location.hasBearingAccuracy() &&
+                    location.hasAccuracy() && location.accuracy in 0f..30f
+                laneDepartureMotionHistory.recordFix(location.elapsedRealtimeNanos / 1e9,
+                    if (valid) location.speed.toDouble() else Double.NaN,
+                    if (valid) location.bearing.toDouble() else Double.NaN,
+                    if (valid) location.bearingAccuracyDegrees.toDouble() else Double.NaN)
+            } else laneDepartureMotionHistory.reset()
+        }
         if (location.hasBearing() && location.hasBearingAccuracy() && location.hasSpeed() && location.hasAccuracy()) {
             roadPathSession.recordLocation(location.time / 1000.0, location.latitude, location.longitude,
                 location.bearing.toDouble(), location.speed.toDouble(), location.accuracy.toDouble(),

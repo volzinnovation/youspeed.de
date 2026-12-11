@@ -421,7 +421,7 @@
 "calibration.cancel" = "Annuler";
 "calibration.waiting" = "En attente de l’image en direct…";
 "calibration.live" = "Caméra de calibrage active";
-"calibration.step" = "Étape %d sur 5";
+"calibration.step" = "Étape %d sur 6";
 "calibration.horizon" = "Déplacer l’horizon vers le haut ou le bas";
 "calibration.left_bottom" = "Déplacer le point inférieur gauche";
 "calibration.left_top" = "Déplacer le point supérieur gauche sur l’horizon";
@@ -650,3 +650,6 @@
 "bundle.validation.checking" = "Vérification des données cartographiques";
 "bundle.validation.remaining" = "Encore environ %@";
 "bundle.validation.longer" = "La vérification prend plus de temps que prévu";
+
+"calibration.road_bottom" = "Placer la limite inférieure de la route au-dessus du tableau de bord";
+"calibration.road_bottom_note" = "La zone ombrée est exclue de la détection. Gardez la route visible au-dessus de la ligne.";

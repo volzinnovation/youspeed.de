@@ -133,7 +133,7 @@
     <string name="startup_logs_failed">No se pudieron comprobar o borrar los registros</string>
     <string name="settings_debug_logging">Registros de depuración</string>
     <string name="calibration_title">Calibración de cámara</string>
-    <string name="calibration_step">Paso %1$d de 5</string>
+    <string name="calibration_step">Paso %1$d de 6</string>
     <string name="calibration_horizon">Ajustar el horizonte</string>
     <string name="calibration_left_lower">Borde izquierdo de la carretera · punto inferior</string>
     <string name="calibration_left_upper">Borde izquierdo de la carretera · punto superior</string>

@@ -892,6 +892,13 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         return false
         #endif
     }
+    private var laneDepartureEvaluator = LaneDepartureEvaluator()
+    private var laneDepartureMotionHistory = LaneDepartureMotionHistory()
+    private var roadAssistanceScope: String?
+    private var lastDepartureFixUTC: Date?
+    private var lastRoadGeometryLogTime = -Double.infinity
+    private var lastDepartureDiagnostic: String?
+    private var lastDepartureLogTime = -Double.infinity
     private let visualCalibrationPreviewConsumer = VisualRoadCalibrationPreviewConsumer()
     @Published private(set) var visualRoadCalibration: VisualRoadCalibration?
     @Published private(set) var visualCalibrationPreview: VisualRoadCalibrationPreview?
@@ -933,6 +940,77 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         guard let data = try? JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys]),
               let json = String(data: data, encoding: .utf8) else { return }
         appendTSRLog("lane_presentation_v1=\(json)", timestamp: Date())
+    }
+
+    private func recordRoadAssistance(_ frame: IntelRoadPreviewFrame) {
+        guard trafficSignApplicationIsActive,
+              frame.captureSessionID == driveCaptureCoordinator?.activeCaptureSessionID else { return }
+        let scope = "\(frame.captureSessionID):\(frame.imageWidth)x\(frame.imageHeight):\(frame.rotationDegrees):\(frame.calibrationRevision ?? "none")"
+        if roadAssistanceScope != scope {
+            roadAssistanceScope = scope
+            laneDepartureEvaluator.reset(); laneDepartureMotionHistory.reset()
+            lastDepartureFixUTC = nil; lastDepartureDiagnostic = nil
+        }
+        let now = CMTimeGetSeconds(CMClockGetTime(CMClockGetHostTimeClock()))
+        let profile = visualCalibrationStore.snapshot().flatMap {
+            $0.revision == frame.calibrationRevision ? $0 : nil
+        }
+        let rows = frame.overlay?.outline.rows ?? []
+        let targetY = min(0.82, (profile?.roadBottomY ?? 0.92) - 0.06)
+        let row = rows.min(by: { abs($0.left.y - targetY) < abs($1.left.y - targetY) })
+            .flatMap { abs($0.left.y - targetY) <= 0.035 ? $0 : nil }
+        var referenceX: Double?
+        if let profile, let row {
+            func guide(_ bottom: LanePoint, _ topX: Double) -> Double? {
+                guard row.left.y >= profile.horizonY, row.left.y <= bottom.y else { return nil }
+                let t = (row.left.y - profile.horizonY) / (bottom.y - profile.horizonY)
+                return topX + t * (bottom.x - topX)
+            }
+            if let left = guide(profile.leftBottom, profile.leftTopX),
+               let right = guide(profile.rightBottom, profile.rightTopX) { referenceX = (left + right) / 2 }
+        }
+        let sample = LaneDepartureSample(
+            context: LaneDepartureContext(sessionID: frame.captureSessionID, imageWidth: frame.imageWidth,
+                imageHeight: frame.imageHeight, orientation: String(frame.rotationDegrees),
+                calibrationRevision: profile?.revision ?? "unavailable"),
+            captureTimeSeconds: frame.captureHostSeconds, nowTimeSeconds: now,
+            boundaries: row.map { LaneDepartureBoundaries(leftX: $0.left.x, rightX: $0.right.x,
+                rowY: $0.left.y, confidence: nil, kind: .roadEnvelope, verified: false) },
+            footprint: nil, imageReferenceX: referenceX,
+            motion: laneDepartureMotionHistory.motion(at: frame.captureHostSeconds))
+        let evaluation = laneDepartureEvaluator.evaluate(sample)
+        guard debugLoggingEnabled else { return }
+        var fields: [String: Any] = ["schemaVersion": 1,
+            "model": "road-segmentation-adas-0001", "pipelineRevision": "v1.6-road-context-v1",
+            "inputWidth": IntelRoadDetector.width, "inputHeight": IntelRoadDetector.height,
+            "captureSessionID": frame.captureSessionID, "captureHostSeconds": frame.captureHostSeconds,
+            "completedHostSeconds": frame.completedHostSeconds,
+            "captureToRoadOutputMs": (frame.completedHostSeconds - frame.captureHostSeconds) * 1000,
+            "outcome": frame.outcome, "imageWidth": frame.imageWidth, "imageHeight": frame.imageHeight,
+            "rotationDegrees": frame.rotationDegrees, "calibrationRevision": frame.calibrationRevision as Any? ?? NSNull(),
+            "roadRowCount": rows.count, "centerSegmentCount": frame.overlay?.centerMarkings.count ?? 0,
+            "visibleResponseMeasured": false]
+        if frame.captureHostSeconds - lastRoadGeometryLogTime >= 1 {
+            lastRoadGeometryLogTime = frame.captureHostSeconds
+            fields["roadRows"] = rows.map { [$0.left.y, $0.left.x, $0.right.x] }
+            fields["centerMarkings"] = frame.overlay?.centerMarkings.map { $0.map { [$0.x, $0.y] } } ?? []
+        }
+        if let data = try? JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys]),
+           let text = String(data: data, encoding: .utf8) { appendTSRLog("intel_road_frame_v1=\(text)") }
+        let signature = "\(evaluation.status):\(String(describing: evaluation.side)):\(evaluation.basis):\(evaluation.reason)"
+        if evaluation.shouldLogEvent || signature != lastDepartureDiagnostic || now - lastDepartureLogTime >= 5,
+           let data = try? JSONEncoder().encode(evaluation),
+           var fields = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
+            fields["captureSessionID"] = frame.captureSessionID
+            fields["captureHostSeconds"] = frame.captureHostSeconds
+            fields["imageReferenceX"] = referenceX as Any? ?? NSNull()
+            fields["referenceRowY"] = row?.left.y as Any? ?? NSNull()
+            if let encoded = try? JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys]),
+               let text = String(data: encoded, encoding: .utf8) {
+                lastDepartureDiagnostic = signature; lastDepartureLogTime = now
+                appendTSRLog("lane_departure_silent_v1=\(text)")
+            }
+        }
     }
 
     func beginVisualRoadCalibration() {
@@ -2496,7 +2574,13 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         startPanoramaxQueueMaintenance()
         driveCaptureCoordinator?.setScreenOrientation(screenOrientation)
         driveCaptureCoordinator?.setLaneFrameConsumer(legacyLaneWorkloadPreview ? laneDetectionRuntime : intelRoadPreview)
-        if showDetectedLanes && !legacyLaneWorkloadPreview { intelRoadPreview.prepare() }
+        intelRoadPreview.onFrame = { [weak self] frame in
+            Task { @MainActor [weak self] in self?.recordRoadAssistance(frame) }
+        }
+        drivingControlPostureMotion.onRotation = { [weak self] time, rate in
+            self?.laneDepartureMotionHistory.recordRotation(timeSeconds: time, rateDegreesPerSecond: rate)
+        }
+        if (showDetectedLanes || trafficSignRecognitionEnabled) && !legacyLaneWorkloadPreview { intelRoadPreview.prepare() }
         laneDetectionRuntime.onPreviewDiagnostic = { [weak self] text in
             guard let self, self.debugLoggingEnabled else { return }
             self.appendTSRLog("lane_preview_frame_v1=\(text)", timestamp:Date())
@@ -2945,10 +3029,12 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
                 sourceClock: driveCaptureCoordinator?.session.synchronizationClock
             )
         } else {
-            if showDetectedLanes { intelRoadPreview.prepare() }
-            let enabled = showDetectedLanes && trafficSignApplicationIsActive
-                && driveCaptureCoordinator?.state == .recording
-                && driveCaptureCoordinator?.isDashcamModuleActive == true
+            let forSigns = trafficSignProcessingIsEnabled
+                && driveCaptureCoordinator?.isTrafficSignRecognitionModuleActive == true
+            let requested = forSigns || (showDetectedLanes && driveCaptureCoordinator?.isDashcamModuleActive == true)
+            let enabled = requested && trafficSignApplicationIsActive && driveCaptureCoordinator?.state == .recording
+            if enabled { intelRoadPreview.prepare() }
+            intelRoadPreview.setAnalysisRequired(enabled && forSigns)
             intelRoadPreview.configure(sessionID: enabled ? driveCaptureCoordinator?.activeCaptureSessionID : nil,
                                        sourceClock: driveCaptureCoordinator?.session.synchronizationClock)
             driveCaptureCoordinator?.setLaneAnalysisEnabled(enabled)
@@ -3497,6 +3583,8 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
 
             switch result {
             case .ready(let runtime):
+                let roadRuntime = self.intelRoadPreview
+                runtime.roadsideGeometryProvider = { roadRuntime.geometryForSigns() }
                 self.trafficSignRuntime = runtime
                 self.trafficSignRuntimeCountryCode = countryCode
                 self.trafficSignDebugRuntimeUnhealthy = false
@@ -11061,6 +11149,18 @@ extension DriveSessionViewModel: @preconcurrency CLLocationManagerDelegate {
             TripJournal.shared.location(location)
             discoverPacks(for: location)
             guard isDriving else { continue }
+            if lastDepartureFixUTC.map({ location.timestamp > $0 }) ?? true {
+                let fixAge = Date().timeIntervalSince(location.timestamp)
+                if (0...2).contains(fixAge) {
+                    lastDepartureFixUTC = location.timestamp
+                    let fixHostTime = CMTimeGetSeconds(CMClockGetTime(CMClockGetHostTimeClock())) - fixAge
+                    let validAccuracy = (0...30).contains(location.horizontalAccuracy)
+                        && CLLocationCoordinate2DIsValid(location.coordinate)
+                    laneDepartureMotionHistory.recordFix(timeSeconds: fixHostTime,
+                        speed: validAccuracy ? location.speed : .nan,
+                        course: location.course, courseAccuracy: location.courseAccuracy)
+                } else { laneDepartureMotionHistory.reset() }
+            }
             latestManualPhotoLocation = location
             roadPathSession.recordLocation(time: location.timestamp.timeIntervalSince1970,
                 latitude: location.coordinate.latitude, longitude: location.coordinate.longitude, course: location.course,

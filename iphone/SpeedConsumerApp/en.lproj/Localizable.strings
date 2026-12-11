@@ -421,7 +421,7 @@
 "calibration.cancel" = "Cancel";
 "calibration.waiting" = "Waiting for the live camera image…";
 "calibration.live" = "Calibration camera active";
-"calibration.step" = "Step %d of 5";
+"calibration.step" = "Step %d of 6";
 "calibration.horizon" = "Move the horizon up or down";
 "calibration.left_bottom" = "Move the lower-left point";
 "calibration.left_top" = "Move the upper-left point along the horizon";
@@ -650,3 +650,6 @@
 "bundle.validation.checking" = "Checking map data";
 "bundle.validation.remaining" = "About %@ remaining";
 "bundle.validation.longer" = "Map data check is taking longer than estimated";
+
+"calibration.road_bottom" = "Set the lower road limit above the dashboard";
+"calibration.road_bottom_note" = "The shaded area is excluded from road detection. Keep the visible road above the line.";

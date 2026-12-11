@@ -13,10 +13,13 @@ internal class DrivingControlPostureMotion(context: Context, private val onAngle
     private val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
     private val sensor = manager?.getDefaultSensor(Sensor.TYPE_GRAVITY)
         ?: manager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+    private val gyroscope = manager?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+    var onRotation: ((Double, Double) -> Unit)? = null
     private var registered = false
     private var filtered: DoubleArray? = null
     private val listener = object : SensorEventListener {
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+            if (sensor?.type == Sensor.TYPE_GYROSCOPE) return
             if (registered && sensor?.type != Sensor.TYPE_GRAVITY && accuracy == SensorManager.SENSOR_STATUS_UNRELIABLE) {
                 filtered = null
                 onAngleChanged(null)
@@ -25,6 +28,13 @@ internal class DrivingControlPostureMotion(context: Context, private val onAngle
 
         override fun onSensorChanged(event: SensorEvent) {
             if (!registered) return
+            if (event.sensor.type == Sensor.TYPE_GYROSCOPE) {
+                if (event.values.size >= 3 && event.accuracy != SensorManager.SENSOR_STATUS_UNRELIABLE) {
+                    val x = event.values[0].toDouble(); val y = event.values[1].toDouble(); val z = event.values[2].toDouble()
+                    onRotation?.invoke(event.timestamp / 1e9, kotlin.math.sqrt(x*x + y*y + z*z) * 180 / Math.PI)
+                } else onRotation?.invoke(event.timestamp / 1e9, Double.NaN)
+                return
+            }
             // The Moto's gravity sensor reports accuracy=0 even for stable, valid
             // face-up vectors. Validate gravity by its finite components and
             // magnitude below; retain the accuracy gate for raw acceleration.
@@ -55,6 +65,9 @@ internal class DrivingControlPostureMotion(context: Context, private val onAngle
             manager?.registerListener(listener, sensor, 100_000, Handler(Looper.getMainLooper())) == true
         }.getOrDefault(false)
         if (!registered) onAngleChanged(null)
+        else if (gyroscope != null) runCatching {
+            manager?.registerListener(listener, gyroscope, 100_000, Handler(Looper.getMainLooper()))
+        }
     }
 
     fun stop() {

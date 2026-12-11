@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calibration_road_bottom">Ställ in vägens nedre gräns ovanför instrumentpanelen</string>
+    <string name="calibration_road_bottom_hint">Det skuggade området undantas från detekteringen. Håll den synliga vägen ovanför linjen.</string>
+</resources>

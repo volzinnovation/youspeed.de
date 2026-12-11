@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calibration_road_bottom">Imposta il limite inferiore della strada sopra il cruscotto</string>
+    <string name="calibration_road_bottom_hint">La zona ombreggiata è esclusa dal rilevamento. Mantieni la strada visibile sopra la linea.</string>
+</resources>

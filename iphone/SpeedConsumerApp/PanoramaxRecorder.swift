@@ -737,7 +737,7 @@ final class DriveCaptureCoordinator: NSObject, ObservableObject {
     }
 
     func setLaneAnalysisEnabled(_ enabled: Bool) {
-        let enabled = enabled && state == .recording && activeDashcamEnabled && videoOutputAvailable
+        let enabled = enabled && state == .recording && (activeDashcamEnabled || activeTSREnabled) && videoOutputAvailable
         guard activeLanesEnabled != enabled else { return }
         activeLanesEnabled = enabled
         frameDispatcher.setLanesEnabled(enabled)

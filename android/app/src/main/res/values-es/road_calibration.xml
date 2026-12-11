@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calibration_road_bottom">Sitúa el límite inferior de la carretera por encima del salpicadero</string>
+    <string name="calibration_road_bottom_hint">La zona sombreada se excluye de la detección. Mantén la carretera visible por encima de la línea.</string>
+</resources>

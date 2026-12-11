@@ -14,13 +14,14 @@ data class VisualRoadCalibration(
     val leftTopX: Double,
     val rightBottom: LanePoint,
     val rightTopX: Double,
+    val roadBottomY: Double = DEFAULT_ROAD_BOTTOM_Y,
 ) {
     val leftTop get() = LanePoint(leftTopX, horizonY)
     val rightTop get() = LanePoint(rightTopX, horizonY)
     val isValid: Boolean get() = revision.isNotBlank() && imageWidth > 0 && imageHeight > 0 &&
-        orientationKey.isNotBlank() && listOf(horizonY, leftBottom.x, leftBottom.y, leftTopX,
+        orientationKey.isNotBlank() && listOf(roadBottomY, horizonY, leftBottom.x, leftBottom.y, leftTopX,
             rightBottom.x, rightBottom.y, rightTopX).all { it.isFinite() && it in 0.0..1.0 } &&
-        horizonY in 0.05..0.80 && leftBottom.y >= horizonY + 0.05 && rightBottom.y >= horizonY + 0.05 &&
+        horizonY in 0.05..0.80 && roadBottomY >= horizonY + 0.05 && leftBottom.y >= horizonY + 0.05 && rightBottom.y >= horizonY + 0.05 &&
         leftBottom.x + 0.02 < rightBottom.x && leftTopX <= rightTopX && leftTopX <= 0.95
 
     fun compatible(width: Int, height: Int, orientationKey: String): Boolean = isValid && width > 0 && height > 0 &&
@@ -28,13 +29,14 @@ data class VisualRoadCalibration(
 
     fun encode(): String = buildJsonObject {
         put("schemaVersion", 1); put("revision", revision); put("imageWidth", imageWidth); put("imageHeight", imageHeight)
-        put("orientationKey", orientationKey); put("horizonY", horizonY)
+        put("roadBottomY", roadBottomY); put("orientationKey", orientationKey); put("horizonY", horizonY)
         put("leftTopX", leftTopX); put("rightTopX", rightTopX)
         putJsonObject("leftBottom") { put("x", leftBottom.x); put("y", leftBottom.y) }
         putJsonObject("rightBottom") { put("x", rightBottom.x); put("y", rightBottom.y) }
     }.toString()
 
     companion object {
+        const val DEFAULT_ROAD_BOTTOM_Y = 0.92
         const val PREFERENCE_KEY = "youspeed.visual_road_calibration.v1"
         fun defaults(width: Int, height: Int, orientationKey: String) = VisualRoadCalibration(
             "draft", width, height, orientationKey, 0.42, LanePoint(0.0, 1.0), 0.46, LanePoint(1.0, 1.0), 0.54)
@@ -48,25 +50,27 @@ data class VisualRoadCalibration(
             VisualRoadCalibration(o.getValue("revision").jsonPrimitive.content,
                 o.getValue("imageWidth").jsonPrimitive.int, o.getValue("imageHeight").jsonPrimitive.int,
                 o.getValue("orientationKey").jsonPrimitive.content, number("horizonY"), point("leftBottom"),
-                number("leftTopX"), point("rightBottom"), number("rightTopX")).takeIf { it.isValid }
+                number("leftTopX"), point("rightBottom"), number("rightTopX"),
+                o["roadBottomY"]?.jsonPrimitive?.double ?: DEFAULT_ROAD_BOTTOM_Y).takeIf { it.isValid }
         }.getOrNull()
     }
 }
 
-enum class VisualRoadCalibrationStep { HORIZON, LEFT_BOTTOM, LEFT_TOP, RIGHT_BOTTOM, RIGHT_TOP }
+enum class VisualRoadCalibrationStep { HORIZON, LEFT_BOTTOM, LEFT_TOP, RIGHT_BOTTOM, RIGHT_TOP, ROAD_BOTTOM }
 
-/** Pure edit operations shared with the five-step screen; upper points always stay on the horizon. */
+/** Pure edit operations shared with the six-step screen; upper points always stay on the horizon. */
 fun VisualRoadCalibration.adjust(step: VisualRoadCalibrationStep, dx: Int, dy: Int): VisualRoadCalibration {
     val amount = 0.005
     fun point(p: LanePoint) = LanePoint((p.x + dx * amount).coerceIn(0.0, 1.0),
         (p.y + dy * amount).coerceIn(horizonY + 0.05, 1.0))
     return when (step) {
         VisualRoadCalibrationStep.HORIZON -> copy(horizonY = (horizonY + dy * amount)
-            .coerceIn(0.05, minOf(0.80, leftBottom.y - 0.05, rightBottom.y - 0.05)))
+            .coerceIn(0.05, minOf(0.80, roadBottomY - 0.05, leftBottom.y - 0.05, rightBottom.y - 0.05)))
         VisualRoadCalibrationStep.LEFT_BOTTOM -> copy(leftBottom = point(leftBottom))
         VisualRoadCalibrationStep.LEFT_TOP -> copy(leftTopX = (leftTopX + dx * amount).coerceIn(0.0, 0.95))
         VisualRoadCalibrationStep.RIGHT_BOTTOM -> copy(rightBottom = point(rightBottom))
         VisualRoadCalibrationStep.RIGHT_TOP -> copy(rightTopX = (rightTopX + dx * amount).coerceIn(0.0, 1.0))
+        VisualRoadCalibrationStep.ROAD_BOTTOM -> copy(roadBottomY = (roadBottomY + dy * amount).coerceIn(horizonY + 0.05, 1.0))
     }
 }
 
