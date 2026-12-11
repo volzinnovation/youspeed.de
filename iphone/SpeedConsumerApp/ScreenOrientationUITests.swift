@@ -1849,3 +1849,55 @@ extension ScreenOrientationUITests {
     }
 }
 #endif
+
+
+/// Opt-in interaction only: use the already deployed normal app and its real
+/// camera/settings. The runner must not seed location or replace model input.
+final class InstalledV16LatencyUITests: XCTestCase {
+    func testMeasureInstalledLiveCameraLatency() throws {
+#if targetEnvironment(simulator)
+        throw XCTSkip("Requires the authorized attached-iPhone latency run.")
+#else
+        let environment = ProcessInfo.processInfo.environment
+        guard environment["YOUSPEED_INSTALLED_V16_LATENCY"] == "1" else {
+            throw XCTSkip("Explicit installed-app latency opt-in required.")
+        }
+        continueAfterFailure = false
+        let seconds = min(180, max(30, Int(environment["YOUSPEED_LATENCY_SECONDS"] ?? "90") ?? 90))
+        let app = XCUIApplication(bundleIdentifier: "de.youspeed.SpeedConsumer")
+        app.activate()
+        let keep = app.buttons["startup.logs.keep"]
+        let recorder = app.buttons["dashboard.recorderButton"]
+        expectation(for: NSPredicate { _, _ in keep.exists || recorder.exists }, evaluatedWith: nil)
+        waitForExpectations(timeout: 60)
+        if keep.exists && keep.isHittable { keep.tap() }
+        XCTAssertTrue(recorder.waitForExistence(timeout: 60))
+        let idleLabels = ["Start drive recording", "Fahrtaufzeichnung starten", "Démarrer l’enregistrement du trajet", "Ritopname starten"]
+        let stopLabels = ["Stop drive recording", "Fahrtaufzeichnung stoppen", "Arrêter l’enregistrement du trajet", "Ritopname stoppen"]
+        var started = false
+        if idleLabels.contains(recorder.label) {
+            XCTAssertTrue(recorder.isHittable && recorder.isEnabled)
+            recorder.tap(); started = true
+        }
+        defer {
+            if started && app.state == .runningForeground && recorder.exists &&
+                recorder.isHittable && stopLabels.contains(recorder.label) { recorder.tap() }
+        }
+        expectation(for: NSPredicate { _, _ in stopLabels.contains(recorder.label) }, evaluatedWith: nil)
+        waitForExpectations(timeout: 40)
+        let preview = app.buttons["dashboard.dashcamPreview"]
+        if !preview.waitForExistence(timeout: 10) {
+            let workspace = app.otherElements["dashboard.workspacePane"]
+            if workspace.exists && workspace.isHittable { workspace.tap() }
+        }
+        XCTAssertTrue(preview.waitForExistence(timeout: 10), "Live preview must be visible for the response measurement")
+        print("V16_LATENCY_WINDOW_START \(Date().timeIntervalSince1970) seconds=\(seconds)")
+        for elapsed in stride(from: 0, to: seconds, by: 10) {
+            Thread.sleep(forTimeInterval: Double(min(10, seconds - elapsed)))
+            XCTAssertEqual(app.state, .runningForeground)
+            print("V16_LATENCY_WINDOW_PROGRESS elapsed=\(min(seconds, elapsed + 10))")
+        }
+        print("V16_LATENCY_WINDOW_END \(Date().timeIntervalSince1970)")
+#endif
+    }
+}

@@ -286,6 +286,13 @@ struct MainView: View {
                                 .accessibilityIdentifier("dashboard.speedSignGeometry")
 
                         }
+                        .overlay(alignment: .bottom) {
+                            if let origin = viewModel.primarySignVisibleResponseOrigin {
+                                VisibleResponseMarker(surface: "primary_sign", frameID: origin.frameID,
+                                    captureSessionID: origin.captureSessionID, captureHostSeconds: origin.captureHostSeconds)
+                                    .frame(width: 164, height: 12).allowsHitTesting(false).accessibilityHidden(true)
+                            }
+                        }
                         .background {
                             if showsActiveCameraLimitIndicator {
                                 ActiveCameraSpeedLimitEye(
@@ -344,6 +351,13 @@ struct MainView: View {
                                     .accessibilityIdentifier("dashboard.trafficSignPictogram")
                             }
                             .frame(width: 86, height: 86)
+                            .overlay(alignment: .top) {
+                                if let origin = viewModel.secondarySignVisibleResponseOrigin {
+                                    VisibleResponseMarker(surface: "secondary_sign", frameID: origin.frameID,
+                                        captureSessionID: origin.captureSessionID, captureHostSeconds: origin.captureHostSeconds)
+                                        .frame(width: 82, height: 12).allowsHitTesting(false).accessibilityHidden(true)
+                                }
+                            }
                             .overlay(alignment: .bottom) {
                                 if let text = viewModel.trafficSignPictogramSupplementaryText {
                                     supplementaryRestrictionText(text, fontSize: 14)

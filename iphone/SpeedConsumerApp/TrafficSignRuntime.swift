@@ -1330,6 +1330,8 @@ struct TrafficSignRuntimeEmission: Equatable, Sendable {
     let collectionDetections: [TrafficSignDetection]
     let collectionFrame: SignCollectionFrame?
     let collectionCaptureAt: Date?
+    /// Sensor exposure mapped to CM host clock; display probe only, never persisted in wire v1.
+    let captureHostSeconds: Double?
     /// Boxes describe the mobile recognition window, not a full-size captured photo.
     let usesDetectorWindow: Bool
     let collectionPhoneRoadMatch: SignCollectionPhoneRoadMatch?
@@ -1356,6 +1358,7 @@ struct TrafficSignRuntimeEmission: Equatable, Sendable {
         collectionDetections: [TrafficSignDetection] = [],
         collectionFrame: SignCollectionFrame? = nil,
         collectionCaptureAt: Date? = nil,
+        captureHostSeconds: Double? = nil,
         usesDetectorWindow: Bool = false,
         collectionPhoneRoadMatch: SignCollectionPhoneRoadMatch? = nil
     ) {
@@ -1384,6 +1387,7 @@ struct TrafficSignRuntimeEmission: Equatable, Sendable {
         self.collectionDetections = collectionDetections
         self.collectionFrame = collectionFrame
         self.collectionCaptureAt = collectionCaptureAt
+        self.captureHostSeconds = captureHostSeconds
         self.usesDetectorWindow = usesDetectorWindow
         self.collectionPhoneRoadMatch = collectionPhoneRoadMatch
     }
@@ -2563,6 +2567,7 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
                 collectionDetections: collectionDetections,
                 collectionFrame: makeCollectionFrame(item),
                 collectionCaptureAt: item.roadPathCapture.flatMap { $0.clockKnown ? Date(timeIntervalSince1970: $0.capturedAtSeconds) : nil },
+                captureHostSeconds: item.roadPathCapture?.captureHostSeconds,
                 collectionPhoneRoadMatch: item.snapshot.collectionPhoneRoadMatch
             )
             callbackQueue.async { [weak self, eventHandler] in
@@ -2589,7 +2594,8 @@ final class TrafficSignRuntime: DriveVideoFrameConsumer, @unchecked Sendable {
             applicabilityDiagnostic: processed.applicabilityDiagnostic,
             roadPathDiagnostic: nil, annotationEvent: nil,
             collectionDetections: [], collectionFrame: nil,
-            collectionCaptureAt: item.roadPathCapture.flatMap { $0.clockKnown ? Date(timeIntervalSince1970: $0.capturedAtSeconds) : nil })
+            collectionCaptureAt: item.roadPathCapture.flatMap { $0.clockKnown ? Date(timeIntervalSince1970: $0.capturedAtSeconds) : nil },
+            captureHostSeconds: item.roadPathCapture?.captureHostSeconds)
         callbackQueue.async { [weak self, eventHandler] in
             guard let self, self.canDeliverCallback, self.isWorkItemStillCurrent(item) else { return }
             eventHandler(emission)

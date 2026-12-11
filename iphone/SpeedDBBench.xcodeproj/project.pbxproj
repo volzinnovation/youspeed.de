@@ -28,6 +28,7 @@
 		119498778A404FCAFBDA297D /* ConditionalSpeedRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E3BB4E1D5FD051D299D3B3D /* ConditionalSpeedRulesTests.swift */; };
 		1211E93B1CB861C6794A1586 /* DebugLogPersistenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EE7FBD20C2C207434E0A6A0 /* DebugLogPersistenceTests.swift */; };
 		12AAEB7F03C75A9818CE11F3 /* DEU-rules.json in Resources */ = {isa = PBXBuildFile; fileRef = 15C14A293D1DC2FB976661DF /* DEU-rules.json */; };
+		136919D9D2F93787208CE0FB /* CameraSignPresentationProvenance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4038E6434D7B21523D8449CD /* CameraSignPresentationProvenance.swift */; };
 		1828C8976EB0DD8023057E03 /* replay_expected.json in Resources */ = {isa = PBXBuildFile; fileRef = 8DEC815A724E0702C9E8EC7B /* replay_expected.json */; };
 		185DD4DEB201DCA2D9AB13F3 /* TrafficSignApplicabilityIntegration.swift in Sources */ = {isa = PBXBuildFile; fileRef = D47016AE8D9C7439ECD7E708 /* TrafficSignApplicabilityIntegration.swift */; };
 		197A06403B8311B89F11D4D6 /* SpeedConsumerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AFD1E3971781FBA2D203E7C /* SpeedConsumerTests.swift */; };
@@ -67,6 +68,7 @@
 		37A68E2179ECB563E01F5005 /* packed_runtime.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 2974CF2F02910C38BB094A4D /* packed_runtime.cpp */; };
 		389EAC8A1A08FCB5B783B961 /* TrafficSignDetectorInputTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55830888CAB1F40E2BF0DEEA /* TrafficSignDetectorInputTests.swift */; };
 		38A23CFD1A1F18CBE2616222 /* VisualRoadCalibration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 145060DDBD8CF7ED9A50A6D9 /* VisualRoadCalibration.swift */; };
+		39065FB0C5430CD61D991085 /* VisibleResponseProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = D363932B20DF3D343A66C178 /* VisibleResponseProbe.swift */; };
 		39B9F74DD81800D88911F9D0 /* StartupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22B25E507BC34DEDF1FF173 /* StartupView.swift */; };
 		39F558FC00EF4122DD334E94 /* liechtenstein.poly in Resources */ = {isa = PBXBuildFile; fileRef = 5DC9B412B9EC756FC6B1F6F4 /* liechtenstein.poly */; };
 		3A57DEFC44BB1BA4F1F0EE72 /* TrafficSignDetectorInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D7F1F47CD5C183CE78C513A /* TrafficSignDetectorInput.swift */; };
@@ -218,6 +220,7 @@
 		C17F33AE38E2954C1C074B24 /* SpeedLimitReferenceModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 137D81704D865403986D9F54 /* SpeedLimitReferenceModel.swift */; };
 		C311B51AB053A0342289279F /* SupplementaryOCRAnnotationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF45815ACDF05E5392886F6E /* SupplementaryOCRAnnotationTests.swift */; };
 		C33A1E8FD293483A05CF7450 /* PackedBundleRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD84B2421DA4C65088856AD3 /* PackedBundleRuntime.swift */; };
+		C35FA3F1A6B7463DFF047D6B /* CameraSignPresentationProvenanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E19E30765AFF7F6DFE954DE /* CameraSignPresentationProvenanceTests.swift */; };
 		C3883B48011E83773BC9DE9C /* BenchmarkModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8DFC5BD5228D3BD65AEC1F7 /* BenchmarkModels.swift */; };
 		C3B74CEE6BBBB1DC70671679 /* sachsen.poly in Resources */ = {isa = PBXBuildFile; fileRef = 99EFDB87BFD240828F9F259E /* sachsen.poly */; };
 		C51E0551D982E3019382AA07 /* niedersachsen.poly in Resources */ = {isa = PBXBuildFile; fileRef = 1A4DFF1458783C22C951DD6D /* niedersachsen.poly */; };
@@ -380,6 +383,7 @@
 		3E7CBCF9B9CAE7F6D9A66FBC /* tsr-cargo-plates */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "tsr-cargo-plates"; path = "../tests/fixtures/tsr-cargo-plates"; sourceTree = SOURCE_ROOT; };
 		3EB5327CAFF9891B2265E468 /* InspectorFilesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InspectorFilesView.swift; sourceTree = "<group>"; };
 		3F9C534BBF22F8C6B5DB1D10 /* SignCollectionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignCollectionStore.swift; sourceTree = "<group>"; };
+		4038E6434D7B21523D8449CD /* CameraSignPresentationProvenance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraSignPresentationProvenance.swift; sourceTree = "<group>"; };
 		414061DF5847B08592B3C7D2 /* SpeedConsumerUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SpeedConsumerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		414763A09BE57A810C9A1F9A /* TrafficSignCameraReferenceOfferTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrafficSignCameraReferenceOfferTests.swift; sourceTree = "<group>"; };
 		4238031D3E04CB1C6758FCAB /* SpeedLimitReferenceModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeedLimitReferenceModelTests.swift; sourceTree = "<group>"; };
@@ -481,6 +485,7 @@
 		9C00B7D4BAE2E00537C6B0B6 /* legal.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = legal.txt; sourceTree = "<group>"; };
 		9C7EC41B2369882B24D01C21 /* AppReviewPromptTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppReviewPromptTests.swift; sourceTree = "<group>"; };
 		9DBEBD28290F598DC72E8DFB /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		9E19E30765AFF7F6DFE954DE /* CameraSignPresentationProvenanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraSignPresentationProvenanceTests.swift; sourceTree = "<group>"; };
 		9E6DA7DCF62C05CB4F456965 /* SolarDaylight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolarDaylight.swift; sourceTree = "<group>"; };
 		9EE7FBD20C2C207434E0A6A0 /* DebugLogPersistenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugLogPersistenceTests.swift; sourceTree = "<group>"; };
 		A0162BBC9D4528E3A5847BD1 /* JournalZIP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JournalZIP.swift; sourceTree = "<group>"; };
@@ -534,6 +539,7 @@
 		D0E3E233BEEF6003BEBF67ED /* UpcomingSpeedLimitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpcomingSpeedLimitTests.swift; sourceTree = "<group>"; };
 		D251CFDDFEAD599EF3D19C22 /* tsr-ocr-32 */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "tsr-ocr-32"; path = "../tests/fixtures/tsr-ocr-32"; sourceTree = SOURCE_ROOT; };
 		D28A7BA4A282F936B6EF8BC9 /* LanePreviewPresentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanePreviewPresentationTests.swift; sourceTree = "<group>"; };
+		D363932B20DF3D343A66C178 /* VisibleResponseProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisibleResponseProbe.swift; sourceTree = "<group>"; };
 		D47016AE8D9C7439ECD7E708 /* TrafficSignApplicabilityIntegration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrafficSignApplicabilityIntegration.swift; sourceTree = "<group>"; };
 		D4B93F211CF31A311A39FDA5 /* IntelRoadDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntelRoadDetector.swift; sourceTree = "<group>"; };
 		D5EFF252BA4CDEC5C67298CB /* LatestPendingLookupWorker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LatestPendingLookupWorker.swift; sourceTree = "<group>"; };
@@ -587,6 +593,7 @@
 				4C1D195FA30679288FABB9AA /* BackgroundDownloadCenter.swift */,
 				0C37DB03A3AAA79ED104121D /* BundleDownloadQueue.swift */,
 				B4180056200225822BF33821 /* BundleTargets.top10.json */,
+				4038E6434D7B21523D8449CD /* CameraSignPresentationProvenance.swift */,
 				B83509F2089AF4F1D5E797AD /* ConditionalOCRInterpretation.swift */,
 				76774992A7C4395E5293E658 /* ConditionalSpeedRules.swift */,
 				50DFC9695D5BC8CA1E3F2976 /* ConsumerModels.swift */,
@@ -695,6 +702,7 @@
 				5B6C254E9BAEBAB2A011AA73 /* V3LookupResources.swift */,
 				103271F42FCA6C4AA0178AFB /* V3SpeedLimitService.swift */,
 				98DD2E5EF42CC8EFC99702FF /* V3SpeedLimitServicePool.swift */,
+				D363932B20DF3D343A66C178 /* VisibleResponseProbe.swift */,
 				E99625FEFE84861C5DCC7691 /* VisionDismissalVoice.swift */,
 				145060DDBD8CF7ED9A50A6D9 /* VisualRoadCalibration.swift */,
 				1667C2A3C7CBA51D8AF7A548 /* VisualRoadCalibrationView.swift */,
@@ -795,6 +803,7 @@
 			isa = PBXGroup;
 			children = (
 				9C7EC41B2369882B24D01C21 /* AppReviewPromptTests.swift */,
+				9E19E30765AFF7F6DFE954DE /* CameraSignPresentationProvenanceTests.swift */,
 				A6A8ADF8A021CE971882EEE6 /* CandidateAdmissionParityTests.swift */,
 				09924459CE499DD424626993 /* CityLookupPublicationRegressionTests.swift */,
 				25977260953DEC2D70A20069 /* ConditionalOCRInterpretationTests.swift */,
@@ -1337,6 +1346,7 @@
 				993E99E3D22FDC60BEAD3863 /* AppReviewPrompt.swift in Sources */,
 				90E6AA8C6EAA235DF5279794 /* BackgroundDownloadCenter.swift in Sources */,
 				52E0BC41A844D0D41B0DBF86 /* BundleDownloadQueue.swift in Sources */,
+				136919D9D2F93787208CE0FB /* CameraSignPresentationProvenance.swift in Sources */,
 				DC50CB15C7C29AC54EA65BAA /* ConditionalOCRInterpretation.swift in Sources */,
 				5E82E3A08B04F755414A1D3F /* ConditionalSpeedRules.swift in Sources */,
 				8F6CA29E60F49D9477F26E88 /* ConsumerModels.swift in Sources */,
@@ -1431,6 +1441,7 @@
 				9637F6C8ECD7B3AC9946BBA2 /* V3LookupResources.swift in Sources */,
 				48A333119998BC7A7EE86F1B /* V3SpeedLimitService.swift in Sources */,
 				FDADD879200055ACA254B841 /* V3SpeedLimitServicePool.swift in Sources */,
+				39065FB0C5430CD61D991085 /* VisibleResponseProbe.swift in Sources */,
 				FD62AB20C68AC0EB6376D543 /* VisionDismissalVoice.swift in Sources */,
 				38A23CFD1A1F18CBE2616222 /* VisualRoadCalibration.swift in Sources */,
 				7D2D9A46045098111BF3C9C1 /* VisualRoadCalibrationView.swift in Sources */,
@@ -1449,6 +1460,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A90F43FF340CEE032B22D5AF /* AppReviewPromptTests.swift in Sources */,
+				C35FA3F1A6B7463DFF047D6B /* CameraSignPresentationProvenanceTests.swift in Sources */,
 				6D21DF47C1B897F79D26AF2C /* CandidateAdmissionParityTests.swift in Sources */,
 				9197F700BD32257AF187C154 /* CityLookupPublicationRegressionTests.swift in Sources */,
 				19B30FCD5E08E64855C3BEE3 /* ConditionalOCRInterpretationTests.swift in Sources */,
@@ -1682,7 +1694,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 10122;
+				CURRENT_PROJECT_VERSION = 10123;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -1829,7 +1841,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 10122;
+				CURRENT_PROJECT_VERSION = 10123;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;

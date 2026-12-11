@@ -570,6 +570,33 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     private var lastInventoryDisplayDiagnostic: String?
     private var secondaryUIPresentationTracker=SignUIPresentationTracker()
     private var primaryUIPresentationTracker=SignUIPresentationTracker()
+    private var primarySignProbe = CameraSignPresentationProvenance()
+    private var secondarySignProbe = CameraSignPresentationProvenance()
+    private var currentSignProbeOrigin: CameraSignPresentationOrigin?
+    var primarySignVisibleResponseOrigin: CameraSignPresentationOrigin? {
+        guard CameraSignPresentationProvenance.enabled, !isInSpeedCaptureMode,
+              trafficSignPendingSpeedKmh == nil, !trafficSignEndOverlayVisible,
+              effectiveSpeedLimitState.source == .camera else { return nil }
+        return primarySignProbe.origin(inCaptureSession: driveCaptureCoordinator?.activeCaptureSessionID)
+    }
+    var secondarySignVisibleResponseOrigin: CameraSignPresentationOrigin? {
+        guard CameraSignPresentationProvenance.enabled,
+              let descriptor = secondaryUIPresentationDescriptor, descriptor.sourceID == "camera",
+              descriptor.identity == secondarySignProbe.identity else { return nil }
+        return secondarySignProbe.origin(inCaptureSession: driveCaptureCoordinator?.activeCaptureSessionID)
+    }
+    private func logSignProbeSource(surface: String, identity: String?, origin: CameraSignPresentationOrigin?) {
+        guard CameraSignPresentationProvenance.enabled, let identity else { return }
+        let fields: [String: Any] = ["schemaVersion": 1, "surface": surface, "identity": identity,
+            "frameID": origin?.frameID as Any? ?? NSNull(),
+            "captureSessionID": origin?.captureSessionID as Any? ?? NSNull(),
+            "captureHostSeconds": origin?.captureHostSeconds as Any? ?? NSNull(),
+            "status": origin == nil ? "missing_causal_capture" : "causal_capture_available",
+            "paintObserved": false, "captureDefinition": "triggering_producer_exposure",
+            "firstAppearanceCaptureKnown": false]
+        if let data = try? JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys]),
+           let text = String(data: data, encoding: .utf8) { appendTSRLog("visible_response_source_v1=\(text)") }
+    }
     private(set) var secondaryDisplayChangeReason="initial"
     var secondaryUIPresentationDescriptor: SignUIPresentationDescriptor? {
         guard trafficSignPictogramEnabled else { return nil }
@@ -3325,6 +3352,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     }
 
     private func publishEffectiveSpeedLimitState(_ state: EffectiveSpeedLimitState, producerEvent: TrafficSignRecognitionEvent? = nil) {
+        var probeOfferOrigin: CameraSignPresentationOrigin?
         let presentedState: EffectiveSpeedLimitState
         if state.source == .camera || state.isUserCorrection || state.hasCameraEvidenceMarker {
             presentedState = state
@@ -3365,6 +3393,13 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
                     resolverEnclosing: trafficSignEffectiveLimitResolver.hasActiveEnclosingSpeedRule
                 ), !blocksUnverifiedOCRParent(offer.trackID),
                    let receipt = speedReference.camera(id: offer.evidenceID, value: value, enclosing: offer.enclosing) {
+                    if CameraSignPresentationProvenance.enabled, offer.provenance == "immediate",
+                       let producerEvent, producerEvent.candidate?.trackId == offer.trackID,
+                       producerEvent.frameTimestampUtc == immediate?.detectedAt,
+                       currentSignProbeOrigin?.frameID == producerEvent.frameId,
+                       currentSignProbeOrigin?.captureSessionID == producerEvent.driveSessionId {
+                        probeOfferOrigin = currentSignProbeOrigin
+                    }
                     var fields = receipt.diagnosticFields
                     fields["provenance"] = offer.provenance
                     fields["presentationReason"] = presentedState.presentationReason
@@ -3391,6 +3426,13 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
             presentationState = speedReference.output?.effectiveState ?? .none
         }
         effectiveSpeedLimitState = presentationState
+        if CameraSignPresentationProvenance.enabled {
+            let identity = presentationState.source == .camera ? "effective:\(presentationState.value)" : nil
+            let origin = presentationState.value == presentedState.value ? probeOfferOrigin : nil
+            if primarySignProbe.select(identity: identity, candidate: origin) {
+                logSignProbeSource(surface: "primary_sign", identity: identity, origin: primarySignProbe.origin)
+            }
+        }
         switch presentationState.value {
         case .numeric(let speed):
             speedLimitKmh = speed
@@ -4881,6 +4923,11 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
             maybeSpeakTrafficSignSupplementaryText()
             return
         }
+        if CameraSignPresentationProvenance.enabled {
+            currentSignProbeOrigin = emission.event.source == .liveFrame
+                ? CameraSignPresentationOrigin(frameID: emission.event.frameId,
+                    captureSessionID: emission.captureSessionId, captureHostSeconds: emission.captureHostSeconds) : nil
+        }
         trafficSignPendingSpeedKmh = nil
         // Source collection is independent and runs after primary/secondary publication.
         defer { recordTrafficSignAuxiliarySinks(emission) }
@@ -4955,6 +5002,16 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
                     secondaryDisplayChangeReason="camera_sign"
                     inventorySecondarySign=inventorySecondaryDisplay.sign
                 }
+            }
+        }
+        if CameraSignPresentationProvenance.enabled {
+            let descriptor = secondaryUIPresentationDescriptor
+            let identity = descriptor?.sourceID == "camera" ? descriptor?.identity : nil
+            // Only an admitted observation that actually selected this class can supply its origin.
+            let origin = displayPermitted && emission.displayObservation?.classID == descriptor?.classID
+                ? currentSignProbeOrigin : nil
+            if secondarySignProbe.select(identity: identity, candidate: origin) {
+                logSignProbeSource(surface: "secondary_sign", identity: identity, origin: secondarySignProbe.origin)
             }
         }
         if displayPermitted, let observation = emission.displayObservation {
@@ -5552,6 +5609,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
             cameraSecondaryDisplayWindow = SecondarySignDisplayWindow()
             trafficSignDisplayState.reset()
             trafficSignPictogram = nil
+            if CameraSignPresentationProvenance.enabled { secondarySignProbe.select(identity: nil, candidate: nil) }
         }
         trafficSignEndOverlayTask?.cancel()
         trafficSignEndOverlayTask = nil
@@ -5561,6 +5619,8 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
     }
 
     private func showTrafficSignEndOverlay(_ sign: TrafficSignPresentationCatalog.Sign?) {
+        // Passage/end rendering may be triggered after its last exposure; do not borrow the latest frame.
+        logSignProbeSource(surface: "primary_sign", identity: "end_overlay:\(sign?.classID ?? "unknown")", origin: nil)
         trafficSignEndPictogram = sign
         trafficSignEndOverlayGeneration &+= 1
         let generation = trafficSignEndOverlayGeneration

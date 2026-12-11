@@ -7,7 +7,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.10"
-    CURRENT_PROJECT_VERSION: 10122
+    CURRENT_PROJECT_VERSION: 10123
     MARKETING_VERSION: "1.6"
 targets:
   SpeedConsumer:

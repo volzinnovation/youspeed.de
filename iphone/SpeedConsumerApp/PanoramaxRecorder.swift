@@ -2284,6 +2284,7 @@ struct DriveCameraPreview: UIViewRepresentable {
         private let roadCenterHalo = CAShapeLayer()
         private let roadCenter = CAShapeLayer()
         private let laneStatus = UILabel()
+        private let roadResponseMarker = VisibleResponseMarkerView()
         private var laneTimer: Timer?
 
         override init(frame: CGRect) {
@@ -2308,6 +2309,8 @@ struct DriveCameraPreview: UIViewRepresentable {
             laneStatus.layer.cornerRadius = 5
             laneStatus.clipsToBounds = true
             addSubview(laneStatus)
+            addSubview(roadResponseMarker)
+            roadResponseMarker.frame = CGRect(x: 12, y: 52, width: 164, height: 12)
             isAccessibilityElement = true
             clipsToBounds = true
         }
@@ -2372,6 +2375,12 @@ struct DriveCameraPreview: UIViewRepresentable {
             let opacity = Float(age <= 0.6 ? 1 : (0.75 - age) / 0.15)
             for marker in [roadEdgeHalo, roadEdges] { marker.path = edges; marker.opacity = opacity }
             for marker in [roadCenterHalo, roadCenter] { marker.path = center; marker.opacity = opacity }
+            // Marker and actual road paths join the same outer Core Animation transaction.
+            // ReplayKit observes its pixels; this is not a panel-present callback.
+            if bounds.height >= 116, roadResponseMarker.bounds.width >= 82 {
+                roadResponseMarker.update(surface: "road", frameID: String(frame.captureHostSeconds),
+                    captureSessionID: frame.captureSessionID, captureHostSeconds: frame.captureHostSeconds)
+            } else { roadResponseMarker.hideMarker() }
             return true
         }
 
@@ -2388,6 +2397,7 @@ struct DriveCameraPreview: UIViewRepresentable {
             let thermalPaused = thermal == .serious || thermal == .critical
             let active = activityAllowedProvider?() == true && UIApplication.shared.applicationState == .active
                 && videoPreviewLayer.session?.isRunning == true && videoPreviewLayer.connection?.isEnabled == true
+            VisibleResponseProbe.shared.setPreviewActive(lanesEnabled && visible && active)
             let rotation = Int(videoPreviewLayer.connection?.videoRotationAngle ?? 90)
             let drawn: Bool
             if lanesEnabled, visible, active, !thermalPaused, let source, source.rotationDegrees == rotation {
@@ -2395,6 +2405,7 @@ struct DriveCameraPreview: UIViewRepresentable {
             } else {
                 drawn = false
             }
+            if !drawn { roadResponseMarker.hideMarker() }
             let decision = LanePreviewPresentationPolicy.decide(enabled: lanesEnabled, visible: visible, active: active,
                 thermalPaused: thermalPaused, previewRotation: rotation, source: source, calibration: nil,
                 matureBoundaryCount: drawn ? 2 : 0, contextAvailable: true, staleObservedBoundary: false,
@@ -2426,6 +2437,9 @@ struct DriveCameraPreview: UIViewRepresentable {
 
         override func layoutSubviews() {
             super.layoutSubviews()
+            // Leave room for the top LIVE capsule and the bottom dismissal hint.
+            roadResponseMarker.frame = CGRect(x: 12, y: 52,
+                width: min(164, max(0, bounds.width - 24)), height: min(12, max(0, bounds.height - 104)))
             updateVideoRotation()
             drawLanes()
         }
