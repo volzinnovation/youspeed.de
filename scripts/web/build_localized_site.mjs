@@ -2,14 +2,16 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildReferencePages, referenceCopy, referenceRoute, youtube } from "./build_reference_pages.mjs";
+import { buildReferencePages, referenceCopy, referenceRoute, storeUrls, youtube } from "./build_reference_pages.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "../..");
 const webRoot = path.join(repoRoot, "Web");
 const siteBase = "https://youspeed.de";
-const release = JSON.parse(readFileSync(path.join(__dirname, "release-1.4.json"), "utf8"));
-const androidArchiveUrl = "https://github.com/volzinnovation/youspeed.de/releases/tag/android-v1.3";
+const version = "1.5";
+const release = JSON.parse(readFileSync(path.join(__dirname, `release-${version}.json`), "utf8"));
+const releaseAssets = `assets/release-${version}`;
+const androidReleaseUrl = `https://github.com/volzinnovation/youspeed.de/releases/tag/android-v${version}`;
 
 const locales = {
   de: {
@@ -293,9 +295,8 @@ const locales = {
 const localeCodes = Object.keys(locales);
 const mailto =
   "mailto:studios@moonshots.gmbh?subject=YouSpeed";
-const googlePlayUrl =
-  "https://play.google.com/store/apps/details?id=de.youspeed.android";
-const appStoreUrl = "https://apps.apple.com/de/app/youspeed-de/id6787469256";
+const { google: googlePlayUrl, apple: appStoreUrl } = storeUrls;
+const streetShotsUrl = "https://www.streetshots.io/";
 const guideFiles = {
   de: "USER_GUIDE_DE.md",
   en: "USER_GUIDE.md",
@@ -339,9 +340,9 @@ function guideUrl(locale) {
 function navLinks(content) {
   return [
     ["#app", content.nav.product],
-    ["#warnstufen", content.nav.warnings],
     ["#launch", content.release.nav],
     ["#download", content.download.nav],
+    ["#warnstufen", content.nav.warnings],
     ["#trust", content.nav.trust],
   ];
 }
@@ -356,6 +357,21 @@ function renderLanguageSwitch(currentLocale) {
             })
             .join("")}
         </div>`;
+}
+
+function renderScreenshot(locale, file, { title, body, alt }, index, landscape = false) {
+  const src = rootRelative(locale, `${releaseAssets}/${file}.webp`);
+  const label = `${release[locale].release.enlarge} · ${title}`;
+  return `<figure class="reveal reveal-d${index + 1}">
+            <a class="screenshot" href="${src}" aria-label="${escapeHtml(label)}">
+              <img src="${src}" alt="${escapeHtml(alt)}" loading="lazy" ${landscape ? 'width="1912" height="880"' : 'width="540" height="960"'} />
+              <span aria-hidden="true">↗</span>
+            </a>
+            <figcaption>
+              <h3>${escapeHtml(title)}</h3>
+              <p>${escapeHtml(body)}</p>
+            </figcaption>
+          </figure>`;
 }
 
 function renderFeatureItems(items) {
@@ -425,7 +441,8 @@ function renderStructuredData(locale, content) {
         url: "https://studios.moonshots.gmbh",
       },
       sameAs: ["https://github.com/volzinnovation/youspeed.de"],
-      softwareVersion: "1.4",
+      softwareVersion: version,
+      screenshot: ["journal", "dashcam"].map((file) => `${siteBase}/${releaseAssets}/${locale}/${file}.webp`),
       installUrl: [googlePlayUrl, appStoreUrl],
     },
     null,
@@ -441,6 +458,7 @@ function renderPage(locale) {
     [rootRelative(locale, referenceRoute(locale, "signs")), referenceCopy[locale].signsNav],
     [rootRelative(locale, referenceRoute(locale, "fines")), referenceCopy[locale].finesNav],
     ["https://panoramax.youspeed.de", "Panoramax"],
+    [streetShotsUrl, "StreetShots"],
   ]
     .map(([href, label]) => `<a href="${href}">${escapeHtml(label)}</a>`)
     .join("");
@@ -521,24 +539,45 @@ ${renderLanguageSwitch(locale)}
               <a class="btn btn-primary" href="#download">${escapeHtml(content.download.nav)}</a>
               <a class="btn btn-secondary" href="#launch">${escapeHtml(content.release.nav)}</a>
             </div>
-            <p class="download-hint">${escapeHtml(content.download.compatibility)}</p>
-            <div class="store-links">
-              <a class="btn store-btn store-btn-google" href="${googlePlayUrl}" target="_blank" rel="noreferrer">
-                <span><small>${escapeHtml(content.hero.googlePlay[0])}</small>${escapeHtml(content.hero.googlePlay[1])}</span>
-              </a>
-              <a class="btn store-btn store-btn-apple" href="${appStoreUrl}" target="_blank" rel="noreferrer">
-                <span><small>${escapeHtml(content.hero.appStore[0])}</small>${escapeHtml(content.hero.appStore[1])}</span>
-              </a>
-            </div>
-            <ul class="hero-facts" aria-label="YouSpeed facts">
+            <ul class="hero-facts">
               ${content.hero.facts.map((fact) => `<li>${escapeHtml(fact)}</li>`).join("")}
             </ul>
           </div>
-          <figure class="release-hero-artwork reveal visible">
-            <div class="hero-sign-circle" role="img" aria-label="${escapeHtml(content.release.artworkAlt)}">
-              ${["de-274-50", "de-206", "de-283", "de-102", "de-205"].map((sign, index) => `<img class="hero-sign hero-sign-${index + 1}" src="${rootRelative(locale, `assets/release-1.3/signs/${sign}.png`)}" alt="" width="256" height="256" />`).join("")}
-            </div>
-          </figure>
+          <a class="release-hero-artwork" href="#launch">
+            <picture>
+              <source media="(max-width: 759px)" srcset="${assetPrefix}${releaseAssets}/${locale}/dashcam.webp" width="1912" height="880" />
+              <img src="${assetPrefix}${releaseAssets}/${locale}/hero.webp" alt="${escapeHtml(content.release.dashcam.alt)}" fetchpriority="high" width="660" height="1434" />
+            </picture>
+          </a>
+        </div>
+      </section>
+
+      <section class="section container release-section" id="launch">
+        <div class="section-header section-header-left reveal">
+          <p class="eyebrow">${escapeHtml(content.release.eyebrow)}</p>
+          <h2>${escapeHtml(content.release.title)}</h2>
+          <p>${escapeHtml(content.release.body)}</p>
+        </div>
+        <div class="release-gallery">
+          ${["journal", "dashcam"].map((file, index) =>
+            renderScreenshot(locale, `${locale}/${file}`, content.release[file], index, true)
+          ).join("")}
+        </div>
+        <p class="artwork-note">${escapeHtml(content.release.artworkNote)}</p>
+      </section>
+
+      <section class="section section-contrast">
+        <div class="container">
+          <div class="section-header section-header-left reveal">
+            <p class="eyebrow">${escapeHtml(content.hero.badge)}</p>
+            <h2>${escapeHtml(content.release.driving)}</h2>
+          </div>
+          <div class="driving-gallery">
+            ${content.release.screens.map(([file, title, body, alt], index) =>
+              renderScreenshot(locale, file, { title, body, alt }, index)
+            ).join("")}
+          </div>
+          <div class="release-features">${renderFeatureItems(content.release.items)}</div>
         </div>
       </section>
 
@@ -557,25 +596,6 @@ ${renderLanguageSwitch(locale)}
         </div>
       </section>
 
-      <section class="section container release-section" id="launch">
-        <div class="section-header section-header-left reveal">
-          <p class="eyebrow">${escapeHtml(content.release.eyebrow)}</p>
-          <h2>${escapeHtml(content.release.title)}</h2>
-          <p>${escapeHtml(content.release.body)}</p>
-        </div>
-        <div class="release-features">${renderFeatureItems(content.release.items)}</div>
-        <nav class="reference-home-links" aria-label="${escapeHtml(content.release.eyebrow)}">
-          <a href="${rootRelative(locale, referenceRoute(locale, "signs"))}">${escapeHtml(referenceCopy[locale].signs)}</a>
-          <a href="${rootRelative(locale, referenceRoute(locale, "fines"))}">${escapeHtml(referenceCopy[locale].fines)}</a>
-        </nav>
-        <div class="release-gallery">
-          ${content.release.gallery.map(([file, alt], index) => `<figure class="reveal reveal-d${index + 1}">
-            <img src="${rootRelative(locale, `assets/release-1.3/${locale}/${file}.webp`)}" alt="${escapeHtml(alt)}" loading="lazy" width="660" height="1434" />
-          </figure>`).join("")}
-        </div>
-        <p class="artwork-note">${escapeHtml(content.release.artworkNote)}</p>
-      </section>
-
       <section class="section section-contrast" id="download">
         <div class="container download-layout">
           <div class="section-header section-header-left reveal">
@@ -587,12 +607,11 @@ ${renderLanguageSwitch(locale)}
               <a class="btn store-btn store-btn-apple" href="${appStoreUrl}" target="_blank" rel="noreferrer"><span><small>${escapeHtml(content.hero.appStore[0])}</small>${escapeHtml(content.hero.appStore[1])}</span></a>
             </div>
             <p class="download-hint">${escapeHtml(content.download.compatibility)}</p>
-            <p class="download-hint">${escapeHtml(content.download.storeStatus)}</p>
-            <p class="download-hint"><a href="${androidArchiveUrl}" target="_blank" rel="noreferrer">${escapeHtml(content.download.other)}</a></p>
+            <p class="download-hint"><a href="${androidReleaseUrl}" target="_blank" rel="noreferrer">${escapeHtml(content.download.other)}</a></p>
           </div>
           <figure class="android-artwork reveal reveal-d2">
-            <img src="${rootRelative(locale, `assets/release-1.3/${locale}/android-dashcam.webp`)}" alt="${escapeHtml(content.release.androidAlt)}" loading="lazy" width="960" height="540" />
-            <figcaption>${escapeHtml(content.release.androidCaption)}</figcaption>
+            <img src="${rootRelative(locale, `assets/release-1.3/${locale}/android-dashcam.webp`)}" alt="${escapeHtml(content.download.androidAlt)}" loading="lazy" width="960" height="540" />
+            <figcaption>${escapeHtml(content.download.androidCaption)}</figcaption>
           </figure>
         </div>
       </section>
@@ -674,11 +693,46 @@ ${renderLanguageSwitch(locale)}
           <p><a href="${guideUrl(locale)}" target="_blank" rel="noreferrer">${escapeHtml(content.guide)}</a></p>
           <p><a href="${rootRelative(locale, referenceRoute(locale, "signs"))}">${escapeHtml(referenceCopy[locale].signs)}</a> · <a href="${rootRelative(locale, referenceRoute(locale, "fines"))}">${escapeHtml(referenceCopy[locale].fines)}</a></p>
           <p><a href="https://github.com/volzinnovation/youspeed.de" target="_blank" rel="noreferrer">${escapeHtml(content.footer.github)}</a></p>
+          <p><a href="${streetShotsUrl}">StreetShots.io</a></p>
         </div>
       </div>
     </footer>
 
+    <dialog class="image-viewer" aria-label="${escapeHtml(content.aria.visual)}">
+      <form method="dialog">
+        <button type="button" class="image-zoom" aria-pressed="false">${escapeHtml(content.release.enlarge)} <span aria-hidden="true">+</span></button>
+        <button type="submit">${escapeHtml(content.release.close)} <span aria-hidden="true">×</span></button>
+      </form>
+      <div class="image-scroll"><img alt="" /></div>
+    </dialog>
     <script>
+      const viewer = document.querySelector(".image-viewer");
+      if (viewer.showModal) {
+        const image = viewer.querySelector("img");
+        const zoom = viewer.querySelector(".image-zoom");
+        function setZoom(enabled) {
+          zoom.setAttribute("aria-pressed", String(enabled));
+          zoom.querySelector("span").textContent = enabled ? "−" : "+";
+          image.classList.toggle("zoomed", enabled);
+          image.parentElement.scrollTo(0, 0);
+        }
+        zoom.addEventListener("click", () => setZoom(!image.classList.contains("zoomed")));
+        document.querySelectorAll(".screenshot").forEach((link) => {
+          link.addEventListener("click", (event) => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            const thumbnail = link.querySelector("img");
+            image.src = link.href;
+            image.alt = thumbnail.alt;
+            viewer.classList.toggle("landscape", thumbnail.width > thumbnail.height);
+            setZoom(false);
+            viewer.showModal();
+          });
+        });
+        viewer.addEventListener("click", (event) => {
+          if (event.target === viewer) viewer.close();
+        });
+      }
       document.querySelectorAll(".youtube-load").forEach((button) => {
         button.addEventListener("click", () => {
           const stage = button.closest(".youtube-stage");
