@@ -11,6 +11,7 @@ const siteBase = "https://youspeed.de";
 const version = "1.5";
 const release = JSON.parse(readFileSync(path.join(__dirname, `release-${version}.json`), "utf8"));
 const releaseAssets = `assets/release-${version}`;
+const releaseScreenshots = ["dashcam", "journal"];
 const androidReleaseUrl = `https://github.com/volzinnovation/youspeed.de/releases/tag/android-v${version}`;
 
 const locales = {
@@ -340,9 +341,9 @@ function guideUrl(locale) {
 function navLinks(content) {
   return [
     ["#app", content.nav.product],
+    ["#warnstufen", content.nav.warnings],
     ["#launch", content.release.nav],
     ["#download", content.download.nav],
-    ["#warnstufen", content.nav.warnings],
     ["#trust", content.nav.trust],
   ];
 }
@@ -442,7 +443,7 @@ function renderStructuredData(locale, content) {
       },
       sameAs: ["https://github.com/volzinnovation/youspeed.de"],
       softwareVersion: version,
-      screenshot: ["journal", "dashcam"].map((file) => `${siteBase}/${releaseAssets}/${locale}/${file}.webp`),
+      screenshot: releaseScreenshots.map((file) => `${siteBase}/${releaseAssets}/${locale}/${file}.webp`),
       installUrl: [googlePlayUrl, appStoreUrl],
     },
     null,
@@ -552,6 +553,17 @@ ${renderLanguageSwitch(locale)}
         </div>
       </section>
 
+      <section class="section section-contrast" id="warnstufen">
+        <div class="container">
+          <div class="section-header reveal">
+            <p class="eyebrow">${escapeHtml(content.warnings.eyebrow)}</p>
+            <h2>${escapeHtml(content.warnings.title)}</h2>
+            <p>${escapeHtml(content.warnings.body)}</p>
+          </div>
+          <div class="shots-grid">${renderShotItems(locale, content.warnings.shots)}</div>
+        </div>
+      </section>
+
       <section class="section container release-section" id="launch">
         <div class="section-header section-header-left reveal">
           <p class="eyebrow">${escapeHtml(content.release.eyebrow)}</p>
@@ -559,7 +571,7 @@ ${renderLanguageSwitch(locale)}
           <p>${escapeHtml(content.release.body)}</p>
         </div>
         <div class="release-gallery">
-          ${["journal", "dashcam"].map((file, index) =>
+          ${releaseScreenshots.map((file, index) =>
             renderScreenshot(locale, `${locale}/${file}`, content.release[file], index, true)
           ).join("")}
         </div>
@@ -613,17 +625,6 @@ ${renderLanguageSwitch(locale)}
             <img src="${rootRelative(locale, `assets/release-1.3/${locale}/android-dashcam.webp`)}" alt="${escapeHtml(content.download.androidAlt)}" loading="lazy" width="960" height="540" />
             <figcaption>${escapeHtml(content.download.androidCaption)}</figcaption>
           </figure>
-        </div>
-      </section>
-
-      <section class="section section-contrast" id="warnstufen">
-        <div class="container">
-          <div class="section-header reveal">
-            <p class="eyebrow">${escapeHtml(content.warnings.eyebrow)}</p>
-            <h2>${escapeHtml(content.warnings.title)}</h2>
-            <p>${escapeHtml(content.warnings.body)}</p>
-          </div>
-          <div class="shots-grid">${renderShotItems(locale, content.warnings.shots)}</div>
         </div>
       </section>
 
