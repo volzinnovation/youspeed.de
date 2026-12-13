@@ -2,6 +2,8 @@
 
 This directory contains the public technical documentation for YouSpeed.
 
+- [Baden-Württemberg sign sources and removal of MobiData](MOBIDATA_BW_REMOVAL_2026-12-12.md) covers the December 9 bundle, all 53 source codes and the replacement build.
+
 - [`tsr/STREETSHOTS_AI_BENCHMARK_STRATEGY_2026-11-12.md`](tsr/STREETSHOTS_AI_BENCHMARK_STRATEGY_2026-11-12.md): proposed StreetShots Survey AI strategy for all inventory object types, seven reference routes starting with a short development loop, wider commute/autobahn checks, reproducible Android/iPhone/server comparisons, pipeline versioning and evidence requirements for inventory changes
 
 - [`OPENSIGNMAP_CONCEPT_2026-11-04.md`](OPENSIGNMAP_CONCEPT_2026-11-04.md): Android-only OpenSignMap on a reference device, three-repository architecture, Panoramax/Baba comparison, survey database and OSM review, town coverage planning, Centipede RTK and 360° cameras, and AI-assisted engineering estimates

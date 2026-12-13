@@ -297,6 +297,14 @@ def main() -> int:
     if not region_id_token:
         raise SystemExit("--region must not be empty")
 
+    # Check before replacing any existing package. Legacy opaque inputs have no SQL metadata.
+    with src_db.open("rb") as source_file:
+        sqlite_input = source_file.read(16) == b"SQLite format 3\x00"
+    if sqlite_input:
+        from traffic_sign_inventory import check_bw_sign_sources
+        with sqlite3.connect(f"{src_db.resolve().as_uri()}?mode=ro", uri=True) as db:
+            check_bw_sign_sources(args.region, db=db)
+
     db_file_name = args.db_file_name.strip() or f"{region_id_token}_speeds.sqlite"
     manifest_name = args.manifest_name.strip() or f"{region_id_token}_manifest.json"
     delta_index_file_name = args.delta_index_file_name.strip() or f"{region_id_token}_delta_index.json"
@@ -443,8 +451,6 @@ def main() -> int:
     country_code = args.country_code.strip().upper()
     # Preserve the packager's opaque-byte contract for legacy callers/fixtures.
     # Real SQLite inputs may additionally advertise optional source capabilities.
-    with src_db.open("rb") as source_file:
-        sqlite_input = source_file.read(16) == b"SQLite format 3\x00"
     if sqlite_input:
         with sqlite3.connect(f"{src_db.resolve().as_uri()}?mode=ro", uri=True) as inventory_db:
             if inventory_db.execute("SELECT 1 FROM sqlite_master WHERE name='road_speed_capability' AND type='table'").fetchone():

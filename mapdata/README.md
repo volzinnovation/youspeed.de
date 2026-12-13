@@ -2,16 +2,19 @@
 
 Directory layout for offline OpenStreetMap preprocessing artifacts.
 
-Baden-Württemberg bundles also carry the optional MobiData BW traffic-sign
-inventory in separate `traffic_sign_source`, `traffic_sign_inventory` and
-`traffic_sign_inventory_rtree` tables. These are display/QA data and do not feed
-speed or settlement decisions. BW country-generation/rebuild commands fetch the
-GeoJSON automatically; direct builds accept `--traffic-sign-geojson FILE`.
-Source hash, timestamp, attribution and license accompany the DB and manifest.
-See [the integration and local build record](../docs/MOBIDATA_BW_INVENTORY_2026-10-20.md).
+Baden-Württemberg builds use OpenStreetMap roads and directed town signs.
+`--build-osm-town-runtime` uses the road extract and settlement context to
+derive DE:310/311 boundaries. Inspector-approved groups remain a separate
+display source. The build needs `scripts/map/requirements-settlement.txt`.
 
-Downloaded `raw/mobidata-bw-signs*.geojson` snapshots are local inputs excluded
-from Git. Keep their source hashes in the build records and bundle manifests.
+Use a full rebuild for the [MobiData sign removal](../docs/MOBIDATA_BW_REMOVAL_2026-12-12.md).
+Old source databases contain derived rules and suppress some OSM boundaries.
+The BW packagers reject inputs with MobiData. For packed builds, pin a fresh
+source plan with `--build-osm-town-runtime` and `--build-upcoming-path`.
+Older plans can predate both the sign inventory and road lookahead. Include
+the current Inspector approval snapshot when applicable.
+Historical GeoJSON imports remain available for research outside the BW release
+targets. The separate roadworks feed is unchanged.
 
 - `raw/`: source `.osm.pbf` files (immutable inputs)
 - `build/`: intermediate outputs created by extraction steps

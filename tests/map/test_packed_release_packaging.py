@@ -67,12 +67,12 @@ class PackedReleasePackagingTests(unittest.TestCase):
             changed=copy.deepcopy(fixture['entry']);changed['bundle_version']='new-packed-generation'
             with self.assertRaisesRegex(ValueError,'recipe/source plan changed'):
                 self.build(fixture,fixture['workspace'],changed)
-            args=(fixture['plan'],fixture['entry'],fixture['manifest'],False)
+            args=(fixture['plan'],fixture['entry'],fixture['manifest'])
             baseline=builder.cache_identity(*args,{'builder':'old'},'1.5.7')
             self.assertNotEqual(baseline,builder.cache_identity(*args,{'builder':'new'},'1.5.7'))
             self.assertNotEqual(baseline,builder.cache_identity(*args,{'builder':'old'},'new-encoder'))
             source=copy.deepcopy(fixture['manifest']);source['db']['sha256']='a'*64
-            self.assertNotEqual(baseline,builder.cache_identity(fixture['plan'],fixture['entry'],source,False,{'builder':'old'},'1.5.7'))
+            self.assertNotEqual(baseline,builder.cache_identity(fixture['plan'],fixture['entry'],source,{'builder':'old'},'1.5.7'))
 
     def test_large_context_uses_ordered_release_parts_with_the_original_digest(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -91,6 +91,20 @@ class PackedReleasePackagingTests(unittest.TestCase):
             names = {item['file'] for item in result['release_files']}
             self.assertNotIn(manifest['db']['file'], names)
             self.assertTrue({part['file'] for part in parts} <= names)
+
+    def test_bw_rejects_pinned_mobidata_before_fetching_approvals_or_assets(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            fixture = self.fixture(Path(temporary))
+            fixture['entry']['region'] = 'baden-wuerttemberg'
+            for source in ({'traffic_sign_inventory': [{'source_id': 'mobidata-bw-vzk'}]},
+                           {'traffic_sign_runtime': {'source_snapshots': {'mobidata-bw-vzk': 'old'}}},
+                           {'traffic_sign_runtime': {'mobidata_signs': 163504}}):
+                fixture['manifest']['source'] = source
+                with self.subTest(source=source), patch.object(subprocess, 'run') as network:
+                    with self.assertRaisesRegex(ValueError, 'MobiData'):
+                        builder.build_one(fixture['plan'], fixture['entry'], fixture['workspace'])
+                    network.assert_not_called()
+                    self.assertFalse(fixture['workspace'].exists())
 
     def test_baden_wuerttemberg_fetches_fresh_approvals_and_rejects_a_stale_build(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -120,9 +134,12 @@ class PackedReleasePackagingTests(unittest.TestCase):
             self.assertEqual(ssh.call_count, 3)
             self.assertIn('python -m inspector.export_sign_groups baden-wuerttemberg', ssh.call_args.args[0][-1])
             self.assertNotEqual(approved['build_cache_identity'], revoked['build_cache_identity'])
+            self.assertTrue(approved['local_source_upgrade'])
+            self.assertFalse(revoked['local_source_upgrade'])
             for workspace, count in ((approved_workspace, 1), (revoked_workspace, 0)):
                 bundle = workspace / 'fixture' / 'bundle'
                 manifest = json.loads((bundle / f'{region}_manifest.json').read_text())
+                self.assertEqual(manifest['source']['packed_storage']['local_full_bw_upgrade'], bool(count))
                 self.assertEqual(manifest['source']['approved_sign_groups']['count'], count)
                 self.assertEqual(manifest['source']['approved_sign_groups']['groups'],
                                  {group['group_id']: group['revision']} if count else {})
@@ -216,9 +233,9 @@ class PackedReleasePackagingTests(unittest.TestCase):
             output.write_text(json.dumps({'schema':'youspeed.generic-sign-nodes.v1','node_count':0,'nodes':[],
                 'source_sqlite_sha256':builder.digest(source),'source_pbf_sha256':builder.digest(pbf)}))
         with patch.object(builder,'download_asset',side_effect=download):
-            if keep_extract:return builder.build_one(fixture['plan'],entry or fixture['entry'],workspace,retain_work=True,prefer_local_bw=False)
+            if keep_extract:return builder.build_one(fixture['plan'],entry or fixture['entry'],workspace,retain_work=True)
             with patch.object(builder,'extract',side_effect=extract):
-                return builder.build_one(fixture['plan'],entry or fixture['entry'],workspace,retain_work=True,prefer_local_bw=False)
+                return builder.build_one(fixture['plan'],entry or fixture['entry'],workspace,retain_work=True)
 
 
 if __name__=='__main__':unittest.main()

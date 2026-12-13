@@ -8,6 +8,7 @@ import re
 import subprocess
 from urllib.parse import quote,unquote,urlparse
 from packed_runtime import digest, release_dependencies, require
+from traffic_sign_inventory import check_bw_sign_sources
 
 
 def run(args,**options):return subprocess.run(['gh',*args],check=True,**options)
@@ -116,6 +117,7 @@ def main():
     require(manifest['format']=='youspeed.v4.bundle.manifest' and manifest['min_app_version']=='1.6','Invalid packed release')
     require(manifest.get('delta_index') is None,'Packed releases cannot use SQL deltas')
     require(manifest['bundle_version']==result['bundle_version'] and manifest['region']==result['region'],'Release identity differs')
+    check_bw_sign_sources(result['region'], source=manifest['source'])
     provenance=manifest['source']['packed_storage']
     require(provenance['builder_files_sha256']==result['builder_files_sha256'] and
             provenance['original_sqlite_sha256']==result['source_sqlite_sha256'],'Release provenance differs')

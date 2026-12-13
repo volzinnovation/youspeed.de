@@ -13,8 +13,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-
-from traffic_sign_inventory import is_bw_region, download_snapshot
 import re
 import shutil
 import subprocess
@@ -23,6 +21,7 @@ from urllib.parse import unquote, urlparse
 
 from plan_packed_releases import download_asset
 from resolve_country_release_plan import resolve_country_release_plan
+from traffic_sign_inventory import is_bw_region
 from validate_v3_testing_bundle import validate_bundle
 
 
@@ -180,10 +179,8 @@ def main(argv=None):
     if settlement:
         build.append('--build-settlement-context')
     if iso2 == 'DE' and is_bw_region(region):
-        snapshot = Path('mapdata/raw/mobidata-bw-signs.geojson')
-        download_snapshot(snapshot)
         build[build.index('--corridor-mode') + 1] = 'paired'
-        build += ['--traffic-sign-geojson', snapshot, '--build-traffic-sign-runtime']
+        build.append('--build-osm-town-runtime')
     if args.approved_sign_groups:
         build += ['--approved-sign-groups', args.approved_sign_groups, '--approved-sign-coverage', poly]
     run(*build)

@@ -105,6 +105,16 @@ class PublishV3ReleaseAssetsTests(unittest.TestCase):
     def uploads(self):
         return [Path(call[3].split("#", 1)[0]).name for call in self.calls() if call[1] == "upload"]
 
+    def test_prebuilt_bw_inventory_is_rejected_before_github_access(self):
+        self.write("A_manifest.json", json.dumps({
+            "format": "youspeed.v3.bundle.manifest", "region": "germany-baden-wuerttemberg",
+            "source": {"traffic_sign_inventory": [{"source_id": "mobidata-bw-vzk"}]},
+        }))
+        result = self.run_publisher()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("MobiData", result.stderr)
+        self.assertEqual(self.calls(), [])
+
     def test_existing_release_keeps_tag_and_unrelated_assets_and_uploads_manifest_last(self):
         result = self.run_publisher()
         self.assertEqual(result.returncode, 0, result.stderr)

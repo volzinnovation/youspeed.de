@@ -128,7 +128,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install build dependencies
-        run: python3 -m pip install -r scripts/map/requirements-sign-inventory.txt
+        run: python3 -m pip install -r scripts/map/requirements-settlement.txt
       - name: Rebuild and stage source and packed drafts
         run: |
           flags=()
@@ -354,7 +354,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install build dependencies
-        run: python3 -m pip install -r scripts/map/requirements-sign-inventory.txt
+        run: python3 -m pip install -r scripts/map/requirements-settlement.txt
       - name: Rebuild, validate and release full bundle
         run: |
           python3 scripts/map/rebuild_release_bundle.py \
@@ -469,7 +469,6 @@ jobs:
               --plan shared/packed-runtime/releases/source-plan-2026-10-27.json \
               --workspace mapdata/build/packed-rollout \
               --target "$TARGET" \
-              --published-source-only \
               2>&1 | tee "mapdata/build/packed-rollout/$TARGET/build.log"
           fi
       - name: Stage verified draft release

@@ -1,0 +1,54 @@
+sign_code,normalized_code,designation_de,kind,parameter_status,model_classes_json,source_records,accepted_associations,rule_signs,all_lane_rule_signs,rule_intervals,continuation_intervals,conditional_intervals,unresolved_intervals
+DE:101,DE:101,Gefahrstelle,secondary,not_applicable,"[""hazard""]",1932,1414,0,0,0,0,0,0
+DE:101-15,DE:101-15,Steinschlag – Aufstellung rechts,secondary,not_applicable,[],164,99,0,0,0,0,0,0
+DE:101-51,DE:101-51,Schnee- oder Eisglätte,secondary,not_applicable,"[""hazard:ice""]",316,276,0,0,0,0,0,0
+DE:101-52,DE:101-52,"Splitt, Schotter",secondary,not_applicable,"[""hazard:gravel""]",16,9,0,0,0,0,0,0
+DE:103-10,DE:103-10,Kurve – links,secondary,not_applicable,"[""hazard:left_turn""]",459,231,0,0,0,0,0,0
+DE:103-20,DE:103-20,Kurve – rechts,secondary,not_applicable,"[""hazard:right_turn""]",568,289,0,0,0,0,0,0
+DE:105-10,DE:105-10,Doppelkurve – zunächst links,secondary,not_applicable,"[""hazard:zigzag:left""]",107,82,0,0,0,0,0,0
+DE:105-20,DE:105-20,Doppelkurve – zunächst rechts,secondary,not_applicable,"[""hazard:zigzag""]",118,106,0,0,0,0,0,0
+DE:112,DE:112,Unebene Fahrbahn,secondary,not_applicable,"[""hazard:bumps""]",414,300,0,0,0,0,0,0
+DE:114,DE:114,Schleuder- oder Rutschgefahr,secondary,not_applicable,"[""hazard:slippery""]",463,343,0,0,0,0,0,0
+DE:117-10,DE:117-10,Seitenwind von rechts,secondary,not_applicable,[],134,111,0,0,0,0,0,0
+DE:124,DE:124,Stau,secondary,not_applicable,"[""hazard:traffic_jam""]",203,152,0,0,0,0,0,0
+DE:125,DE:125,Gegenverkehr,secondary,not_applicable,"[""hazard:bothways""]",191,139,0,0,0,0,0,0
+DE:142-10,DE:142-10,Wildwechsel – Aufstellung rechts,secondary,not_applicable,[],746,552,0,0,0,0,0,0
+DE:151,DE:151,Bahnübergang,secondary,not_applicable,"[""hazard:level_crossing"",""hazard:train"",""hazard:train2""]",6,4,0,0,0,0,0,0
+DE:156-10,DE:156-10,Bahnübergang mit dreistreifiger Bake – Aufstellung rechts,secondary,not_applicable,[],148,91,0,0,0,0,0,0
+DE:205,DE:205,Vorfahrt gewähren,secondary,not_applicable,"[""give_way""]",432,272,0,0,0,0,0,0
+DE:206,DE:206,Halt. Vorfahrt gewähren,secondary,not_applicable,"[""stop""]",1429,971,0,0,0,0,0,0
+DE:209,DE:209,Vorgeschriebene Fahrtrichtung – rechts,secondary,not_applicable,"[""arrow_turn_right""]",836,571,0,0,0,0,0,0
+DE:215,DE:215,Kreisverkehr,secondary,not_applicable,"[""roundabout""]",317,236,0,0,0,0,0,0
+DE:222,DE:222,Vorgeschriebene Vorbeifahrt – rechts vorbei,secondary,not_applicable,"[""arrow_right_down""]",6214,3931,0,0,0,0,0,0
+DE:222-10,DE:222-10,Vorgeschriebene Vorbeifahrt – links vorbei,secondary,not_applicable,"[""arrow_left_down""]",47,18,0,0,0,0,0,0
+DE:223.1-50,DE:223.1-50,Seitenstreifen befahren – 2 Fahrstreifen + Seitenstreifen,secondary,not_applicable,[],186,109,0,0,0,0,0,0
+DE:267,DE:267,Verbot der Einfahrt,secondary,not_applicable,"[""no_entry""]",4460,2134,0,0,0,0,0,0
+DE:274-10,DE:274-10,Zulässige Höchstgeschwindigkeit 10 km/h,speed_limit,parsed_source_value,"[""maxspeed:10""]",267,135,135,134,196,61,1,0
+DE:274-100,DE:274-100,Zulässige Höchstgeschwindigkeit 100 km/h,speed_limit,parsed_source_value,"[""maxspeed:100""]",1694,1167,1167,1142,1858,691,22,3
+DE:274-120,DE:274-120,Zulässige Höchstgeschwindigkeit 120 km/h,speed_limit,parsed_source_value,"[""maxspeed:120""]",1706,1305,1305,1220,2528,1223,83,2
+DE:274-130,DE:274-130,Zulässige Höchstgeschwindigkeit 130 km/h,speed_limit,parsed_source_value,"[""maxspeed:130""]",95,40,40,40,105,65,0,0
+DE:274-20,DE:274-20,Zulässige Höchstgeschwindigkeit 20 km/h,speed_limit,parsed_source_value,"[""maxspeed:20""]",703,392,392,389,520,128,3,0
+DE:274-30,DE:274-30,Zulässige Höchstgeschwindigkeit 30 km/h,speed_limit,parsed_source_value,"[""maxspeed:30""]",35423,23731,23731,22283,30757,7026,1448,0
+DE:274-40,DE:274-40,Zulässige Höchstgeschwindigkeit 40 km/h,speed_limit,parsed_source_value,"[""maxspeed:40""]",4196,2801,2801,2753,4153,1352,48,0
+DE:274-50,DE:274-50,Zulässige Höchstgeschwindigkeit 50 km/h,speed_limit,parsed_source_value,"[""maxspeed:50""]",12981,7831,7831,7706,12286,4455,125,0
+DE:274-50[WVZ Rombachtunnel],DE:274-50,Zulässige Höchstgeschwindigkeit 50 km/h,speed_limit,dynamic_unverified,"[""maxspeed:50""]",1,0,0,0,0,0,0,0
+DE:274-60,DE:274-60,Zulässige Höchstgeschwindigkeit 60 km/h,speed_limit,parsed_source_value,"[""maxspeed:60""]",3251,1911,1911,1885,3173,1262,23,3
+DE:274-70,DE:274-70,Zulässige Höchstgeschwindigkeit 70 km/h,speed_limit,parsed_source_value,"[""maxspeed:70""]",19307,12675,12675,12655,20775,8100,18,2
+DE:274-80,DE:274-80,Zulässige Höchstgeschwindigkeit 80 km/h,speed_limit,parsed_source_value,"[""maxspeed:80""]",3582,2153,2153,2058,3710,1557,94,1
+DE:274-90,DE:274-90,Zulässige Höchstgeschwindigkeit 90 km/h,speed_limit,parsed_source_value,[],70,23,23,20,48,25,3,0
+DE:276,DE:276,Überholverbot für Kraftfahrzeuge aller Art,secondary,not_applicable,"[""no_overtaking""]",6911,4787,0,0,0,0,0,0
+DE:277,DE:277,"Überholverbot für Kraftfahrzeuge über 3,5 t",secondary,not_applicable,"[""no_overtaking:hgv""]",1126,836,0,0,0,0,0,0
+DE:278,DE:278,Ende der zulässigen Höchstgeschwindigkeit,speed_limit_end,missing_value,[],9769,5970,5970,5970,8720,2750,0,0
+DE:280,DE:280,Ende des Überholverbots für Kraftfahrzeuge aller Art,secondary,not_applicable,"[""no_overtaking:end""]",440,291,0,0,0,0,0,0
+DE:282,DE:282,Ende sämtlicher streckenbezogener Geschwindigkeitsbeschränkungen und Überholverbote,secondary,not_applicable,"[""no:end""]",1567,918,918,918,1686,768,0,0
+DE:310,DE:310,Ortstafel Vorderseite,settlement_boundary,not_applicable,[],13788,6318,6318,6318,8159,1841,0,0
+DE:311,DE:311,Ortstafel Rückseite,settlement_boundary,not_applicable,[],9312,4163,4163,4163,6338,2175,0,0
+DE:325.1,DE:325.1,Beginn eines verkehrsberuhigten Bereichs,secondary,not_applicable,[],10,6,0,0,0,0,0,0
+DE:325.2,DE:325.2,Ende eines verkehrsberuhigten Bereichs,secondary,not_applicable,[],3,1,0,0,0,0,0,0
+DE:330.1,DE:330.1,Autobahn,secondary,not_applicable,"[""motorway:start""]",1216,736,0,0,0,0,0,0
+DE:330.2,DE:330.2,Ende der Autobahn,secondary,not_applicable,"[""motorway:end""]",994,582,0,0,0,0,0,0
+DE:331.1,DE:331.1,Kraftfahrstraße,secondary,not_applicable,"[""trunk:start""]",6,4,0,0,0,0,0,0
+DE:331.2,DE:331.2,Ende der Kraftfahrstraße,secondary,not_applicable,"[""trunk:end""]",3,2,0,0,0,0,0,0
+DE:331.2[],DE:331.2,Ende der Kraftfahrstraße,secondary,annotation_unverified,"[""trunk:end""]",1,0,0,0,0,0,0,0
+DE:350-10,DE:350-10,Fußgängerüberweg – Aufstellung rechts,secondary,not_applicable,[],15175,10298,0,0,0,0,0,0
+DE:460-20,DE:460-20,Bedarfsumleitung – Vorankündigung rechts,secondary,not_applicable,[],1,1,0,0,0,0,0,0

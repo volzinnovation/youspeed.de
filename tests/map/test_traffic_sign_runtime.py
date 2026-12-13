@@ -97,7 +97,7 @@ class RuntimeTests(unittest.TestCase):
         rows=self.db.execute('''SELECT sign_code,numeric_value,pictogram_code,pictogram_path,model_classes_json
             FROM traffic_sign_runtime ORDER BY numeric_value''').fetchall()
         self.assertEqual(rows,[(f'DE:278-{speed}',speed,f'DE:278-{speed}',
-            f'tsr/sign-pictograms/png/de-278-{speed}.png','[]') for speed in speeds])
+            f'tsr/sign-pictograms/national/DE/png/de-278-{speed}.png','[]') for speed in speeds])
 
     def test_end_artwork_uses_only_complete_explicit_source_values(self):
         self.db.execute('DELETE FROM traffic_sign_inventory')

@@ -404,7 +404,7 @@ def materialize_osm_towns(db,graph,mapping,road_sha):
             ('osm-settlement','OpenStreetMap contributors','https://www.openstreetmap.org/copyright','https://download.geofabrik.de/europe/germany/baden-wuerttemberg.html',
              'ODbL-1.0','https://opendatacommons.org/licenses/odbl/1-0/',road_sha,None,total,
              min(r[0] for r in bounds),min(r[1] for r in bounds),max(r[0] for r in bounds),max(r[1] for r in bounds),'inventory_only',
-             'Existing source-backed directed OSM town stations materialized as optional runtime boundaries; MobiData duplicates suppressed and original OSM tables retained.'))
+             'Directed town boundaries derived from OSM settlement signs. Original OSM tables retained.'))
     return total
 
 
@@ -533,16 +533,56 @@ def install_schema(db):
             db.execute(statement)
 
 
-def build_road_context(db, meta, road_sha):
+def build_road_context(db, meta, road_sha, *, osm_towns=False):
     """Supply directed road context for lookahead where there is no sign feed."""
     install_schema(db)
     import_directions(db, meta)
+    if osm_towns:
+        from traffic_sign_inventory import SCHEMA
+        for statement in SCHEMA.split(';'):
+            if statement.strip():
+                db.execute(statement)
+        # A fresh OSM build must also recover stations suppressed by the old
+        # inventory's proximity filter. Use the shared German artwork directly.
+        artwork = json.loads((ROOT / 'shared/tsr/sign-pictograms/manifest.json').read_text())
+        mapping = {item['sign_code']: {'pictogram_key': item['sign_code'],
+                                       'pictogram_png_path': 'tsr/sign-pictograms/' + item['png_path']}
+                   for item in artwork['artworks'] if item['sign_code'] in ('DE:310', 'DE:311')}
+        return finish_directed_runtime(db, Graph(db), mapping, road_sha)
+
     report = {'format': 'youspeed.traffic-sign-runtime.v1', 'version': VERSION,
               'signs': 0, 'source_snapshots': {}, 'inventory_scope': 'road_context_only'}
     db.executemany('INSERT INTO traffic_sign_capability VALUES(?,?)', [
         ('version', VERSION), ('inventory_scope', 'road_context_only'),
         ('road_snapshot_sha256', road_sha), ('report_json', compact(report)),
     ])
+
+
+def finish_directed_runtime(db, graph, mapping, road_sha, *, inventory_signs=None):
+    """Emit intervals once all directed sources for this build are present."""
+    towns = materialize_osm_towns(db, graph, mapping, road_sha)
+    report = {
+        'format': 'youspeed.traffic-sign-runtime.v1', 'version': VERSION,
+        'signs': (inventory_signs or 0) + towns, 'osm_town_fallbacks': towns,
+        'rules': emit_intervals(db, graph),
+        'associations': dict(db.execute('SELECT status,count(*) FROM traffic_sign_association GROUP BY status ORDER BY status')),
+        'road_directions': db.execute('SELECT count(*) FROM traffic_sign_way_direction').fetchone()[0],
+        'known_lanes': db.execute('SELECT count(*) FROM traffic_sign_lane').fetchone()[0],
+        'unresolved_lane_rules': db.execute("SELECT count(*) FROM traffic_sign_way_rule WHERE lane_scope!='all'").fetchone()[0],
+        'continuation_rules': db.execute('SELECT count(*) FROM traffic_sign_rule_path').fetchone()[0],
+        'source_snapshots': dict(db.execute('SELECT source_id,snapshot_sha256 FROM traffic_sign_source')),
+    }
+    capabilities = {
+        'version': VERSION, 'interval_scope': 'directed_way_with_unbranched_continuation',
+        'lane_support': 'explicit_osm_directional', 'road_snapshot_sha256': road_sha or '',
+        'osm_town_fallback': 'materialized' if road_sha else 'unavailable',
+    }
+    if inventory_signs is not None:
+        report.update(mobidata_signs=inventory_signs, matcher='directed-lrp-path-v1', decoder='openlr-1.0.1')
+        capabilities['orientation_basis'] = 'openlr_point_orientation'
+    capabilities['report_json'] = compact(report)
+    db.executemany('INSERT INTO traffic_sign_capability VALUES(?,?)', capabilities.items())
+    return report
 
 
 def build_runtime(db,meta,audit_path=None):
@@ -597,18 +637,8 @@ def build_runtime(db,meta,audit_path=None):
                         min(1.0,row['openlr_confidence']/100) if association else None,compact(evidence)))
             if signs%10000==0:print(f'Processed {signs} inventory signs: {dict(counts)}',flush=True)
         db.row_factory=None
-        osm_towns=materialize_osm_towns(db,graph,mapping,road_sha)
-        source=dict(db.execute('SELECT source_id,snapshot_sha256 FROM traffic_sign_source'))
         suppress_inventory_rules(db, restricted_inventory_signs(db))
-        rules=emit_intervals(db,graph)
-        counts=dict(db.execute('SELECT status,count(*) FROM traffic_sign_association GROUP BY status'))
-        report={'format':'youspeed.traffic-sign-runtime.v1','version':VERSION,'signs':signs+osm_towns,'mobidata_signs':signs,'osm_town_fallbacks':osm_towns,'rules':rules,
-                'associations':dict(sorted(counts.items())),'road_directions':db.execute('SELECT count(*) FROM traffic_sign_way_direction').fetchone()[0],
-                'known_lanes':db.execute('SELECT count(*) FROM traffic_sign_lane').fetchone()[0],
-                'unresolved_lane_rules':db.execute("SELECT count(*) FROM traffic_sign_way_rule WHERE lane_scope!='all'").fetchone()[0],
-                'continuation_rules':db.execute('SELECT count(*) FROM traffic_sign_rule_path').fetchone()[0],
-                'matcher':'directed-lrp-path-v1','decoder':'openlr-1.0.1','source_snapshots':source}
-        db.executemany('INSERT INTO traffic_sign_capability VALUES(?,?)',[('version',VERSION),('report_json',compact(report)),('interval_scope','directed_way_with_unbranched_continuation'),('lane_support','explicit_osm_directional'),('orientation_basis','openlr_point_orientation'),('osm_town_fallback','materialized' if road_sha else 'unavailable'),('road_snapshot_sha256',road_sha or '')])
+        report = finish_directed_runtime(db, graph, mapping, road_sha, inventory_signs=signs)
         db.execute('RELEASE traffic_sign_runtime_build')
         return report
     except BaseException:

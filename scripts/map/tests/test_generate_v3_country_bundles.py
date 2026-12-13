@@ -18,6 +18,7 @@ def _load_module(module_path: Path, module_name: str):
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO_ROOT / "scripts" / "map"))
 MODULE = _load_module(
     REPO_ROOT / "scripts" / "map" / "generate_v3_country_bundles.py",
     "generate_v3_country_bundles",
@@ -44,6 +45,8 @@ class GenerateV3CountryBundlesPlanTests(unittest.TestCase):
         build = next(c for c in commands if any(x.endswith("build_spatialite_v3.py") for x in c))
         package = next(c for c in commands if any(x.endswith("publish_v3_bundle.py") for x in c))
         self.assertIn("--build-settlement-context", build)
+        self.assertIn("--build-osm-town-runtime", build)
+        self.assertNotIn("--traffic-sign-geojson", build)
         self.assertEqual(build[build.index("--country-code") + 1], "DE")
         self.assertEqual(package[package.index("--bundle-dir-name") + 1], "2026-09-14-settlement-pilot")
         self.assertNotIn("--github-release-tag", package)

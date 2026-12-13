@@ -14,6 +14,7 @@ from packed_runtime import digest, require
 from plan_packed_releases import pin_artifact
 from publish_packed_release import release_info
 from rebuild_release_bundle import verify_package, write_json
+from traffic_sign_inventory import check_bw_sign_sources
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -95,10 +96,6 @@ def rebuild(target, version, source_commit, repo, checkpoint=None):
     files = sorted(source_dir.iterdir())
     if pbf_uploads == [pbf]:
         files.append(pbf)
-    sign_source = None
-    if target == 'baden-wuerttemberg':
-        sign_source = Path('mapdata/raw/mobidata-bw-signs.geojson')
-        files.append(sign_source)
     if checkpoint is not None:
         checkpoint.mkdir(parents=True, exist_ok=False)
         for path in files:
@@ -111,15 +108,16 @@ def rebuild(target, version, source_commit, repo, checkpoint=None):
         return
     database = Path('mapdata/dist-v3') / target / 'speeds_v3.sqlite'
     stage_and_pack(target, version, source_commit, repo, files, manifest_path, pbf_uploads,
-                   pbf, database, sign_source, pbf_assets if prefetched else [])
+                   pbf, database, prefetched_assets=pbf_assets if prefetched else [])
 
 
 def stage_and_pack(target, version, source_commit, repo, files, manifest_path, pbf_uploads,
-                   pbf, database, sign_source=None, prefetched_assets=()):
+                   pbf, database, prefetched_assets=()):
     import build_packed_release
 
     source_dir = manifest_path.parent
     manifest = json.loads(manifest_path.read_text())
+    check_bw_sign_sources(target, source=manifest.get('source'))
     report_dir = Path('mapdata/reports/full-refresh') / target
     report_dir.mkdir(parents=True, exist_ok=True)
     source_tag = f'{target}-lookahead-source-{version}'
@@ -146,8 +144,6 @@ def stage_and_pack(target, version, source_commit, repo, files, manifest_path, p
                  'pbf_assets': pbf_assets, 'database_assets': database_assets,
                  'extras': extras, 'release_tag': f'{label}-packed-v1-{version}',
                  'bundle_version': f'{version}-packed-v1', 'manifest_file': f'{target}_manifest.json'}
-        if sign_source:
-            entry['sign_source_assets'] = [assets[sign_source.name]]
         plan['bundles'].append(entry)
     write_json(report_dir / 'pinned-sources.json', plan)
     for entry in plan['bundles']:
@@ -158,7 +154,7 @@ def stage_and_pack(target, version, source_commit, repo, files, manifest_path, p
         for asset in extras.values():
             (work / asset['name']).hardlink_to(source_dir / asset['name'])
         reserve_draft(repo, entry['release_tag'], source_commit)
-        build_packed_release.build_one(plan, entry, workspace, prefer_local_bw=False, local_pbf=pbf)
+        build_packed_release.build_one(plan, entry, workspace, local_pbf=pbf)
         subprocess.run([sys.executable, 'scripts/map/publish_packed_release.py', '--result',
                         workspace / label / 'result.json', '--repo', repo, '--source-commit', source_commit], check=True)
         for name in ('result.json', 'github-verified.json'):

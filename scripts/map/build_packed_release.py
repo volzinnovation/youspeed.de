@@ -22,6 +22,7 @@ from pack_sign_nodes import pack as pack_nodes
 from packed_runtime import Reader, build_context, build_geometry, digest, release_dependencies, require, zstd_library
 from plan_packed_releases import download_asset
 from publish_v3_bundle import _split_file_to_parts
+from traffic_sign_inventory import check_bw_sign_sources
 import approved_sign_groups
 import vehicle_speed_signs
 
@@ -121,9 +122,9 @@ def write_json(path, value):
     Path(path).write_text(json.dumps(value,indent=2,sort_keys=True)+'\n')
 
 
-def cache_identity(plan, entry, source_manifest, source_override, builder_files, encoder_version, approved_revision=None):
+def cache_identity(plan, entry, source_manifest, builder_files, encoder_version, approved_revision=None):
     recipe = {'version':1,'repo':plan['repo'],'plan_version':plan.get('version'),
-              'entry':entry,'source_manifest':source_manifest,'local_full_bw_upgrade':source_override,
+              'entry':entry,'source_manifest':source_manifest,
               'context_codec':2,'transport':{'context':'none','roads':'gzip','nodes':'gzip'},
               'zstd_encoder_version':encoder_version,'zlib_encoder_version':zlib.ZLIB_RUNTIME_VERSION,
               'builder_files_sha256':builder_files}
@@ -219,9 +220,11 @@ def verify_logical_tables(original, context_path, geometry_path, generation=None
                 'every_original_geometry_text_exact':True,'geometry_rows':count,'tables':tables}
 
 
-def build_one(plan, entry, workspace, *, prefer_local_bw=True, retain_work=False, approval_database=None,
+def build_one(plan, entry, workspace, *, retain_work=False, approval_database=None,
               local_pbf=None):
     started=time.monotonic();repo=plan['repo'];tag=entry['release_tag'];region=entry['region']
+    source_manifest = entry.get('source_manifest_document') or json.loads(Path(entry['source_manifest']).read_text())
+    check_bw_sign_sources(region, source=source_manifest.get('source'))
     approvals = None
     if approval_database is not None:
         approvals = approved_sign_groups.read_approved(approval_database, region)
@@ -231,23 +234,15 @@ def build_one(plan, entry, workspace, *, prefer_local_bw=True, retain_work=False
     target=Path(workspace)/entry['source_release_tag'];work=target/'work';output=target/'bundle'
     work.mkdir(parents=True,exist_ok=True);output.mkdir(exist_ok=True)
     final=target/'result.json'
-    old_manifest=entry.get('source_manifest_document') or json.loads(Path(entry['source_manifest']).read_text())
-    source_manifest=old_manifest
     builder_files={'scripts/map/'+name:digest(Path(__file__).parent/name) for name in
                    ['build_packed_release.py','packed_runtime.py','extract_packed_sign_nodes.py','pack_sign_nodes.py','publish_v3_bundle.py',
-                    'approved_sign_groups.py','vehicle_speed_signs.py']}
-    source_override=False
-    local_root=Path('mapdata/bundles/v3/baden-wuerttemberg/2026-10-23-v1.5-journal-conditional')
-    if prefer_local_bw and region=='baden-wuerttemberg' and (local_root/'baden-wuerttemberg_speeds.sqlite.gz').exists():
-        source_manifest=json.loads((local_root/'baden-wuerttemberg_manifest.json').read_text())
-        source_override=True
+                    'approved_sign_groups.py','vehicle_speed_signs.py','traffic_sign_inventory.py']}
     approval_revision = approved_sign_groups.revision(approvals) if approvals is not None else None
     if approvals is not None:
-        for name in ('audit_city_context.py', 'traffic_sign_inventory.py'):
-            builder_files['scripts/map/'+name] = digest(Path(__file__).parent/name)
+        builder_files['scripts/map/audit_city_context.py'] = digest(Path(__file__).parent/'audit_city_context.py')
         for path in (approved_sign_groups.RUNTIME_SCHEMA, approved_sign_groups.ARTWORK_MANIFEST):
             builder_files[path.relative_to(approved_sign_groups.ROOT).as_posix()] = digest(path)
-    identity=cache_identity(plan,entry,source_manifest,source_override,builder_files,
+    identity=cache_identity(plan,entry,source_manifest,builder_files,
                             zstd_library().ZSTD_versionString().decode('ascii'), approval_revision)
     if final.exists():return cached_result(final,output,identity,entry)
     # Incomplete artifacts are not recipe-bound evidence. Refuse their reuse
@@ -264,13 +259,11 @@ def build_one(plan, entry, workspace, *, prefer_local_bw=True, retain_work=False
         # A staged exact image is verified by materialize below; do not fetch
         # its large compressed source again merely to resume verification.
         paths=[]
-    elif source_override:
-        paths=[local_root/'baden-wuerttemberg_speeds.sqlite.gz']
-        require(digest(paths[0])==source_manifest['db']['sha256'],'Local full-BW source differs from manifest')
     else:
         paths=[download_asset(repo,a,work/a['name']) for a in entry['database_assets']]
     source=materialize(paths,source_manifest['db'],work/'source.sqlite')
     with closing(sqlite3.connect(source.resolve().as_uri() + '?mode=ro', uri=True)) as original:
+        check_bw_sign_sources(region, db=original)
         import_approvals = approvals is not None and (bool(approvals) or approved_sign_groups.already_imported(original))
         restricted = vehicle_speed_signs.restricted_inventory_signs(original) if original.execute(
             "SELECT 1 FROM sqlite_schema WHERE name='traffic_sign_way_rule'").fetchone() else {}
@@ -287,6 +280,10 @@ def build_one(plan, entry, workspace, *, prefer_local_bw=True, retain_work=False
             staged.replace(reviewed_source)
         source = reviewed_source
     source_sha=digest(source)
+    # Inspector revisions change the verified local copy after materialization.
+    # The catalog distinguishes that BW derivative from a byte-identical input.
+    reviewed_bw = (region == approved_sign_groups.LIVE_BUNDLE and import_approvals
+                   and source_sha != source_manifest['db'].get('uncompressed_sha256', source_manifest['db']['sha256']))
     prefix=f'{region}_{entry["bundle_version"]}'
     geometry=output/(prefix+'.ways.yspg');context=output/(prefix+'.context.yspc');nodes=output/(prefix+'.nodes.yspn')
     original=sqlite3.connect('file:'+str(source.resolve())+'?mode=ro&immutable=1',uri=True)
@@ -302,8 +299,6 @@ def build_one(plan, entry, workspace, *, prefer_local_bw=True, retain_work=False
     print('SIGN NODES',region,flush=True)
     if local_pbf is not None:
         pbf = local_pbf
-    elif source_override:
-        pbf=Path('mapdata/raw/baden-wuerttemberg-260913.osm.pbf')
     else:
         pbf_paths=[download_asset(repo,a,work/a['name']) for a in entry['pbf_assets']]
         if len(pbf_paths)==1:
@@ -354,7 +349,7 @@ def build_one(plan, entry, workspace, *, prefer_local_bw=True, retain_work=False
     manifest['source']['approved_sign_groups']=approval_index
     manifest['source']['packed_storage']={'version':1,'original_sqlite_sha256':source_sha,
         'original_bundle_version':source_manifest['bundle_version'],'previous_release':entry['source_release_url'],
-        'local_full_bw_upgrade':source_override,'query_semantics':'Original SQL tables/indexes preserved; way_geom exact text supplied from immutable geometry pack.',
+        'local_full_bw_upgrade':reviewed_bw,'query_semantics':'Original SQL tables/indexes preserved; way_geom exact text supplied from immutable geometry pack.',
         'generic_sign_nodes':source_nodes,'context_codec':'zstd-15-independent-256KiB-frames',
         'builder_files_sha256':builder_files,
         'build_cache_identity':identity,
@@ -366,7 +361,7 @@ def build_one(plan, entry, workspace, *, prefer_local_bw=True, retain_work=False
     downloaded=sum(item['bytes'] for item in [manifest['db'],manifest['packed_base']['roads'],manifest['packed_base']['nodes']])
     result={'format':'youspeed.v4.release-comparison','schema_version':1,'region':region,'release_tag':tag,
         'bundle_version':entry['bundle_version'],'source_release_tag':entry['source_release_tag'],
-        'source_bundle_version':source_manifest['bundle_version'],'local_source_upgrade':source_override,
+        'source_bundle_version':source_manifest['bundle_version'],'local_source_upgrade':reviewed_bw,
         'source_sqlite_sha256':source_sha,'source_installed_bytes':source.stat().st_size,
         'builder_files_sha256':builder_files,
         'build_cache_identity':identity,
@@ -403,7 +398,9 @@ def build_one(plan, entry, workspace, *, prefer_local_bw=True, retain_work=False
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--plan',type=Path,required=True);parser.add_argument('--workspace',type=Path,required=True)
-    parser.add_argument('--target',default='all');parser.add_argument('--published-source-only',action='store_true')
+    parser.add_argument('--target',default='all')
+    # Compatibility with older callers. All builds now use the pinned input.
+    parser.add_argument('--published-source-only', action='store_true', help=argparse.SUPPRESS)
     parser.add_argument('--retain-work',action='store_true')
     parser.add_argument('--approved-sign-groups', type=Path,
                         default=os.environ.get('YOUSPEED_SIGN_GROUP_APPROVALS') or None,
@@ -412,7 +409,7 @@ def main():
     entries=[x for x in plan['bundles'] if args.target=='all' or x['source_release_tag'] in args.target.split(',')]
     require(entries,'No requested bundles in pinned plan')
     entries.sort(key=lambda x:sum(a['size'] for a in x['database_assets']),reverse=True)
-    for entry in entries:build_one(plan,entry,args.workspace,prefer_local_bw=not args.published_source_only,retain_work=args.retain_work,approval_database=args.approved_sign_groups)
+    for entry in entries:build_one(plan,entry,args.workspace,retain_work=args.retain_work,approval_database=args.approved_sign_groups)
 
 
 if __name__=='__main__':main()
