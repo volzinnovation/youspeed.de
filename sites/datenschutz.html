@@ -34,7 +34,7 @@
   </head>
   <body class="legal-page">
     <main class="legal-shell">
-<!-- app-store-banner:start --><aside class="app-store-banner" aria-label="YouSpeed App"><a class="app-banner-icon" href="./" aria-label="YouSpeed"><img src="./assets/icons/app-icon-mark-192.png" alt="YouSpeed" width="40" height="40" /></a><div><strong>YouSpeed · Assistenzsystem für jedes Auto</strong><p>Schilderkennung, Tempohinweise und Dashcam auf deinem Smartphone.</p></div><a class="btn store-btn store-btn-google" href="https://play.google.com/store/apps/details?id=de.youspeed.android" target="_blank" rel="noreferrer"><span><small>Android</small>Google Play</span></a><a class="btn store-btn store-btn-apple" href="https://apps.apple.com/de/app/youspeed-de/id6787469256" target="_blank" rel="noreferrer"><span><small>iPhone</small>App Store</span></a></aside><!-- app-store-banner:end -->
+<!-- app-store-banner:start --><aside class="app-store-banner" aria-label="YouSpeed App"><a class="app-banner-icon" href="./" aria-label="YouSpeed"><img src="./assets/icons/app-icon-mark-192.png" alt="YouSpeed" width="40" height="40" /></a><div><strong>YouSpeed · Assistenzsystem für jedes Auto</strong><p>Schilderkennung, Fahrtenbuch und Dashcam</p></div><a class="btn store-btn store-btn-google" href="https://play.google.com/store/apps/details?id=de.youspeed.android" target="_blank" rel="noreferrer"><span><small>Android</small>Google Play</span></a><a class="btn store-btn store-btn-apple" href="https://apps.apple.com/de/app/youspeed-de/id6787469256" target="_blank" rel="noreferrer"><span><small>iPhone</small>App Store</span></a></aside><!-- app-store-banner:end -->
       <a class="legal-back" href="./">&larr; Zur App</a>
 
       <article class="legal-card">
@@ -87,8 +87,8 @@
         <h2>Welche Daten verarbeitet werden</h2>
         <p>
           YouSpeed ist ohne Nutzerkonto nutzbar. Es werden keine Werbe-,
-          Analyse- oder Tracking-SDKs eingesetzt und keine personenbezogenen
-          Bewegungs- oder Werbeprofile erstellt.
+          Analyse- oder Tracking-SDKs eingesetzt. Die App verwendet deine
+          Fahrtdaten nicht für Werbung oder Werbeprofile.
         </p>
         <ul>
           <li>
@@ -106,7 +106,7 @@
             Die Erkennung läuft auf dem Gerät und ist standardmäßig ausgeschaltet.
           </li>
           <li>
-            Einstellungen, lokale Beobachtungen, Offline-Daten, Videos,
+            Einstellungen, das optionale Fahrtenbuch, lokale Beobachtungen, Offline-Daten, Videos,
             Fotos und Diagnoseprotokolle werden auf dem Gerät gespeichert.
             Debug-Protokollierung ist standardmäßig eingeschaltet und kann in
             den Einstellungen ausgeschaltet werden.
@@ -128,6 +128,25 @@
           Standortfreigabe kann YouSpeed wesentliche Fahrtfunktionen nicht oder
           nur eingeschränkt bereitstellen. Die laufende Positionsauswertung
           erfolgt im regulären Betrieb auf dem Gerät.
+        </p>
+
+        <h2>Privates Fahrtenbuch</h2>
+        <p>
+          Wenn du das Fahrtenbuch aktivierst, speichert YouSpeed künftige
+          Fahrten mit GPS-Strecke, Zeitstempeln, Start und Ziel, Distanz
+          und Verkehrszeichenprotokollen auf deinem Gerät. Den Kilometerstand
+          kannst du freiwillig ergänzen. Das Fahrtenbuch funktioniert
+          unabhängig von der Dashcam. In den Einstellungen kannst du die
+          Aufzeichnung ausschalten. Bereits gespeicherte Fahrten bleiben
+          erhalten, bis du sie löschst.
+        </p>
+        <p>
+          Unter „Fahrten“ kannst du einzelne Einträge löschen oder bewusst
+          teilen. Ein exportiertes Archiv kann genaue Standort- und Zeitdaten
+          enthalten. Wenn du „Track im Inspector speichern“ wählst, wird die
+          GPS-Strecke mit Zeitstempeln als GPX-Datei in dein privates
+          Inspector-Konto übertragen. Das Löschen einer Fahrt auf dem Gerät
+          entfernt keine bereits geteilten Kopien.
         </p>
 
         <h2>Mikrofon und lokale Beobachtungen</h2>
@@ -153,9 +172,8 @@
           Erkennungsfunktionen verwendet. Dashcam-Videos bleiben zunächst in
           der lokalen Videobibliothek und können wiedergegeben, geteilt oder
           gelöscht werden. Die Videoaufnahme läuft nicht dauerhaft im
-          Hintergrund. Die separate Fotoaufnahme kann auch ohne Videoaufnahme
-          laufen; der Fotoaufnahme-Schalter ist in der Aufnahmekonfiguration
-          standardmäßig eingeschaltet. Du kannst ihn vor der Fahrt ausschalten.
+          Hintergrund. Die Fotoaufnahme lässt sich unabhängig von der
+          Videoaufnahme ein- und ausschalten.
         </p>
         <p>
           Fotos und zugehörige Metadaten können genaue GPS-Koordinaten,
@@ -165,6 +183,20 @@
           Debug-Protokollierung können auf iPhone zusätzlich Diagnosebilder
           gespeichert werden. Teile nur Aufnahmen und Exporte, deren Inhalt
           du geprüft hast.
+        </p>
+
+        <h2>Optionale Beiträge zur Verkehrszeichendatenbank</h2>
+        <p>
+          Mit deiner gesonderten Zustimmung sendet YouSpeed erkannte
+          Zeichenklassen, Modellbewertungen, Beobachtungszeit und GPS-Position
+          mit einer zufälligen Installations-ID an die private
+          YouSpeed-Zeichendatenbank. Ein täglicher Sammelplan wählt
+          Bildausschnitte von Schildern für den automatischen Upload aus.
+          Negativbeispiele werden immer ausgewählt. Die Übertragung kann
+          auch über mobile Daten erfolgen. Offline können die Bildausschnitte
+          bis zu sieben Tage auf dem Gerät bleiben. Du kannst die Zustimmung
+          in den Einstellungen widerrufen und die Löschung der Beiträge
+          anfordern. Die Erkennung funktioniert auch ohne diese Freigabe.
         </p>
 
         <h2>Optionale Panoramax-Verbindung und Uploads</h2>
@@ -180,8 +212,8 @@
           <a href="https://panoramax.openstreetmap.fr" target="_blank" rel="noopener noreferrer">panoramax.openstreetmap.fr</a>.
           YouSpeed speichert die benötigten Zugangstokens getrennt vom
           Aufnahmebestand im iOS-Schlüsselbund beziehungsweise mit Schutz
-          durch den Android Keystore. Uploads starten erst nach deiner ausdrücklichen Auswahl und
-          Bestätigung; es gibt keine automatischen Foto-Uploads.
+          durch den Android Keystore. Panoramax-Uploads starten erst nach
+          deiner ausdrücklichen Auswahl und Bestätigung.
         </p>
         <p>
           Bei einem Upload erhält die ausgewählte Panoramax-Instanz die Fotos
@@ -285,7 +317,7 @@
           <a href="mailto:studios@moonshots.gmbh">studios@moonshots.gmbh</a>.
         </p>
 
-        <p class="legal-meta">Stand: 02.10.2026 · App-Version 1.3</p>
+        <p class="legal-meta">Stand 13.12.2026 · App-Version 1.5</p>
       </article>
     </main>
   </body>

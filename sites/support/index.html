@@ -25,11 +25,11 @@
     </nav>
 
     <main class="support-page">
-<!-- app-store-banner:start --><aside class="app-store-banner" aria-label="YouSpeed App"><a class="app-banner-icon" href="../" aria-label="YouSpeed"><img src="../assets/icons/app-icon-mark-192.png" alt="YouSpeed" width="40" height="40" /></a><div><strong>YouSpeed · Assistenzsystem für jedes Auto</strong><p>Schilderkennung, Tempohinweise und Dashcam auf deinem Smartphone.</p></div><a class="btn store-btn store-btn-google" href="https://play.google.com/store/apps/details?id=de.youspeed.android" target="_blank" rel="noreferrer"><span><small>Android</small>Google Play</span></a><a class="btn store-btn store-btn-apple" href="https://apps.apple.com/de/app/youspeed-de/id6787469256" target="_blank" rel="noreferrer"><span><small>iPhone</small>App Store</span></a></aside><!-- app-store-banner:end -->
+<!-- app-store-banner:start --><aside class="app-store-banner" aria-label="YouSpeed App"><a class="app-banner-icon" href="../" aria-label="YouSpeed"><img src="../assets/icons/app-icon-mark-192.png" alt="YouSpeed" width="40" height="40" /></a><div><strong>YouSpeed · Assistenzsystem für jedes Auto</strong><p>Schilderkennung, Fahrtenbuch und Dashcam</p></div><a class="btn store-btn store-btn-google" href="https://play.google.com/store/apps/details?id=de.youspeed.android" target="_blank" rel="noreferrer"><span><small>Android</small>Google Play</span></a><a class="btn store-btn store-btn-apple" href="https://apps.apple.com/de/app/youspeed-de/id6787469256" target="_blank" rel="noreferrer"><span><small>iPhone</small>App Store</span></a></aside><!-- app-store-banner:end -->
       <header class="support-hero">
         <div class="container support-hero-inner">
           <div>
-          <p class="eyebrow">Support · App-Version 1.4</p>
+            <p class="eyebrow">Support · App-Version 1.5</p>
             <h1>Wir helfen dir weiter.</h1>
             <p>Antworten zur App, zu Berechtigungen und zum Offline-Betrieb – oder direkter Kontakt mit unserem Team.</p>
             <div class="hero-actions">
@@ -37,7 +37,7 @@
               <a class="btn btn-secondary" href="#haeufige-fragen">Häufige Fragen</a>
             </div>
           </div>
-          <img class="support-hero-shot" src="../assets/screenshots/warn-level-0-no-violation.png" alt="YouSpeed zeigt das aktuelle Tempolimit und die Geschwindigkeit" width="1179" height="2556" />
+          <img class="support-hero-shot" src="../assets/release-1.5/de/hero.webp" alt="YouSpeed mit Dashcam-Vorschau und bevorstehendem Tempolimit in der Demo" width="660" height="1434" />
         </div>
       </header>
 
@@ -74,35 +74,55 @@
         <div class="section-header section-header-left">
           <p class="eyebrow">Häufige Fragen</p>
           <h2>Schnelle Hilfe</h2>
+          <p class="download-hint">YouSpeed 1.5 ist im App Store und bei Google Play verfügbar. Auf der Startseite findest du <a href="../#launch">Screenshots von Fahrtenbuch und Dashcam</a>.</p>
         </div>
         <div class="support-faq">
           <details open>
+            <summary>Wie aktiviere ich das Fahrtenbuch?</summary>
+            <p>Schalte beim Einrichten der App oder unter „Einstellungen“ → „Fahrtenbuch“ die automatische Aufzeichnung ein. Sie ist standardmäßig aus. Solange das Symbol „Fahrten“ durchgestrichen ist, speichert YouSpeed keine neuen Fahrten im Fahrtenbuch.</p>
+            <p>Das Fahrtenbuch funktioniert auch ohne Dashcam. Deine GPS-Strecken und die Protokolle erkannter Verkehrszeichen bleiben auf deinem Gerät, bis du sie teilst.</p>
+          </details>
+          <details>
+            <summary>Wo sehe ich meine Fahrten und wie ergänze ich den Kilometerstand?</summary>
+            <p>Tippe im Stand auf „Fahrten“ neben den Einstellungen. Die Tabelle zeigt Datum, Uhrzeit, Start, Ziel und die zurückgelegte Strecke. Tippe auf eine Zeile, um den Kilometerstand am Ende der Fahrt einmalig einzutragen. Über die Symbole in der Zeile kannst du die Fahrt teilen oder löschen.</p>
+          </details>
+          <details>
+            <summary>Warum fehlt eine Fahrt im Fahrtenbuch?</summary>
+            <p>Prüfe, ob die Aufzeichnung aktiviert ist. Liegen der erste und der letzte nutzbare GPS-Punkt weniger als 100 Meter Luftlinie auseinander, verwirft die App den Eintrag. Das kann auch eine längere Rundfahrt zum selben Ausgangspunkt betreffen. Separat aufgenommene Videos und Fotos bleiben erhalten.</p>
+          </details>
+          <details>
+            <summary>Wie nehme ich ein Dashcam-Video auf?</summary>
+            <p>Tippe im Stand auf den roten Kreis unten links auf dem Fahrbildschirm und erlaube den Kamerazugriff. Zum Stoppen und Speichern tippst du im Stand auf das rote Quadrat. Die Dashcam läuft nicht dauerhaft im Hintergrund. Schilderkennung und Fotoaufnahme haben eigene Schalter.</p>
+            <p>Öffne nach dem Speichern in der Galerie den Bereich „Videos“. Dort kannst du Aufnahmen ansehen, teilen oder löschen. Ein Video ist auf 5 GB begrenzt. Überschreitet die lokale Videobibliothek 10 GB, entfernt YouSpeed die ältesten Aufnahmen zuerst.</p>
+          </details>
+          <details>
+            <summary>Warum zeigt YouSpeed schon ein niedrigeres Tempolimit an?</summary>
+            <p>Wenn die Offline-Karte die nötigen Daten enthält, zeigt YouSpeed das nächste niedrigere Tempolimit vorab. So kannst du frühzeitig Tempo herausnehmen. Maßgeblich sind die Schilder an der Straße und die Verkehrsregeln.</p>
+          </details>
+          <details>
+            <summary>Was bedeutet ein grauer Rand um das Tempolimit?</summary>
+            <p>Ein grauer Rand bedeutet, dass das Limit nach Einschätzung der App gerade nicht gilt. Das siehst du zum Beispiel tagsüber bei einem Nachtlimit. YouSpeed liest Zusatzschilder per Texterkennung (OCR) direkt auf dem Gerät und berücksichtigt unter anderem Uhrzeiten und Wochentage. Du kannst dir den Text auch vorlesen lassen. Die Erkennung kann Fehler machen.</p>
+          </details>
+          <details>
             <summary>Warum benötigt YouSpeed meinen Standort?</summary>
             <p>Die App nutzt deinen Standort während der Verwendung, um aktuelle Geschwindigkeit und das passende Tempolimit aus den lokal gespeicherten Kartendaten zu bestimmen. YouSpeed verkauft keine Standortdaten und verwendet kein Werbetracking.</p>
           </details>
           <details>
             <summary>Funktioniert YouSpeed ohne Internet?</summary>
-            <p>Ja. Heruntergeladene Karten, lokale Dashcam-Videos und die unterstützte Kamera-Erkennung funktionieren ohne laufende Internetverbindung. Downloads, Kartenaktualisierungen, Panoramax-Anmeldung und ausdrücklich gestartete Foto-Uploads benötigen Internet.</p>
-          </details>
-          <details>
-            <summary>Was erkennt die OCR in Version 1.4?</summary>
-            <p>YouSpeed liest Text auf Zusatzschildern unter unterstützten Tempolimit- und Verkehrszeichen direkt auf dem Gerät, etwa Uhrzeiten oder Wochentage. Der Text wird beim erkannten Schild angezeigt und kann bei aktivierter Sprachausgabe vorgelesen werden. Bedingungen werden nicht automatisch ausgewertet. Die Erkennung kann Fehler enthalten; Verkehrszeichen und Verkehrsregeln bleiben maßgeblich.</p>
+            <p>Ja. Heruntergeladene Karten, Fahrtenbuch, Dashcam und die unterstützte Kamera-Erkennung funktionieren offline. Für Downloads, Kartenaktualisierungen, die Panoramax-Anmeldung und Uploads brauchst du Internet.</p>
           </details>
           <details>
             <summary>Warum fragt die App nach Mikrofon und Spracherkennung?</summary>
             <p>Diese Berechtigungen dienen optionalen lokalen Tempolimit-Korrekturen und kurzen Sprachbefehlen zum Verwerfen einer Kamera-Erkennung. Doppeltippe auf das große Verkehrsschild und sprich die korrekte Zahl in einer unterstützten Sprache. Die Erfassung wird lokal gespeichert und kann angesehen, exportiert oder gelöscht werden.</p>
           </details>
           <details>
-            <summary>Wie verwende ich die Dashcam?</summary>
-            <p>Richte das Telefon sicher ein, solange du stehst. Starte und stoppe die Aufnahme über den Recorder auf dem Fahrbildschirm. Der Timer zeigt die Sitzung. Video, Zeichenerkennung und Fotoaufnahme haben eigene Schalter. Lokale Videos kannst du nach dem Stoppen in der Videobibliothek ansehen, teilen oder löschen. Die App ist keine dauerhaft im Hintergrund laufende Dashcam.</p>
-          </details>
-          <details>
             <summary>Welche Länder und Verkehrszeichen werden unterstützt?</summary>
             <p>Offline-Karten und länderspezifische Warnhinweise umfassen unter anderem Deutschland, Frankreich, die Schweiz, Belgien und die Niederlande. Die Kamera-Modelle enthalten insgesamt Hunderte länderspezifischer Schildklassen; das bedeutet keine garantierte Erkennung jedes Schildes. Verfügbarkeit und Anzeige hängen vom Land, dem Modell und deinem Gerät ab. Bußgeldhinweise sind Beispiele auf Basis der angezeigten Geschwindigkeit. Sie ersetzen keine amtliche Messung oder Entscheidung.</p>
           </details>
           <details>
-            <summary>Werden meine Fotos automatisch hochgeladen?</summary>
-            <p>Nein. Bei aktivierter Fotoaufnahme können während der Fahrt automatisch geolokalisierte Fotos entstehen. Sie bleiben zunächst auf dem Gerät. Halte an, prüfe und wähle Fotos aus und bestätige einen Upload nach Verbindung deines Panoramax-Kontos. Panoramax erhält dabei Fotos einschließlich Standort und Aufnahmedaten. Lokales Löschen oder Trennen des Kontos löscht keine bereits hochgeladenen Bilder beim Anbieter.</p>
+            <summary>Welche Fotos werden hochgeladen?</summary>
+            <p>Bei aktiver Fotoaufnahme entstehen unterwegs automatisch Straßenfotos. Für Panoramax prüfst du sie im Stand, wählst Bilder aus und bestätigst den Upload mit deinem verbundenen Konto. Panoramax erhält dabei Fotos samt Standort und Aufnahmedaten. Lokales Löschen oder Trennen des Kontos löscht keine Bilder beim Anbieter.</p>
+            <p>Wenn du dem Teilen erkannter Verkehrszeichen separat zugestimmt hast, sendet YouSpeed automatisch Beobachtungsdaten und ausgewählte Bildausschnitte an die private Zeichendatenbank. Das kannst du in den Einstellungen abschalten.</p>
           </details>
           <details>
             <summary>Das Tempolimit oder die Position stimmt nicht.</summary>
@@ -110,20 +130,44 @@
           </details>
           <details>
             <summary>Wie aktualisiere ich die Kartendaten?</summary>
-            <p>Öffne die Einstellungen und den Data Manager. Wähle eine Region auf der Karte oder in der Liste, prüfe Datum und Downloadgröße und starte den Download oder die Aktualisierung. Verwende möglichst WLAN. Bereits installierte Karten bleiben offline nutzbar.</p>
+            <p>Öffne in den Einstellungen den Datenmanager. Wähle eine Region auf der Karte oder in der Liste, prüfe Datum und Downloadgröße und starte den Download oder die Aktualisierung. Während YouSpeed das kompakte Kartenpaket prüft, siehst du die geschätzte Restzeit. Bereits installierte Karten bleiben offline nutzbar.</p>
           </details>
           <details>
             <summary>Wie kann ich gespeicherte Daten löschen?</summary>
-            <p>Entferne heruntergeladene Karten im Data Manager und Aufnahmen in der Video- oder Fotobibliothek. Lokale Korrekturen und Diagnoseprotokolle haben eigene Verwaltungsfunktionen. Debug-Protokollierung ist standardmäßig an und kann in den Einstellungen ausgeschaltet werden; bestehende Protokolle werden dadurch nicht gelöscht. Bei mehr als 100 MB gespeicherter Protokolle fragt die App beim Start nach Bereinigung.</p>
+            <p>Einzelne Fahrten löschst du unter „Fahrten“, Karten im Datenmanager und Aufnahmen in der Galerie. Lokale Korrekturen und Diagnoseprotokolle haben eigene Verwaltungsfunktionen. Die Debug-Protokollierung ist standardmäßig an. Wenn du sie in den Einstellungen ausschaltest, bleiben bestehende Protokolle erhalten. Bei mehr als 100 MB gespeicherter Protokolle fragt die App beim Start nach Bereinigung.</p>
           </details>
         </div>
       </section>
 
       <section class="section section-contrast">
-        <div class="container support-english">
+        <div class="container support-english" lang="en">
           <p class="eyebrow">English support</p>
           <h2>Need help with YouSpeed?</h2>
-          <p>Email <a href="mailto:studios@moonshots.gmbh?subject=YouSpeed%20Support">studios@moonshots.gmbh</a> with your device model, OS version, and a short description of the issue. YouSpeed 1.4 is available on the App Store and Google Play. It adds supplementary-sign OCR, clearer recording controls, manual street photos and improved photo selection and Panoramax uploads. OCR displays text beneath supported signs and can read it aloud; it does not automatically evaluate conditions. Offline maps and country advisories include Germany, France, Switzerland, Belgium and the Netherlands. Camera, microphone and local speech recognition support optional features. Uploading photos shares their GPS and capture metadata with your connected Panoramax service. Follow the signs on the road and set up the app while parked.</p>
+          <p>YouSpeed 1.5 is available on the App Store and Google Play. <a href="../en/#launch">See the trip journal and dashcam screenshots.</a></p>
+          <div class="support-faq">
+            <details>
+              <summary>How do I keep a private trip journal?</summary>
+              <p>Turn on automatic trip recording during setup or under Settings → Trip journal. It’s off by default. YouSpeed saves GPS routes and traffic sign logs on your device independently of the dashcam.</p>
+              <p>While parked, open Trips next to Settings to see dates, times, starting points, destinations and distances. Tap a row to add the final odometer reading once. Use the icons in that row to share or delete the trip.</p>
+            </details>
+            <details>
+              <summary>Why is a trip missing?</summary>
+              <p>Check that trip recording is enabled. If the first and last usable GPS points are less than 100 metres apart in a straight line, the app discards the entry. This can include a longer round trip back to the same place. Separate photos and videos are kept.</p>
+            </details>
+            <details>
+              <summary>How do I record and find dashcam videos?</summary>
+              <p>While parked, tap the red circle at the bottom left of the driving screen and allow camera access. When you’ve parked again, tap the red square to stop and save. Open Gallery → Videos to play, share or delete recordings. Each file is limited to 5 GB. When the library exceeds 10 GB, YouSpeed removes the oldest videos first.</p>
+            </details>
+            <details>
+              <summary>Why do I see a lower speed limit ahead or a gray border?</summary>
+              <p>Where offline map data is available, YouSpeed previews the next lower speed limit. It also reads supplementary signs and considers supported conditions such as times and days of the week. A gray border indicates a limit the app considers inactive right now. Recognition can be wrong. Always follow road signs and traffic rules.</p>
+            </details>
+            <details>
+              <summary>What can I use offline?</summary>
+              <p>Downloaded maps, the trip journal, the dashcam and supported camera recognition work offline. Map coverage includes Germany, France, Switzerland, Belgium and the Netherlands. Camera, microphone and local speech recognition support optional features. Uploading photos requires internet access and shares GPS and capture metadata with your connected Panoramax service.</p>
+            </details>
+          </div>
+          <p>Email <a href="mailto:studios@moonshots.gmbh?subject=YouSpeed%20Support">studios@moonshots.gmbh</a> with your device model, OS version, and a short description of the issue.</p>
         </div>
       </section>
     </main>
