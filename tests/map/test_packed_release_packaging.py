@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'scripts/map'))
 import build_packed_release as builder
+import packed_runtime as packed
 import plan_packed_releases as planner
 
 
@@ -47,6 +48,11 @@ class PackedReleasePackagingTests(unittest.TestCase):
             result=self.build(fixture,fixture['workspace'])
             root=fixture['workspace']/'fixture'/'bundle'
             manifest=json.loads((root/'fixture_manifest.json').read_text())
+            self.assertEqual(manifest['min_app_version'], '1.7')
+            self.assertEqual(packed.release_block_bytes(manifest), 8192)
+            for item in (manifest['db'], manifest['packed_base']['roads']):
+                with closing(packed.Reader(root/item['file'])) as reader:
+                    self.assertEqual((reader.codec, reader.block), (2, 8192))
             self.assertIsNone(manifest['delta_index']);self.assertNotIn('db_parts',manifest)
             self.assertNotIn('compression',manifest['db'])
             self.assertTrue(manifest['db']['url'].endswith('.context.yspc'))
@@ -58,6 +64,13 @@ class PackedReleasePackagingTests(unittest.TestCase):
                 self.assertIn(item['file']+'.gz',names)
                 self.assertEqual(hashlib.sha256(gzip.decompress((root/(item['file']+'.gz')).read_bytes())).hexdigest(),item['uncompressed_sha256'])
             self.assertTrue(result['build_cache_identity'])
+
+    def test_staged_legacy_frames_cannot_be_relabelled_as_the_new_recipe(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'legacy.yspc'
+            packed.pack_chunks([b'SQLite format 3\0'], path, '00' * 32, block_bytes=packed.LEGACY_BLOCK)
+            with self.assertRaisesRegex(ValueError, 'block size differs'):
+                builder.validate_container_binding(path, b'YSPCTX1\0', '00' * 32)
 
     def test_completed_cache_is_bound_to_plan_version_source_and_recipe(self):
         with tempfile.TemporaryDirectory() as temporary:

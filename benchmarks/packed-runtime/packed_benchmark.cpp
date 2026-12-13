@@ -48,10 +48,12 @@ bool cacheWithin(const std::string& value){
     const auto pageBudget=integerField(value,"page_cache_capacity_bytes");
     const bool geometry=value.find("YSPGEO1")!=std::string::npos;
     const auto recordBudget=geometry?integerField(value,"record_cache_capacity_bytes"):0;
+    const auto sampleBudget=geometry?integerField(value,"index_sample_capacity_bytes"):0;
     return integerField(value,"block_cache_peak_bytes")<=integerField(value,"block_cache_capacity_bytes")
         && integerField(value,"page_cache_peak_bytes")<=pageBudget
         && (!geometry||integerField(value,"record_cache_peak_bytes")<=recordBudget)
-        && pageBudget+recordBudget<=512*1024 && integerField(value,"mapped_bytes")==0;
+        && (!geometry||integerField(value,"index_sample_bytes")<=sampleBudget)
+        && pageBudget+recordBudget+sampleBudget<=512*1024 && integerField(value,"mapped_bytes")==0;
 }
 std::string sqliteConfiguration(){return "PRAGMA mmap_size=0;PRAGMA cache_size=-"+std::to_string(ysp_sqlite_cache_kib())+";PRAGMA query_only=ON;";}
 void geometryScalar(sqlite3_context* context,int argc,sqlite3_value** argv){if(argc!=1||sqlite3_value_type(argv[0])==SQLITE_NULL){sqlite3_result_null(context);return;}char error[512]{};char* value=ysp_geometry_json(sqlite3_user_data(context),reinterpret_cast<const char*>(sqlite3_value_text(argv[0])),error,sizeof error);if(!value){sqlite3_result_error(context,error,-1);return;}sqlite3_result_text(context,value,-1,&ysp_packed_free);}

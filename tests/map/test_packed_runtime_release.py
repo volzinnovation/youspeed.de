@@ -1,11 +1,14 @@
 import hashlib
+from contextlib import closing
 import json
+import os
 from pathlib import Path
 import sqlite3
 import struct
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'scripts/map'))
 import packed_runtime as packed
@@ -14,17 +17,53 @@ from pack_sign_nodes import pack as pack_nodes
 
 
 class PackedRuntimeReleaseTests(unittest.TestCase):
-    def test_both_codecs_cross_blocks_and_eof(self):
-        raw=hashlib.shake_256(b'packed deterministic cross-block source').digest(packed.BLOCK*3+101)
+    def test_frame_sizes_cross_blocks_batches_and_eof(self):
+        raw = hashlib.shake_256(b'packed deterministic cross-block source').digest(packed.LEGACY_BLOCK * 3 + 101)
         with tempfile.TemporaryDirectory() as temp:
-            for codec in [1,2]:
-                path=Path(temp)/str(codec)
-                packed.pack_chunks([raw[:17],raw[17:]],path,hashlib.sha256(raw).hexdigest(),codec=codec)
-                reader=packed.Reader(path)
-                self.assertEqual(reader.read(13,len(raw)),raw[13:])
-                self.assertEqual(reader.read(packed.BLOCK-1,3),raw[packed.BLOCK-1:packed.BLOCK+2])
-                self.assertEqual(reader.read(len(raw),100),b'')
-                reader.close()
+            for codec, block in [(1, 262144), (2, 262144), (2, 4096), (2, 8192), (2, 16384)]:
+                with self.subTest(codec=codec, block=block):
+                    path = Path(temp) / f'{codec}-{block}'
+                    packed.pack_chunks([raw[:17], raw[17:]], path, hashlib.sha256(raw).hexdigest(),
+                                       codec=codec, block_bytes=block)
+                    with closing(packed.Reader(path, cache_bytes=2 * block)) as reader:
+                        self.assertEqual(reader.block, block)
+                        self.assertEqual(reader.read(13, len(raw)), raw[13:])
+                        self.assertEqual(reader.read(block-1, 3), raw[block-1:block+2])
+                        self.assertEqual(reader.read(len(raw), 100), b'')
+                        self.assertEqual(len(reader.cache), 2)
+
+    def test_parallel_compression_preserves_frame_order_across_input_chunk_boundaries(self):
+        raw = hashlib.shake_256(b'batches').digest(5 * 262144 + 17)
+        with tempfile.TemporaryDirectory() as temp:
+            paths = [Path(temp) / str(n) for n in (1, 4)]
+            for path, chunk_size in zip(paths, (262144, 513)):
+                with patch.dict(os.environ, {'YOUSPEED_PACKED_COMPRESSION_THREADS': path.name}):
+                    chunks = (raw[i:i+chunk_size] for i in range(0, len(raw), chunk_size))
+                    packed.pack_chunks(chunks, path, '00' * 32)
+            self.assertEqual(paths[0].read_bytes(), paths[1].read_bytes())
+            with closing(packed.Reader(paths[0])) as reader:
+                self.assertEqual(reader.read(0, len(raw)), raw)
+
+    def test_invalid_frame_sizes_and_codec_combinations_are_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'invalid'
+            for codec, size in [(1, 8192), (2, 0), (2, 6144), (2, 32768), (3, 262144)]:
+                with self.assertRaisesRegex(ValueError, 'block size/codec'):
+                    packed.pack_chunks([b'payload'], path, '00' * 32, codec=codec, block_bytes=size)
+                self.assertFalse(path.exists())
+
+    def test_build_verification_enforces_the_native_zstd_frame_contract(self):
+        frame = packed.encode_batch(b'A' * 8192, 2, 8192)[0][0]
+        self.assertEqual(packed.decode_frame(frame, 8192, 8192), b'A' * 8192)
+        self.assertTrue(frame[4] & 0x20)
+        # The same bytes with an explicit 16 KiB window exceed the 8 KiB limit.
+        wide = frame[:4] + bytes([frame[4] & ~0x20, 32]) + frame[5:]
+        self.assertEqual(packed.decode_frame(wide, 8192, 16384), b'A' * 8192)
+        with self.assertRaisesRegex(ValueError, 'window'):
+            packed.decode_frame(wide, 8192, 8192)
+        for bad in (frame + frame, frame[:5], frame[:4] + bytes([frame[4] | 1, 1]) + frame[5:]):
+            with self.assertRaisesRegex(ValueError, 'frame'):
+                packed.decode_frame(bad, 8192, 8192)
 
     def test_context_preserves_rowids_types_restrictions_and_missing_geometry(self):
         with tempfile.TemporaryDirectory() as temp:

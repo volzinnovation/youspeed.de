@@ -19,7 +19,9 @@ import zlib
 
 from extract_packed_sign_nodes import extract
 from pack_sign_nodes import pack as pack_nodes
-from packed_runtime import Reader, build_context, build_geometry, digest, release_dependencies, require, zstd_library
+from packed_runtime import (BLOCK, BUILDER_NAMES, FRAME_CODEC, READER_VERSION, Reader, build_context,
+                            build_geometry, digest, release_block_bytes, release_dependencies, require,
+                            zstd_library)
 from plan_packed_releases import download_asset
 from publish_v3_bundle import _split_file_to_parts
 from traffic_sign_inventory import check_bw_sign_sources
@@ -125,7 +127,8 @@ def write_json(path, value):
 def cache_identity(plan, entry, source_manifest, builder_files, encoder_version, approved_revision=None):
     recipe = {'version':1,'repo':plan['repo'],'plan_version':plan.get('version'),
               'entry':entry,'source_manifest':source_manifest,
-              'context_codec':2,'transport':{'context':'none','roads':'gzip','nodes':'gzip'},
+              'frame_codec':FRAME_CODEC,'reader_version':READER_VERSION,
+              'transport':{'context':'none','roads':'gzip','nodes':'gzip'},
               'zstd_encoder_version':encoder_version,'zlib_encoder_version':zlib.ZLIB_RUNTIME_VERSION,
               'builder_files_sha256':builder_files}
     if approved_revision is not None:
@@ -152,6 +155,7 @@ def cached_result(final, output, expected_identity, entry):
             manifest.get('bundle_version')==entry['bundle_version'] and manifest.get('region')==entry['region'] and
             manifest.get('delta_index') is None, 'Cached manifest violates packed generation contract')
     require(manifest['db'].get('compression','none') in ('','none'), 'Cached context must use its native container compression')
+    require(release_block_bytes(manifest) == BLOCK, 'Cached frame layout differs from build recipe')
     release_dependencies(manifest)
     return result
 
@@ -161,8 +165,8 @@ def validate_container_binding(path, magic, source_sha):
     require(len(header)==128 and header[:8]==magic,'Cached container kind differs from expected artifact')
     require(struct.unpack_from('<I',header,92)[0]==2,'Cached production container must use codec2')
     require(header[96:128].hex()==source_sha,'Cached container belongs to another source SQLite image')
-    reader=Reader(path)
-    reader.close()
+    with closing(Reader(path)) as reader:
+        require(reader.block == BLOCK, 'Cached block size differs from build recipe')
 
 
 def validate_node_pack_binding(node_json, nodes):
@@ -210,10 +214,7 @@ def verify_logical_tables(original, context_path, geometry_path, generation=None
                 actual=database.execute('SELECT COUNT(*) FROM '+quoted).fetchone()[0]
                 require(expected==actual,'Original logical table row count changed: '+name)
                 tables.append({'name':name,'rows':expected})
-            count=0
-            for way,text in original.execute('SELECT way_id,points_json FROM way_geom'):
-                require(geometry.geometry(way)==text,'Packed geometry differs from source JSON')
-                count+=1
+            count=geometry.verify_geometry(original)
             require(database.execute('PRAGMA quick_check').fetchone()==('ok',),'Materialized context integrity failed')
             database.close()
         return {'all_original_logical_table_counts_preserved':True,'original_metadata_values_preserved':True,
@@ -234,9 +235,7 @@ def build_one(plan, entry, workspace, *, retain_work=False, approval_database=No
     target=Path(workspace)/entry['source_release_tag'];work=target/'work';output=target/'bundle'
     work.mkdir(parents=True,exist_ok=True);output.mkdir(exist_ok=True)
     final=target/'result.json'
-    builder_files={'scripts/map/'+name:digest(Path(__file__).parent/name) for name in
-                   ['build_packed_release.py','packed_runtime.py','extract_packed_sign_nodes.py','pack_sign_nodes.py','publish_v3_bundle.py',
-                    'approved_sign_groups.py','vehicle_speed_signs.py','traffic_sign_inventory.py']}
+    builder_files={'scripts/map/'+name:digest(Path(__file__).parent/name) for name in BUILDER_NAMES}
     approval_revision = approved_sign_groups.revision(approvals) if approvals is not None else None
     if approvals is not None:
         builder_files['scripts/map/audit_city_context.py'] = digest(Path(__file__).parent/'audit_city_context.py')
@@ -328,7 +327,7 @@ def build_one(plan, entry, workspace, *, retain_work=False, approval_database=No
     source_nodes.pop('nodes')
     manifest=copy.deepcopy(source_manifest)
     manifest.update(format='youspeed.v4.bundle.manifest',schema_version=1,variant='v4',
-        bundle_version=entry['bundle_version'],min_app_version='1.6',
+        bundle_version=entry['bundle_version'],min_app_version=READER_VERSION,
         created_at_utc=datetime.now(timezone.utc).isoformat(),
         db=artifact(context,tag,repo,False),
         packed_base={'version':1,'roads':artifact(geometry,tag,repo,True),'nodes':artifact(nodes,tag,repo,True)})
@@ -350,7 +349,7 @@ def build_one(plan, entry, workspace, *, retain_work=False, approval_database=No
     manifest['source']['packed_storage']={'version':1,'original_sqlite_sha256':source_sha,
         'original_bundle_version':source_manifest['bundle_version'],'previous_release':entry['source_release_url'],
         'local_full_bw_upgrade':reviewed_bw,'query_semantics':'Original SQL tables/indexes preserved; way_geom exact text supplied from immutable geometry pack.',
-        'generic_sign_nodes':source_nodes,'context_codec':'zstd-15-independent-256KiB-frames',
+        'generic_sign_nodes':source_nodes,'context_codec':FRAME_CODEC,'geometry_codec':FRAME_CODEC,
         'builder_files_sha256':builder_files,
         'build_cache_identity':identity,
         'license':'ODbL-1.0','copyright':'OpenStreetMap contributors',

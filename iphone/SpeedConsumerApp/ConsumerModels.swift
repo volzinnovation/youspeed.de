@@ -256,10 +256,9 @@ struct V3BundleManifest: Codable {
 }
 
 enum BundleCompatibility {
-    /// The generation-one native v4 reader ships in the 1.5 dev app. Keep its
-    /// capability separate from marketing versions and immutable published
-    /// manifest gates; a newer marketing version cannot claim future support.
-    static let packedReaderCompatibilityVersion = "1.6"
+    /// Reader 1.7 supports smaller blocks alongside the original 1.6 packs.
+    /// The marketing version does not determine packed format support.
+    static let packedReaderCompatibilityVersion = "1.7"
 
     static func validateLocalPaths(_ manifest: V3BundleManifest) throws {
         try BundlePathSafety.validateRegion(manifest.region)

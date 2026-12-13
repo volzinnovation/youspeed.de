@@ -14,8 +14,9 @@ import org.junit.runner.RunWith
 class CityContextInstrumentedTest {
     @Test fun fullPackedPforzheimAndNeuenbuergLookupsStayWithinTheGpsInterval() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val arguments = InstrumentationRegistry.getArguments()
         org.junit.Assume.assumeTrue("Requires a staged full regional map in the isolated test host",
-            InstrumentationRegistry.getArguments().getString("run_full_packed_city_acceptance") == "1")
+            arguments.getString("run_full_packed_city_acceptance") == "1")
         val context = instrumentation.targetContext
         assertEquals("de.youspeed.android.testhost", context.packageName)
         val directory = File(context.cacheDir, "city-full-packed")
@@ -30,28 +31,37 @@ class CityContextInstrumentedTest {
                 digest.update(buffer, 0, count)
             }
         }
-        assertEquals("66bff716fa57500f482f7a8707fb1fcfa059beadcecab260b34934b7576666e5",
-            digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) })
-        val results = org.json.JSONArray()
-        V3SpeedLimitLookup(map.path, countryCode = "DEU").use { lookup ->
-            for ((latitude, longitude, expectedCity) in listOf(
-                Triple(48.878, 8.715, "Pforzheim"),
-                Triple(48.8762966, 8.6453480, "Birkenfeld (Enzkreis)"),
-                Triple(48.847, 8.589, "Neuenbürg (Enzkreis)"),
-            )) repeat(3) { iteration ->
-                val result = lookup.lookup(latitude, longitude, 120.0, 1200, null,
-                    speedKmh = 0.0, horizontalAccuracyM = 5.0, gpsSignalBars = 4)
-                results.put(org.json.JSONObject().apply {
-                    put("city", result.cityName); put("latitude", latitude); put("longitude", longitude)
-                    put("iteration", iteration); put("query_ms", result.queryTimeMs)
-                    put("stages", org.json.JSONObject(result.lookupStageMs))
-                })
-                File(context.cacheDir, "city-full-packed-results.json").writeText(results.toString(2))
-                assertEquals(expectedCity, result.cityName)
-                assertTrue("A packed city-entry lookup must finish before the next 1 Hz GPS fix: ${result.queryTimeMs} ms",
-                    result.queryTimeMs < 1000.0)
+        val expectedSha256 = arguments.getString("packed_city_context_sha256")
+            ?: "66bff716fa57500f482f7a8707fb1fcfa059beadcecab260b34934b7576666e5"
+        assertEquals(expectedSha256, digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) })
+        val cases = listOf(
+            Triple(48.878, 8.715, "Pforzheim"),
+            Triple(48.8762966, 8.6453480, "Birkenfeld (Enzkreis)"),
+            Triple(48.847, 8.589, "Neuenbürg (Enzkreis)"),
+        )
+        fun replay(filename: String, samples: Int, latitudeStep: Double) {
+            val results = org.json.JSONArray()
+            V3SpeedLimitLookup(map.path, countryCode = "DEU").use { lookup ->
+                for ((start, longitude, expectedCity) in cases) repeat(samples) { iteration ->
+                    val latitude = start + iteration * latitudeStep
+                    val result = lookup.lookup(latitude, longitude, 120.0, 1200, null,
+                        speedKmh = 0.0, horizontalAccuracyM = 5.0, gpsSignalBars = 4)
+                    results.put(org.json.JSONObject().apply {
+                        put("city", result.cityName); put("latitude", latitude); put("longitude", longitude)
+                        put("way", result.wayId ?: "-"); put("limit", result.speedLimitKmh ?: -1)
+                        put("iteration", iteration); put("query_ms", result.queryTimeMs)
+                        put("stages", org.json.JSONObject(result.lookupStageMs))
+                    })
+                    File(context.cacheDir, filename).writeText(results.toString(2))
+                    assertEquals(expectedCity, result.cityName)
+                    assertTrue("A packed city-entry lookup must finish before the next 1 Hz GPS fix: ${result.queryTimeMs} ms",
+                        result.queryTimeMs < 1000.0)
+                }
             }
         }
+        replay("city-full-packed-results.json", samples = 3, latitudeStep = 0.0)
+        // The first ~10 m step at Birkenfeld needs the detailed Enzkreis polygon.
+        replay("city-moving-results.json", samples = 9, latitudeStep = 0.00009)
     }
 
     @Test fun zeroPaddedAdministrativeLevelStillUsesItsClosedRing() {

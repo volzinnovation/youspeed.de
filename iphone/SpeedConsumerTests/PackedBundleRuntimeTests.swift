@@ -171,13 +171,14 @@ final class PackedBundleRuntimeTests: XCTestCase {
                 packedBase: packed ? BundlePackedBase(version: 1, roads: roads, nodes: nil) : nil)
         }
         let published = manifest(minimum: "1.6")
-        XCTAssertEqual(BundleCompatibility.packedReaderCompatibilityVersion, "1.6")
+        XCTAssertEqual(BundleCompatibility.packedReaderCompatibilityVersion, "1.7")
         XCTAssertEqual(published.minAppVersion, "1.6")
         XCTAssertNoThrow(try BundleCompatibility.validate(published, appVersion: "1.5"))
         XCTAssertNoThrow(try BundleCompatibility.validate(published, appVersion: "1.5-debug"))
         XCTAssertNoThrow(try BundleCompatibility.validate(published, appVersion: "1.6"))
-        for marketing in ["1.5", "1.6", "1.7", "99.0"] {
-            XCTAssertThrowsError(try BundleCompatibility.validate(manifest(minimum: "1.7"), appVersion: marketing))
+        for marketing in ["1.5", "1.5-debug", "1.6", "1.7", "99.0"] {
+            XCTAssertNoThrow(try BundleCompatibility.validate(manifest(minimum: "1.7"), appVersion: marketing))
+            XCTAssertThrowsError(try BundleCompatibility.validate(manifest(minimum: "1.8"), appVersion: marketing))
         }
         XCTAssertThrowsError(try BundleCompatibility.validate(manifest(minimum: "1.5"), appVersion: "1.5"))
         XCTAssertThrowsError(try BundleCompatibility.validate(published, appVersion: "invalid"))

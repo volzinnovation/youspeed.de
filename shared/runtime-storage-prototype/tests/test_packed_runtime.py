@@ -36,15 +36,15 @@ def zstd(raw):
     return output.raw[:size]
 
 
-def container(payload,geometry=None,codec=1,transform=None):
+def container(payload,geometry=None,codec=1,transform=None,*,block_bytes=BLOCK):
     index=b'' if geometry is None else b''.join(struct.pack('<qQII',*row) for row in geometry)
     directory=bytearray();encoded=bytearray()
-    for start in range(0,len(payload),BLOCK):
-        raw=payload[start:start+BLOCK];data=zlib.compress(raw,6) if codec==1 else zstd(raw)
-        if transform:data=transform(data,start//BLOCK)
+    for start in range(0,len(payload),block_bytes):
+        raw=payload[start:start+block_bytes];data=zlib.compress(raw,6) if codec==1 else zstd(raw)
+        if transform:data=transform(data,start//block_bytes)
         directory.extend(struct.pack('<QIIII',len(encoded),len(data),len(raw),zlib.crc32(raw),0));encoded.extend(data)
     header=bytearray(128);directory_offset=128+len(index);data_offset=directory_offset+len(directory)
-    struct.pack_into('<8sIIIIQQQQQQQ',header,0,b'YSPCTX1\0' if geometry is None else b'YSPGEO1\0',1,0x01020304,128,BLOCK,len(payload),len(directory)//24,directory_offset,data_offset,data_offset+len(encoded),0 if geometry is None else len(geometry),0 if geometry is None else 128)
+    struct.pack_into('<8sIIIIQQQQQQQ',header,0,b'YSPCTX1\0' if geometry is None else b'YSPGEO1\0',1,0x01020304,128,block_bytes,len(payload),len(directory)//24,directory_offset,data_offset,data_offset+len(encoded),0 if geometry is None else len(geometry),0 if geometry is None else 128)
     struct.pack_into('<II',header,80,zlib.crc32(directory),zlib.crc32(index));struct.pack_into('<I',header,88,zlib.crc32(header[:88]));struct.pack_into('<I',header,92,codec);header[96:]=hashlib.sha256(b'independent fixture source').digest()
     return header+index+directory+encoded
 
@@ -161,7 +161,8 @@ class PackedRuntime(unittest.TestCase):
             stats = self.stats(first, True)
             self.assertLessEqual(stats['record_cache_entries'], 256)
             self.assertLessEqual(stats['record_cache_peak_bytes'], stats['record_cache_capacity_bytes'])
-            self.assertEqual(stats['record_cache_capacity_bytes'] + stats['file']['page_cache_capacity_bytes'], 512*1024)
+            self.assertEqual(stats['record_cache_capacity_bytes'] + stats['index_sample_capacity_bytes']
+                             + stats['file']['page_cache_capacity_bytes'], 512*1024)
             self.assertEqual(fetch(first, 1), records[1])
             self.assertEqual(self.stats(first, True)['record_cache_misses'], stats['record_cache_misses'] + 1)
         finally:
@@ -221,6 +222,28 @@ class PackedRuntime(unittest.TestCase):
             refresh(bad_order, index=True)
             self.rejected(bad_order, True)
 
+    def test_sparse_geometry_search_checks_gaps_and_last_partial_range(self):
+        count = 4097
+        start = 2**53 + 1
+        rows = [(start + i * 2, i * 2, 2, zlib.crc32(b'[]')) for i in range(count)]
+        path = self.root / 'sparse.yspg'
+        path.write_bytes(container(b'[]' * count, rows))
+        handle = self.opened(path, True)
+        try:
+            stats = self.stats(handle, True)
+            self.assertLessEqual(stats['index_sample_bytes'], stats['index_sample_capacity_bytes'])
+            for i in (0, 127, 128, 129, 2047, 2048, 4095, 4096):
+                key = rows[i][0]
+                error = c.create_string_buffer(512)
+                value = self.api.ysp_geometry_json(handle, str(key).encode(), error, len(error))
+                self.assertTrue(value, error.value)
+                self.api.ysp_packed_free(value)
+                for missing in (key - 1, key + 1):
+                    self.assertFalse(self.api.ysp_geometry_json(handle, str(missing).encode(), error, len(error)))
+                    self.assertIn(b'absent', error.value)
+        finally:
+            self.api.ysp_geometry_close(handle)
+
     def test_actual_cache_caps_and_thread_safe_reads(self):
         for capacity in (2*BLOCK,8*1024*1024):
             handle=self.opened(self.large,cache=capacity)
@@ -279,6 +302,89 @@ class PackedRuntime(unittest.TestCase):
             for key,expected in self.geometry.items():
                 error=c.create_string_buffer(512);value=self.api.ysp_geometry_json(handle,str(key).encode(),error,len(error));self.assertTrue(value,error.value);self.assertEqual(c.string_at(value),expected.encode());self.api.ysp_packed_free(value)
         finally:self.api.ysp_geometry_close(handle)
+
+    def test_small_zstd_blocks_cross_boundaries_evict_and_stop_at_eof(self):
+        path = self.root / 'small.yspc'
+        for size in (4096, 8192, 16384):
+            with self.subTest(block_bytes=size):
+                payload = self.large_payload[:4 * size + 117]
+                path.write_bytes(container(payload, codec=2, block_bytes=size))
+                handle = self.opened(path, cache=2 * size + 3)
+                try:
+                    self.assertEqual(self.read(handle, size - 7, len(payload)), payload[size - 7:])
+                    self.assertEqual(self.read(handle, 0, size), payload[:size])
+                    stats = self.stats(handle)
+                    self.assertEqual(stats['block_bytes'], size)
+                    self.assertEqual(stats['block_cache_capacity_bytes'], 2 * size)
+                    self.assertEqual(stats['block_cache_peak_bytes'], 2 * size)
+                    self.assertEqual(stats['block_cache_misses'], 6)
+                    self.assertLessEqual(stats['encoded_scratch_capacity_bytes'], size + 1024)
+                finally:
+                    self.api.ysp_context_close(handle)
+
+    def test_small_blocks_vfs_and_geometry_use_independent_sizes(self):
+        context = self.root / 'small-vfs.yspc'
+        geometry = self.root / 'small-vfs.yspg'
+        payload = bytearray()
+        rows = []
+        for key, text in sorted(self.geometry.items()):
+            raw = text.encode()
+            rows.append((key, len(payload), len(raw), zlib.crc32(raw)))
+            payload.extend(raw)
+        sql = 'SELECT w.way_id,g.points_json FROM ways w LEFT JOIN way_geom g USING(way_id) ORDER BY w.way_id'
+        db = sqlite3.connect(self.root / 'source.sqlite')
+        expected = [list(row) for row in db.execute(sql)]
+        db.close()
+        for ctx_size, geo_size in ((4096, 8192), (8192, 16384), (16384, BLOCK), (BLOCK, 4096)):
+            with self.subTest(context=ctx_size, geometry=geo_size):
+                context.write_bytes(container(self.raw.read_bytes(), codec=2, block_bytes=ctx_size))
+                geometry.write_bytes(container(payload, rows, codec=2, block_bytes=geo_size))
+                report = json.loads(subprocess.check_output([CHECK, 'query', context, geometry, sql]))
+                self.assertEqual(report['rows'], expected)
+                for kind, size in (('context', ctx_size), ('geometry', geo_size)):
+                    stats = report[kind + '_io_stats']
+                    self.assertEqual(stats['block_bytes'], size)
+                    self.assertEqual(stats['file']['mapped_bytes'], 0)
+                    self.assertLessEqual(stats['block_cache_peak_bytes'], stats['block_cache_capacity_bytes'])
+
+    def test_small_block_directory_single_pass_and_validation_across_batches(self):
+        size = 4096
+        payload = self.large_payload[:2048 * size + 31]
+        data = container(payload, codec=2, block_bytes=size)
+        path = self.root / 'large-directory.yspc'
+        path.write_bytes(data)
+        handle = self.opened(path)
+        try:
+            # One directory scan, header, and the first page and frame for SQLite's signature.
+            self.assertLess(self.stats(handle)['file']['pread_bytes'], 2049 * 24 + 3 * size)
+            self.assertEqual(self.read(handle, 2048 * size - 1, 32), payload[-32:])
+        finally:
+            self.api.ysp_context_close(handle)
+        final = 128 + 2048 * 24
+        bad_crc = bytearray(data)
+        bad_crc[final + 16] ^= 1
+        self.rejected(bad_crc)
+        for offset, fmt, value in ((0, '<Q', 0), (8, '<I', size + 1025), (12, '<I', size)):
+            malformed = bytearray(data)
+            struct.pack_into(fmt, malformed, final + offset, value)
+            refresh(malformed, directory=True)
+            self.rejected(malformed)
+
+    def test_small_blocks_reject_unsupported_sizes_codec_and_excess_window(self):
+        payload = self.large_payload[:4096]
+        for size in (0, 2048, 4097, 32768, 2**32 - 1):
+            data = container(payload, codec=2, block_bytes=4096)
+            struct.pack_into('<I', data, 20, size)
+            refresh(data)
+            self.rejected(data)
+        self.rejected(container(payload, codec=1, block_bytes=4096))
+
+        def wide_window(frame, index):
+            self.assertTrue(frame[4] & 32)
+            # Replace single-segment mode with an explicit 8 KiB window.
+            return frame[:4] + bytes([frame[4] & ~32, 24]) + frame[5:]
+
+        self.rejected(container(payload, codec=2, block_bytes=4096, transform=wide_window))
 
     def test_codec2_rejects_dictionary_large_window_wrong_size_and_extra_frame(self):
         payload=b'SQLite format 3\0'+b'A'*(BLOCK-16)

@@ -20,7 +20,7 @@
 #include "../packed-runtime/vendor/zstd/zstd.h"
 
 namespace {
-constexpr uint64_t HEADER_BYTES=128,BLOCK_BYTES=262144;
+constexpr uint64_t HEADER_BYTES=128,LEGACY_BLOCK_BYTES=262144;
 constexpr uint64_t CONTEXT_CACHE=YSP_CONTEXT_CACHE_DEFAULT_BYTES,GEOMETRY_CACHE=YSP_GEOMETRY_CACHE_DEFAULT_BYTES;
 constexpr uint32_t MAX_GEOMETRY_RECORD=16*1024*1024;
 #pragma pack(push,1)
@@ -35,7 +35,7 @@ void clearError(char* out,size_t size){if(out&&size)out[0]=0;}
 char* copied(const std::string& value){auto out=static_cast<char*>(std::malloc(value.size()+1));check(out!=nullptr,"packed result allocation failed");std::memcpy(out,value.data(),value.size());out[value.size()]=0;return out;}
 
 // Nearby fixes revisit the same short ways, often spread across many more
-// compressed blocks than the two geometry slots. Keep verified records in the
+// compressed blocks than fit in the geometry cache. Keep verified records in the
 // owning immutable handle, sharing the existing 512 KiB index-page budget.
 class GeometryCache {
     struct Record {
@@ -95,41 +95,85 @@ class BlockPack {
     uint64_t logical_=0,count_=0,directory_=0,data_=0,indexCount_=0,index_=0;
     uint64_t capacity_=0,resident_=0,peak_=0,hits_=0,misses_=0,largestResult_=0;
     bool geometry_=false;
-    uint32_t codec_=1;
+    uint32_t codec_=1,blockBytes_=0;
     std::unique_ptr<ZSTD_DCtx,decltype(&ZSTD_freeDCtx)> zstd_{nullptr,&ZSTD_freeDCtx};
     std::array<uint8_t,32> source_{};
     std::unordered_map<uint64_t,CachedBlock> cache_;
     std::list<uint64_t> recent_;
     std::vector<uint8_t> encodedScratch_;
     GeometryCache records_;
+    // Sample the sorted way IDs while verifying the index. A lookup can then
+    // skip the upper levels of the on-disk binary search, including on old packs.
+    static constexpr size_t SAMPLE_BYTES = 64 * 1024;
+    std::vector<int64_t> firstWay_;
+    uint64_t waysPerSample_ = 0;
 
     BlockEntry entry(uint64_t id){check(id<count_,"packed block outside directory");return file_.value<BlockEntry>(directory_+id*sizeof(BlockEntry));}
     GeometryEntry geometryEntry(uint64_t id){check(id<indexCount_,"geometry index outside directory");return file_.value<GeometryEntry>(index_+id*sizeof(GeometryEntry));}
 
-    void validateGeometryIndex(uint32_t expectedCRC) {
-        // Check the CRC and the ordered, gap-free payload in one sequential
-        // pass. An opening scan has no reuse for the random-access page cache.
-        std::array<GeometryEntry, 2048> rows;
+    // A small-block pack can have hundreds of thousands of directory rows.
+    // Validate each section and its CRC in one pass without filling the page
+    // cache or allocating an array proportional to the region size.
+    template<class Row, class Validate>
+    uint32_t scanRows(uint64_t offset, uint64_t count, Validate validate) {
+        std::array<Row, 2048> rows;
         uint32_t crc = 0;
+        for (uint64_t start = 0; start < count;) {
+            const size_t n = std::min<uint64_t>(rows.size(), count - start);
+            const size_t bytes = n * sizeof(Row);
+            file_.direct(offset + start * sizeof(Row), rows.data(), bytes);
+            crc = static_cast<uint32_t>(crc32(crc, reinterpret_cast<const Bytef*>(rows.data()), static_cast<uInt>(bytes)));
+            for (size_t i = 0; i < n; ++i) validate(start + i, rows[i]);
+            start += n;
+        }
+        return crc;
+    }
+
+    void validateGeometryIndex(uint32_t expectedCRC) {
         int64_t previous = 0;
         uint64_t payloadEnd = 0;
-        for (uint64_t start = 0; start < indexCount_;) {
-            const size_t count = std::min<uint64_t>(rows.size(), indexCount_ - start);
-            const size_t bytes = count * sizeof(GeometryEntry);
-            file_.direct(index_ + start * sizeof(GeometryEntry), rows.data(), bytes);
-            crc = static_cast<uint32_t>(crc32(crc, reinterpret_cast<const Bytef*>(rows.data()), static_cast<uInt>(bytes)));
-            for (size_t i = 0; i < count; ++i) {
-                const auto& row = rows[i];
-                check(row.way > previous && row.bytes > 0 && row.bytes <= MAX_GEOMETRY_RECORD &&
-                      row.offset == payloadEnd && row.offset <= logical_ && row.bytes <= logical_ - row.offset,
-                      "invalid geometry identity/payload ordering");
-                previous = row.way;
-                payloadEnd = row.offset + row.bytes;
-            }
-            start += count;
-        }
+        constexpr size_t limit = SAMPLE_BYTES / sizeof(int64_t);
+        waysPerSample_ = std::max<uint64_t>(128, (indexCount_ + limit - 1) / limit);
+        firstWay_.reserve((indexCount_ + waysPerSample_ - 1) / waysPerSample_);
+        const auto crc = scanRows<GeometryEntry>(index_, indexCount_, [&](uint64_t i, const GeometryEntry& row) {
+            check(row.way > previous && row.bytes > 0 && row.bytes <= MAX_GEOMETRY_RECORD &&
+                  row.offset == payloadEnd && row.offset <= logical_ && row.bytes <= logical_ - row.offset,
+                  "invalid geometry identity/payload ordering");
+            previous = row.way;
+            payloadEnd = row.offset + row.bytes;
+            if (i == firstWay_.size() * waysPerSample_) firstWay_.push_back(row.way);
+        });
         check(crc == expectedCRC, "geometry index CRC mismatch");
         check(payloadEnd == logical_, "unindexed geometry payload");
+    }
+
+    GeometryEntry findGeometry(int64_t id) {
+        auto next = std::upper_bound(firstWay_.begin(), firstWay_.end(), id);
+        check(next != firstWay_.begin(), "geometry source ID absent from companion");
+        uint64_t low = (next - firstWay_.begin() - 1) * waysPerSample_;
+        uint64_t high = std::min(low + waysPerSample_, indexCount_);
+        while (low < high) {
+            const auto middle = low + (high - low) / 2;
+            const auto row = geometryEntry(middle);
+            if (row.way == id) return row;
+            if (row.way < id) low = middle + 1;
+            else high = middle;
+        }
+        throw std::runtime_error("geometry source ID absent from companion");
+    }
+
+    void validateDirectory(uint32_t expectedCRC) {
+        uint64_t end = 0;
+        const uint64_t dataBytes = file_.size() - data_;
+        const auto crc = scanRows<BlockEntry>(directory_, count_, [&](uint64_t id, const BlockEntry& row) {
+            const auto raw = std::min<uint64_t>(blockBytes_, logical_ - id * blockBytes_);
+            check(row.reserved == 0 && row.raw == raw && row.encoded > 0 && row.encoded <= blockBytes_ + 1024,
+                  "invalid packed block descriptor");
+            check(row.offset >= end && row.offset <= dataBytes && row.encoded <= dataBytes - row.offset,
+                  "overlapping/out-of-bounds packed blocks");
+            end = row.offset + row.encoded;
+        });
+        check(crc == expectedCRC, "packed block directory CRC mismatch");
     }
 
     const std::vector<uint8_t>& block(uint64_t id){
@@ -137,12 +181,12 @@ class BlockPack {
         if(found!=cache_.end()){++hits_;recent_.splice(recent_.begin(),recent_,found->second.recent);return found->second.bytes;}
         ++misses_;const auto descriptor=entry(id);
         std::vector<uint8_t> raw;
-        if(cache_.size()>=capacity_/BLOCK_BYTES){const auto victim=recent_.back();recent_.pop_back();raw=std::move(cache_.at(victim).bytes);resident_-=raw.size();cache_.erase(victim);}
+        if(resident_>=capacity_){const auto victim=recent_.back();recent_.pop_back();raw=std::move(cache_.at(victim).bytes);resident_-=raw.size();cache_.erase(victim);}
         // Reuse fixed allocated slots, including for a short final block.
         // This caps real vector storage and avoids allocator/quarantine growth
-        // from repeatedly freeing and allocating 256 KiB on random reads.
-        raw.resize(BLOCK_BYTES);
-        if(encodedScratch_.empty())encodedScratch_.resize(BLOCK_BYTES+1024);
+        // from repeatedly freeing and allocating blocks on random reads.
+        raw.resize(blockBytes_);
+        if(encodedScratch_.empty())encodedScratch_.resize(blockBytes_+1024);
         file_.direct(data_+descriptor.offset,encodedScratch_.data(),descriptor.encoded);
         const auto* encoded=encodedScratch_.data();
         if(codec_==1){
@@ -150,7 +194,7 @@ class BlockPack {
             check(inflateInit(&stream)==Z_OK,"packed zlib initialization failed");const int result=inflate(&stream,Z_FINISH);const bool valid=result==Z_STREAM_END&&stream.total_out==descriptor.raw&&stream.avail_in==0;inflateEnd(&stream);check(valid,"packed zlib block decompression failed");
         }else{
             ZSTD_frameHeader frame{};const auto header=ZSTD_getFrameHeader(&frame,encoded,descriptor.encoded);
-            check(!ZSTD_isError(header)&&header==0&&frame.frameType==ZSTD_frame&&frame.frameContentSize==descriptor.raw&&frame.windowSize<=BLOCK_BYTES&&frame.dictID==0,"invalid zstd frame size/window/dictionary");
+            check(!ZSTD_isError(header)&&header==0&&frame.frameType==ZSTD_frame&&frame.frameContentSize==descriptor.raw&&frame.windowSize<=blockBytes_&&frame.dictID==0,"invalid zstd frame size/window/dictionary");
             const auto frameBytes=ZSTD_findFrameCompressedSize(encoded,descriptor.encoded);check(!ZSTD_isError(frameBytes)&&frameBytes==descriptor.encoded,"zstd block must contain exactly one frame");
             const auto result=ZSTD_decompressDCtx(zstd_.get(),raw.data(),descriptor.raw,encoded,descriptor.encoded);check(!ZSTD_isError(result)&&result==descriptor.raw,"packed zstd block decompression failed");
         }
@@ -160,18 +204,22 @@ class BlockPack {
     }
 public:
     explicit BlockPack(const char* path,bool geometry,uint64_t cacheBytes)
-        : file_(path ? path : "", 512 * 1024 - (geometry ? GeometryCache::CAPACITY : 0)), geometry_(geometry) {
+        : file_(path ? path : "", 512 * 1024 - (geometry ? GeometryCache::CAPACITY + SAMPLE_BYTES : 0)), geometry_(geometry) {
         const uint16_t hostEndian=1;check(*reinterpret_cast<const uint8_t*>(&hostEndian)==1,"packed runtime requires little-endian host");
         check(file_.size()>=HEADER_BYTES,"truncated packed runtime header");std::array<uint8_t,HEADER_BYTES> h{};file_.direct(0,h.data(),h.size());
         check(std::memcmp(h.data(),geometry?"YSPGEO1\0":"YSPCTX1\0",8)==0,"unsupported packed runtime magic");
         check(field<uint32_t>(&h[8])==1&&field<uint32_t>(&h[12])==0x01020304&&field<uint32_t>(&h[16])==HEADER_BYTES,"unsupported packed runtime version/endian/header");
-        codec_=field<uint32_t>(&h[92]);check(field<uint32_t>(&h[20])==BLOCK_BYTES&&(codec_==1||codec_==2),"unsupported packed block size/codec");
+        codec_ = field<uint32_t>(&h[92]);
+        blockBytes_ = field<uint32_t>(&h[20]);
+        const bool smallBlock = blockBytes_ == 4096 || blockBytes_ == 8192 || blockBytes_ == 16384;
+        check((blockBytes_ == LEGACY_BLOCK_BYTES && (codec_ == 1 || codec_ == 2)) ||
+              (smallBlock && codec_ == 2), "unsupported packed block size/codec");
         check(crc32(0,h.data(),88)==field<uint32_t>(&h[88]),"packed header CRC mismatch");
         logical_=field<uint64_t>(&h[24]);count_=field<uint64_t>(&h[32]);directory_=field<uint64_t>(&h[40]);data_=field<uint64_t>(&h[48]);
         indexCount_=field<uint64_t>(&h[64]);index_=field<uint64_t>(&h[72]);std::memcpy(source_.data(),h.data()+96,source_.size());
         check(field<uint64_t>(&h[56])==file_.size(),"packed physical size mismatch");
         check(logical_<=uint64_t(std::numeric_limits<int64_t>::max()),"packed logical size exceeds signed 64-bit range");
-        check(count_==logical_/BLOCK_BYTES+(logical_%BLOCK_BYTES!=0),"packed logical block count mismatch");
+        check(count_==logical_/blockBytes_+(logical_%blockBytes_!=0),"packed logical block count mismatch");
         check(count_<=(file_.size()-HEADER_BYTES)/sizeof(BlockEntry),"packed directory count overflow");
         check(directory_>=HEADER_BYTES&&directory_<=file_.size()&&count_<=(file_.size()-directory_)/sizeof(BlockEntry),"packed directory outside file");
         check(data_>=directory_&&count_*sizeof(BlockEntry)<=data_-directory_&&data_<=file_.size(),"packed data overlaps directory");
@@ -180,11 +228,11 @@ public:
             check(index_<=directory_&&indexCount_*sizeof(GeometryEntry)<=directory_-index_,"geometry index overlaps block directory");
             validateGeometryIndex(field<uint32_t>(&h[84]));
         }else check(logical_>0&&indexCount_==0&&index_==0&&field<uint32_t>(&h[84])==0,"invalid packed context image/index");
-        check(file_.crc(directory_,count_*sizeof(BlockEntry))==field<uint32_t>(&h[80]),"packed block directory CRC mismatch");
-        uint64_t end=0;
-        for(uint64_t i=0;i<count_;++i){const auto b=entry(i);const auto raw=std::min<uint64_t>(BLOCK_BYTES,logical_-i*BLOCK_BYTES);check(b.reserved==0&&b.raw==raw&&b.encoded>0&&b.encoded<=BLOCK_BYTES+1024,"invalid packed block descriptor");check(b.offset>=end&&b.offset<=file_.size()-data_&&b.encoded<=file_.size()-data_-b.offset,"overlapping/out-of-bounds packed blocks");end=b.offset+b.encoded;}
-        const uint64_t requested=cacheBytes?cacheBytes:(geometry?GEOMETRY_CACHE:CONTEXT_CACHE);
-        check(requested>=BLOCK_BYTES&&requested<=64*1024*1024,"packed block cache must be between 256 KiB and 64 MiB");capacity_=(requested/BLOCK_BYTES)*BLOCK_BYTES;
+        validateDirectory(field<uint32_t>(&h[80]));
+        const uint64_t requested = cacheBytes ? cacheBytes : (geometry ? GEOMETRY_CACHE : CONTEXT_CACHE);
+        check(requested >= blockBytes_ && requested <= 64 * 1024 * 1024,
+              "packed block cache must be between one block and 64 MiB");
+        capacity_ = (requested / blockBytes_) * blockBytes_;
         if(codec_==2){zstd_.reset(ZSTD_createDCtx());check(zstd_!=nullptr,"zstd decoder allocation failed");check(!ZSTD_isError(ZSTD_DCtx_setParameter(zstd_.get(),ZSTD_d_windowLogMax,18)),"zstd decoder window limit failed");}
         if(!geometry){std::array<uint8_t,16> signature{};check(read(0,signature.data(),signature.size())==signature.size()&&std::memcmp(signature.data(),"SQLite format 3\0",16)==0,"context payload is not a SQLite page image");}
     }
@@ -193,7 +241,7 @@ public:
         if(offset>=logical_||!length)return 0;
         check(output!=nullptr,"null packed read destination");const uint64_t available=logical_-offset;
         const size_t wanted=static_cast<size_t>(std::min<uint64_t>(available,length));size_t left=wanted;auto destination=static_cast<uint8_t*>(output);
-        while(left){const auto id=offset/BLOCK_BYTES;const size_t in=static_cast<size_t>(offset%BLOCK_BYTES);const auto& raw=block(id);check(in<raw.size(),"packed logical read outside block");const size_t bytes=std::min(left,raw.size()-in);std::memcpy(destination,raw.data()+in,bytes);destination+=bytes;offset+=bytes;left-=bytes;}
+        while(left){const auto id=offset/blockBytes_;const size_t in=static_cast<size_t>(offset%blockBytes_);const auto& raw=block(id);check(in<raw.size(),"packed logical read outside block");const size_t bytes=std::min(left,raw.size()-in);std::memcpy(destination,raw.data()+in,bytes);destination+=bytes;offset+=bytes;left-=bytes;}
         return wanted;
     }
     char* geometry(const char* decimal){
@@ -201,9 +249,7 @@ public:
         for(const char* p=decimal;*p;++p){check(*p>='0'&&*p<='9',"geometry source ID must be positive decimal Int64");const uint64_t digit=static_cast<unsigned>(*p-'0');check(id<=(uint64_t(std::numeric_limits<int64_t>::max())-digit)/10,"geometry source ID exceeds Int64");id=id*10+digit;}
         check(id>0,"geometry source ID must be positive");
         if (auto result = records_.lookup(id)) return result;
-        uint64_t low=0,high=indexCount_;
-        while(low<high){const auto middle=low+(high-low)/2;const auto row=geometryEntry(middle);if(row.way<static_cast<int64_t>(id))low=middle+1;else high=middle;}
-        check(low<indexCount_,"geometry source ID absent from companion");const auto row=geometryEntry(low);check(row.way==static_cast<int64_t>(id),"geometry source ID absent from companion");
+        const auto row = findGeometry(static_cast<int64_t>(id));
         // Only cache successful reads after both block and record validation.
         largestResult_=std::max<uint64_t>(largestResult_,row.bytes);std::unique_ptr<char,decltype(&std::free)> result(static_cast<char*>(std::malloc(static_cast<size_t>(row.bytes)+1)),&std::free);check(result!=nullptr,"geometry result allocation failed");
         check(read(row.offset,result.get(),row.bytes)==row.bytes,"short geometry record read");check(std::memchr(result.get(),0,row.bytes)==nullptr,"geometry JSON contains embedded NUL");
@@ -213,8 +259,12 @@ public:
     }
     std::string stats()const{
         std::string source;source.reserve(64);constexpr const char* digits="0123456789abcdef";for(auto byte:source_){source+=digits[byte>>4];source+=digits[byte&15];}
-        std::ostringstream output;output<<"{\"format\":\""<<(geometry_?"YSPGEO1":"YSPCTX1")<<"\",\"codec\":"<<codec_<<",\"source_sqlite_sha256\":\""<<source<<"\",\"decoder_workspace_bytes\":"<<(zstd_?ZSTD_sizeof_DCtx(zstd_.get()):0)<<",\"encoded_scratch_capacity_bytes\":"<<encodedScratch_.capacity()<<",\"logical_bytes\":"<<logical_<<",\"block_cache_capacity_bytes\":"<<capacity_<<",\"block_cache_resident_bytes\":"<<resident_<<",\"block_cache_peak_bytes\":"<<peak_<<",\"block_cache_hits\":"<<hits_<<",\"block_cache_misses\":"<<misses_;
-        if (geometry_) records_.writeStats(output);
+        std::ostringstream output;output<<"{\"format\":\""<<(geometry_?"YSPGEO1":"YSPCTX1")<<"\",\"codec\":"<<codec_<<",\"block_bytes\":"<<blockBytes_<<",\"source_sqlite_sha256\":\""<<source<<"\",\"decoder_workspace_bytes\":"<<(zstd_?ZSTD_sizeof_DCtx(zstd_.get()):0)<<",\"encoded_scratch_capacity_bytes\":"<<encodedScratch_.capacity()<<",\"logical_bytes\":"<<logical_<<",\"block_cache_capacity_bytes\":"<<capacity_<<",\"block_cache_resident_bytes\":"<<resident_<<",\"block_cache_peak_bytes\":"<<peak_<<",\"block_cache_hits\":"<<hits_<<",\"block_cache_misses\":"<<misses_;
+        if (geometry_) {
+            records_.writeStats(output);
+            output << ",\"index_sample_capacity_bytes\":" << SAMPLE_BYTES
+                   << ",\"index_sample_bytes\":" << firstWay_.capacity() * sizeof(int64_t);
+        }
         output << ",\"largest_caller_result_bytes\":"<<largestResult_<<",\"file\":"<<file_.statsJSON()<<"}";return output.str();
     }
 };

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Refresh an obsolete noncanonical region alias from a verified packed draft.
 
-The four immutable data-builder files and every packed data byte are reused.
+The immutable data-builder recipe and every packed data byte are reused.
 Only artifact/self URLs and explicit alias-refresh provenance change in the
 manifest. The historical V3 source remains available at its original release.
 """
@@ -21,12 +21,10 @@ import time
 from urllib.parse import unquote, urlparse
 import zlib
 
-from packed_runtime import digest, require
+from packed_runtime import BUILDER_NAMES, digest, release_block_bytes, require
 
 SHA = re.compile(r'[0-9a-f]{64}')
 TAG = re.compile(r'[a-z0-9][a-z0-9._-]*')
-BUILDER_NAMES = ['build_packed_release.py', 'packed_runtime.py',
-                 'extract_packed_sign_nodes.py', 'pack_sign_nodes.py']
 PROOF_FLAGS = ['all_original_logical_table_counts_preserved',
                'original_metadata_values_preserved', 'every_original_geometry_text_exact']
 
@@ -204,15 +202,15 @@ def refresh(plan, workspace, target, client=None):
         manifest_asset = assets[alias['manifest_file']]
         manifest_file = download_verified(client, repo, manifest_asset, temporary / 'canonical-manifest.json')
         manifest = json.loads(manifest_file.read_text())
-        require(manifest.get('format') == 'youspeed.v4.bundle.manifest' and manifest.get('min_app_version') == '1.6' and
+        require(manifest.get('format') == 'youspeed.v4.bundle.manifest' and
                 manifest.get('region') == alias['region'] and manifest.get('bundle_version') == alias['bundle_version'] and
                 manifest.get('delta_index') is None and not manifest.get('db_parts'), 'Canonical manifest is incompatible')
         source = manifest['source']['packed_storage']
+        block_bytes = release_block_bytes(manifest)
         original = actual['db']
         source_sha = original.get('uncompressed_sha256', original['sha256'])
         require(source['original_sqlite_sha256'] == source_sha and
                 source['original_bundle_version'] == actual['bundle_version'] and
-                source['context_codec'] == 'zstd-15-independent-256KiB-frames' and
                 source.get('local_full_bw_upgrade') is False, 'Canonical source provenance differs')
         builder_files = {'scripts/map/' + name: digest(Path(__file__).parent / name) for name in BUILDER_NAMES}
         require(source['builder_files_sha256'] == builder_files, 'Canonical builder recipe differs')
@@ -240,7 +238,7 @@ def refresh(plan, workspace, target, client=None):
                 headers.append(header)
         for header, magic, size in zip(headers[:2], [b'YSPCTX1\0', b'YSPGEO1\0'], installed[:2]):
             require(len(header) == 128 and header[:8] == magic and header[96:128].hex() == source_sha and
-                    struct.unpack_from('<IIII', header, 8) == (1, 0x01020304, 128, 262144) and
+                    struct.unpack_from('<IIII', header, 8) == (1, 0x01020304, 128, block_bytes) and
                     struct.unpack_from('<Q', header, 56)[0] == size and
                     struct.unpack_from('<I', header, 92)[0] == 2 and
                     zlib.crc32(header[:88]) == struct.unpack_from('<I', header, 88)[0],

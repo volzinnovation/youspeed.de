@@ -1,5 +1,8 @@
 # Bounded packed-runtime verification
 
+See the [Baden-Württemberg 8 KiB comparison](../../docs/PACKED_BUNDLE_READS_2026-12-13.md)
+for the read latency, storage cost and compatibility of the new layout.
+
 This is a new isolated harness. Historical measurements and source receipts
 under `benchmarks/runtime-storage/` remain untouched. It never changes the
 driving apps, their settings, recording, or speed-reference policy.
@@ -22,9 +25,9 @@ OS-cold, equate file-backed RSS with anonymous memory, or claim a process peak
 from sparse snapshots. Native files are never mapped. SQLite mmap is disabled
 and its page cache is 1536 KiB; the context native block cache is 2 MiB, geometry
 512 KiB. Each handle also has a 512 KiB budget for index pages and verified
-records. The geometry reader uses 448 KiB for index pages and 64 KiB for recent
-way records. Context uses the full budget for index pages. Caller and SQLite allocations
-are included in measurements rather than assumed away.
+records. The geometry reader uses 384 KiB for index pages, 64 KiB for sampled
+way IDs and 64 KiB for recent way records. Context uses the full budget for
+index pages. Measurements include caller and SQLite allocations.
 
 The `pool-context-packed` mode retains independent context SQLite
 connections and geometry readers after filling each with the complete corpus.
@@ -60,8 +63,9 @@ or inflated onto either phone; original-source comparison runs on the host.
 The production format and pinned decoder sources are documented in
 `shared/packed-runtime/FORMAT.md`. Codec 1 remains zlib-compatible; codec 2 uses
 the official BSD-licensed Zstandard 1.5.7 decompressor, with one independent
-frame per block, no dictionary, exact declared raw size, and at most 256 KiB
-frame windows. Node packs remain zlib.
+frame per block, no dictionary, exact declared raw size, and a window no larger
+than the file's block size (8 KiB in new builds, 256 KiB in legacy builds).
+Node packs remain zlib.
 
 The iPhone-only `nodes-packed` mode reads every full sign-node record through
 the committed native node reader and compares its count and complete semantic

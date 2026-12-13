@@ -7,16 +7,18 @@ and exact-text geometry containers described in
 links the same SQLite engine as its consuming connection. Persistent handles
 serialize reads and expose actual cache and pread statistics. Context defaults
 to a 2 MiB decoded-block cache and geometry to 512 KiB. The additional 512 KiB
-per handle holds index pages, with 64 KiB of that budget reserved on geometry
-handles for up to 256 recently used, CRC-verified records of at most 4 KiB each.
+per handle holds index pages. Geometry handles reserve 64 KiB of that budget
+for sampled way IDs and 64 KiB for up to 256 recently used, CRC-verified
+records of at most 4 KiB each.
 Each caller owns its returned copy. Closing a handle drops all of its records.
 The shared `ysp_sqlite_cache_kib()` accessor supplies the
 1536 KiB SQLite page-cache budget to both clients. Caller results and platform allocations are
 measured separately. Every read uses `pread`/`pread64`; no file is mapped.
 The private Zstandard wrapper hides its symbols from other native SDKs and
 retains the pinned upstream BSD notice/source receipt. Codec 1 remains
-compatible; codec 2 checks dictionary-free frames, exact content size, a
-256 KiB maximum window, one frame per block, and the original CRC.
+compatible. Codec 2 checks dictionary-free frames, exact content size, a
+window bounded by the file's block size, one frame per block, and the original
+CRC. New packs use 8 KiB blocks and legacy packs use 256 KiB.
 
 The historical `runtime_storage.h/.cpp` query kernel compares
 storage and nearby-road lookup, and does not change the matcher, conditional

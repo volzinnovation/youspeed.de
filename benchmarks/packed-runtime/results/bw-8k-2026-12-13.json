@@ -1,0 +1,578 @@
+{
+  "date": "2026-12-13",
+  "baseline": "722daf14b1dd323463752c407ac3a3a3231c2f5b",
+  "source_sqlite_sha256": "e973d279de2803b13037b9e87132be72f28a22d8f9c9bbef79d73093772b1849",
+  "sqlite_version": "3.51.0",
+  "zstd_version": "1.5.7",
+  "platform": "macOS arm64, CMake Release",
+  "host_runs": {
+    "dispersed": {
+      "query_csv_sha256": "a6ecfd03afdcc5085efdf40bb60d0219a80379c97a3a4e7aee7b86d08a38722a",
+      "queries": 586,
+      "rows_per_pass": 8163,
+      "result_fnv1a64": "0d867bc541b01624",
+      "per_query_rows_and_hashes_match_source": true,
+      "warm_passes": 2,
+      "runs": [
+        {
+          "pair": 1,
+          "layout": "old",
+          "init_ms": 68.207417,
+          "first_pass": {
+            "count": 586,
+            "p50_us": 17581.333,
+            "p95_us": 96320.542,
+            "p99_us": 200214.541,
+            "max_us": 254320.958
+          },
+          "warm": {
+            "count": 1172,
+            "p50_us": 14935.5,
+            "p95_us": 36827.666,
+            "p99_us": 52706.792,
+            "max_us": 182472.875
+          },
+          "incremental_rss_bytes": 7831552,
+          "context_pread_bytes": 3857402635,
+          "context_block_misses": 37771,
+          "geometry_pread_bytes": 1319880932,
+          "geometry_block_misses": 15408
+        },
+        {
+          "pair": 1,
+          "layout": "eight",
+          "init_ms": 12.403334,
+          "first_pass": {
+            "count": 586,
+            "p50_us": 707.416,
+            "p95_us": 1749.25,
+            "p99_us": 2214.125,
+            "max_us": 2632.333
+          },
+          "warm": {
+            "count": 1172,
+            "p50_us": 732.292,
+            "p95_us": 1946.667,
+            "p99_us": 2808.75,
+            "max_us": 8597.167
+          },
+          "incremental_rss_bytes": 7454720,
+          "context_pread_bytes": 175032118,
+          "context_block_misses": 39515,
+          "geometry_pread_bytes": 144180841,
+          "geometry_block_misses": 13200
+        },
+        {
+          "pair": 2,
+          "layout": "eight",
+          "init_ms": 12.069458,
+          "first_pass": {
+            "count": 586,
+            "p50_us": 756.917,
+            "p95_us": 1858.625,
+            "p99_us": 3242.833,
+            "max_us": 4592.083
+          },
+          "warm": {
+            "count": 1172,
+            "p50_us": 742.584,
+            "p95_us": 1879.458,
+            "p99_us": 3249.417,
+            "max_us": 6250.417
+          },
+          "incremental_rss_bytes": 7503872,
+          "context_pread_bytes": 175032118,
+          "context_block_misses": 39515,
+          "geometry_pread_bytes": 144180841,
+          "geometry_block_misses": 13200
+        },
+        {
+          "pair": 2,
+          "layout": "old",
+          "init_ms": 16.371,
+          "first_pass": {
+            "count": 586,
+            "p50_us": 16785.125,
+            "p95_us": 46720.167,
+            "p99_us": 96834.25,
+            "max_us": 269366.166
+          },
+          "warm": {
+            "count": 1172,
+            "p50_us": 9431.417,
+            "p95_us": 23208.125,
+            "p99_us": 31145.375,
+            "max_us": 38390.791
+          },
+          "incremental_rss_bytes": 7913472,
+          "context_pread_bytes": 3857402635,
+          "context_block_misses": 37771,
+          "geometry_pread_bytes": 1319880932,
+          "geometry_block_misses": 15408
+        },
+        {
+          "pair": 3,
+          "layout": "eight",
+          "init_ms": 7.053125,
+          "first_pass": {
+            "count": 586,
+            "p50_us": 431.958,
+            "p95_us": 967.667,
+            "p99_us": 1191.375,
+            "max_us": 1731.667
+          },
+          "warm": {
+            "count": 1172,
+            "p50_us": 425.541,
+            "p95_us": 958.958,
+            "p99_us": 1208.917,
+            "max_us": 1601.333
+          },
+          "incremental_rss_bytes": 7454720,
+          "context_pread_bytes": 175032118,
+          "context_block_misses": 39515,
+          "geometry_pread_bytes": 144180841,
+          "geometry_block_misses": 13200
+        },
+        {
+          "pair": 3,
+          "layout": "old",
+          "init_ms": 7.699583,
+          "first_pass": {
+            "count": 586,
+            "p50_us": 8522.167,
+            "p95_us": 20042.959,
+            "p99_us": 26427.041,
+            "max_us": 35499.375
+          },
+          "warm": {
+            "count": 1172,
+            "p50_us": 8560.375,
+            "p95_us": 19911.917,
+            "p99_us": 26600.75,
+            "max_us": 35928.791
+          },
+          "incremental_rss_bytes": 8192000,
+          "context_pread_bytes": 3857402635,
+          "context_block_misses": 37771,
+          "geometry_pread_bytes": 1319880932,
+          "geometry_block_misses": 15408
+        },
+        {
+          "pair": 4,
+          "layout": "old",
+          "init_ms": 7.678167,
+          "first_pass": {
+            "count": 586,
+            "p50_us": 8560.959,
+            "p95_us": 19978.375,
+            "p99_us": 26226.917,
+            "max_us": 35108.042
+          },
+          "warm": {
+            "count": 1172,
+            "p50_us": 8419.125,
+            "p95_us": 19627.083,
+            "p99_us": 26075.375,
+            "max_us": 35276.625
+          },
+          "incremental_rss_bytes": 7831552,
+          "context_pread_bytes": 3857402635,
+          "context_block_misses": 37771,
+          "geometry_pread_bytes": 1319880932,
+          "geometry_block_misses": 15408
+        },
+        {
+          "pair": 4,
+          "layout": "eight",
+          "init_ms": 6.885042,
+          "first_pass": {
+            "count": 586,
+            "p50_us": 408.792,
+            "p95_us": 911,
+            "p99_us": 1146.25,
+            "max_us": 1412.625
+          },
+          "warm": {
+            "count": 1172,
+            "p50_us": 407.875,
+            "p95_us": 907.25,
+            "p99_us": 1164.541,
+            "max_us": 1434.709
+          },
+          "incremental_rss_bytes": 7454720,
+          "context_pread_bytes": 175032118,
+          "context_block_misses": 39515,
+          "geometry_pread_bytes": 144180841,
+          "geometry_block_misses": 13200
+        }
+      ]
+    },
+    "moving": {
+      "query_csv_sha256": "5f6ab0740da71f379ad3766d2b55a322184116994f25adb489571006bc17d2a3",
+      "queries": 4688,
+      "rows_per_pass": 36101,
+      "result_fnv1a64": "2b005f8c39c8b63e",
+      "per_query_rows_and_hashes_match_source": true,
+      "warm_passes": 2,
+      "runs": [
+        {
+          "pair": 1,
+          "layout": "old",
+          "init_ms": 9.957833,
+          "first_pass": {
+            "count": 4688,
+            "p50_us": 27.833,
+            "p95_us": 7149.458,
+            "p99_us": 11952.209,
+            "max_us": 28835.917
+          },
+          "warm": {
+            "count": 9376,
+            "p50_us": 28.458,
+            "p95_us": 7122.75,
+            "p99_us": 11949.25,
+            "max_us": 29014.792
+          },
+          "incremental_rss_bytes": 8273920,
+          "context_pread_bytes": 3090309840,
+          "context_block_misses": 30423,
+          "geometry_pread_bytes": 1093950400,
+          "geometry_block_misses": 12759
+        },
+        {
+          "pair": 1,
+          "layout": "eight",
+          "init_ms": 7.667167,
+          "first_pass": {
+            "count": 4688,
+            "p50_us": 25.709,
+            "p95_us": 360.875,
+            "p99_us": 590.333,
+            "max_us": 1342.584
+          },
+          "warm": {
+            "count": 9376,
+            "p50_us": 25.792,
+            "p95_us": 362.792,
+            "p99_us": 591,
+            "max_us": 1254.291
+          },
+          "incremental_rss_bytes": 7782400,
+          "context_pread_bytes": 141201098,
+          "context_block_misses": 31863,
+          "geometry_pread_bytes": 124326125,
+          "geometry_block_misses": 10968
+        },
+        {
+          "pair": 2,
+          "layout": "eight",
+          "init_ms": 7.326166,
+          "first_pass": {
+            "count": 4688,
+            "p50_us": 25.084,
+            "p95_us": 358.583,
+            "p99_us": 576.375,
+            "max_us": 1300.75
+          },
+          "warm": {
+            "count": 9376,
+            "p50_us": 25.667,
+            "p95_us": 355.75,
+            "p99_us": 576.833,
+            "max_us": 1302.916
+          },
+          "incremental_rss_bytes": 7634944,
+          "context_pread_bytes": 141201098,
+          "context_block_misses": 31863,
+          "geometry_pread_bytes": 124326125,
+          "geometry_block_misses": 10968
+        },
+        {
+          "pair": 2,
+          "layout": "old",
+          "init_ms": 8.295166,
+          "first_pass": {
+            "count": 4688,
+            "p50_us": 27.792,
+            "p95_us": 7183.042,
+            "p99_us": 12017.625,
+            "max_us": 28526.459
+          },
+          "warm": {
+            "count": 9376,
+            "p50_us": 28.5,
+            "p95_us": 7102.791,
+            "p99_us": 11883.833,
+            "max_us": 29846.708
+          },
+          "incremental_rss_bytes": 8159232,
+          "context_pread_bytes": 3090309840,
+          "context_block_misses": 30423,
+          "geometry_pread_bytes": 1093950400,
+          "geometry_block_misses": 12759
+        },
+        {
+          "pair": 3,
+          "layout": "eight",
+          "init_ms": 6.960041,
+          "first_pass": {
+            "count": 4688,
+            "p50_us": 24.125,
+            "p95_us": 332.625,
+            "p99_us": 540.292,
+            "max_us": 1211.625
+          },
+          "warm": {
+            "count": 9376,
+            "p50_us": 23.917,
+            "p95_us": 329.167,
+            "p99_us": 534.833,
+            "max_us": 1192.083
+          },
+          "incremental_rss_bytes": 7602176,
+          "context_pread_bytes": 141201098,
+          "context_block_misses": 31863,
+          "geometry_pread_bytes": 124326125,
+          "geometry_block_misses": 10968
+        },
+        {
+          "pair": 3,
+          "layout": "old",
+          "init_ms": 7.70325,
+          "first_pass": {
+            "count": 4688,
+            "p50_us": 26.542,
+            "p95_us": 6948.875,
+            "p99_us": 11560.291,
+            "max_us": 27728.958
+          },
+          "warm": {
+            "count": 9376,
+            "p50_us": 29.375,
+            "p95_us": 7321.208,
+            "p99_us": 13645.75,
+            "max_us": 101254.791
+          },
+          "incremental_rss_bytes": 8224768,
+          "context_pread_bytes": 3090309840,
+          "context_block_misses": 30423,
+          "geometry_pread_bytes": 1093950400,
+          "geometry_block_misses": 12759
+        },
+        {
+          "pair": 4,
+          "layout": "old",
+          "init_ms": 8.003041,
+          "first_pass": {
+            "count": 4688,
+            "p50_us": 26.667,
+            "p95_us": 7066.708,
+            "p99_us": 11754.125,
+            "max_us": 29549.084
+          },
+          "warm": {
+            "count": 9376,
+            "p50_us": 25.625,
+            "p95_us": 6805.875,
+            "p99_us": 11452.125,
+            "max_us": 28073.291
+          },
+          "incremental_rss_bytes": 8552448,
+          "context_pread_bytes": 3090309840,
+          "context_block_misses": 30423,
+          "geometry_pread_bytes": 1093950400,
+          "geometry_block_misses": 12759
+        },
+        {
+          "pair": 4,
+          "layout": "eight",
+          "init_ms": 6.92125,
+          "first_pass": {
+            "count": 4688,
+            "p50_us": 23.583,
+            "p95_us": 333.542,
+            "p99_us": 542.791,
+            "max_us": 1212.625
+          },
+          "warm": {
+            "count": 9376,
+            "p50_us": 23.75,
+            "p95_us": 331.791,
+            "p99_us": 545.167,
+            "max_us": 1190.084
+          },
+          "incremental_rss_bytes": 7815168,
+          "context_pread_bytes": 141201098,
+          "context_block_misses": 31863,
+          "geometry_pread_bytes": 124326125,
+          "geometry_block_misses": 10968
+        }
+      ]
+    }
+  },
+  "artifacts": {
+    "old": {
+      "context": {
+        "file": "baden-wuerttemberg_2026-10-27-packed-v1.context.yspc",
+        "bytes": 804040013,
+        "logical_bytes": 3212685312,
+        "sha256": "66bff716fa57500f482f7a8707fb1fcfa059beadcecab260b34934b7576666e5",
+        "blocks": 12256,
+        "geometry_records": 0,
+        "logical_sha256": "f99bfd6a9775e9a4d4d7ca8bd2620dd2636225c4794b3e5d9dd14ca7dce3a388",
+        "geometry_rows": 1085790
+      },
+      "geometry": {
+        "file": "baden-wuerttemberg_2026-10-27-packed-v1.ways.yspg",
+        "bytes": 60413284,
+        "logical_bytes": 149094775,
+        "sha256": "14ebf59778ecaff7e5cd270363b97091a4f691ccac6083d438c2108090ca0f9e",
+        "blocks": 569,
+        "geometry_records": 1085790
+      },
+      "download_bytes_with_nodes": 868339526,
+      "installed_bytes_with_nodes": 885658829
+    },
+    "eight": {
+      "context": {
+        "file": "baden-wuerttemberg_2026-10-27-packed-v1.context.yspc",
+        "bytes": 962711164,
+        "logical_bytes": 3212685312,
+        "sha256": "4dc32585133c9a333c200575ddf3d518a593996b19c9bac7aadc12822d31c1b0",
+        "blocks": 392174,
+        "geometry_records": 0,
+        "logical_sha256": "464ba14c033fb8ceff23665a0df2ac383d369d79845ed9ff30f78a49d494490f",
+        "geometry_rows": 1085790
+      },
+      "geometry": {
+        "file": "baden-wuerttemberg_2026-10-27-packed-v1.ways.yspg",
+        "bytes": 62580615,
+        "logical_bytes": 149094775,
+        "sha256": "d8583a220b470202a3326835e6d9dd4109f18b996ab0be1a8a2ea5240dbce7c8",
+        "blocks": 18201,
+        "geometry_records": 1085790
+      },
+      "download_bytes_with_nodes": 1028832673,
+      "installed_bytes_with_nodes": 1046497311
+    }
+  },
+  "geometry_check": {
+    "schema": 1,
+    "overall_success": true,
+    "verification": "Every source way_geom row compared byte for byte with the persistent native production reader; Int64 ID and exact UTF-8 JSON retained.",
+    "record_hash_encoding": "Ascending signed Int64 way ID, <qQ> little-endian ID and UTF-8 byte length, then exact UTF-8 points_json bytes.",
+    "geometry_count": 1085790,
+    "source_records_sha256": "843a3cdebd1d60e707b4776c75c75341907c6a893dbb351182f6dbc6b5e2e4fd",
+    "native_records_sha256": "843a3cdebd1d60e707b4776c75c75341907c6a893dbb351182f6dbc6b5e2e4fd",
+    "elapsed_seconds": 3.0606044169981033,
+    "native_io_stats": {
+      "format": "YSPGEO1",
+      "codec": 2,
+      "block_bytes": 8192,
+      "source_sqlite_sha256": "e973d279de2803b13037b9e87132be72f28a22d8f9c9bbef79d73093772b1849",
+      "decoder_workspace_bytes": 95968,
+      "encoded_scratch_capacity_bytes": 9216,
+      "logical_bytes": 149094775,
+      "block_cache_capacity_bytes": 524288,
+      "block_cache_resident_bytes": 524288,
+      "block_cache_peak_bytes": 524288,
+      "block_cache_hits": 1085665,
+      "block_cache_misses": 18201,
+      "record_cache_capacity_bytes": 65536,
+      "record_cache_resident_bytes": 21902,
+      "record_cache_peak_bytes": 65536,
+      "record_cache_entries": 256,
+      "record_cache_hits": 0,
+      "record_cache_misses": 1085790,
+      "index_sample_capacity_bytes": 65536,
+      "index_sample_bytes": 65312,
+      "largest_caller_result_bytes": 12221,
+      "file": {
+        "mode": "bounded_pread",
+        "mapped_bytes": 0,
+        "page_bytes": 4096,
+        "page_cache_capacity_bytes": 393216,
+        "page_cache_resident_bytes": 393216,
+        "page_cache_peak_bytes": 393216,
+        "page_cache_hits": 6707726,
+        "page_cache_misses": 6470,
+        "pread_calls": 25212,
+        "pread_bytes": 89081735,
+        "largest_pread_request_bytes": 49152
+      }
+    }
+  },
+  "pool": {
+    "connection_count": 8,
+    "queries_per_connection": 586,
+    "all_connection_results_identical": true,
+    "result_fnv1a64": "0d867bc541b01624",
+    "observed_snapshot_incremental_rss_bytes": 49119232,
+    "memory_gate_pass": true,
+    "cache_bounds_pass": true
+  },
+  "verified_tables": 49,
+  "logical_verification": {
+    "all_original_logical_table_counts_preserved": true,
+    "original_metadata_values_preserved": true,
+    "every_original_geometry_text_exact": true,
+    "geometry_rows": 1085790
+  },
+  "android_first_attempt": {
+    "city": "Pforzheim",
+    "latitude": 48.878,
+    "longitude": 8.715,
+    "way": "143832906",
+    "limit": 10,
+    "iteration": 0,
+    "query_ms": 1168.549667,
+    "stages": {
+      "candidate_query_ms": 524.192,
+      "city_context_ms": 300.295959,
+      "topology_ms": 294.996791,
+      "selection_ms": 2.934,
+      "route_membership_ms": 13.567625,
+      "settlement_context_ms": 32.275125,
+      "presentation_geometry_ms": 0.275417
+    }
+  },
+  "generation_seconds": {
+    "old": {
+      "geometry": 6.018414916004986,
+      "context": 158.62339741690084,
+      "total_without_packaging_and_verification": 164.6418127499055
+    },
+    "eight": {
+      "geometry": 9.748278416926041,
+      "context": 148.9095352080185,
+      "total_without_packaging_and_verification": 158.65781470795628
+    }
+  },
+  "geometry_verification_runs": [
+    {
+      "method": "ordered_scan",
+      "layout": "eight",
+      "geometries": 1085790,
+      "seconds": 4.241807332960889
+    },
+    {
+      "method": "individual_lookups",
+      "layout": "old",
+      "geometries": 1085790,
+      "seconds": 94.60056183300912
+    },
+    {
+      "method": "ordered_scan",
+      "layout": "old",
+      "geometries": 1085790,
+      "seconds": 4.236293458961882
+    },
+    {
+      "method": "ordered_scan",
+      "layout": "eight",
+      "geometries": 1085790,
+      "seconds": 4.598602542071603
+    }
+  ]
+}
