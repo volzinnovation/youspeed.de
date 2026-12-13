@@ -1,0 +1,25 @@
+{
+  "country": "Spain", "iso2": "ES", "iso3": "ESP", "side": "right", "unit": "km/h", "currency": "EUR",
+  "jurisdictions": "National rules, competent regional authorities and local ordinances. Inventory islands, Ceuta and Melilla separately from mainland pilot coverage.",
+  "law": "Encode Annex IV by posted limit and assessed speed including the urban motorway access exception. Compare points, settlement reductions and criminal referral separately. Test shared-platform roads and eligible lanes per direction, including reserved-lane exceptions and local overrides.",
+  "law_sources": {
+    "Reglamento General de Circulación arts 48, 50 and 52": "https://www.boe.es/buscar/act.php?id=BOE-A-2003-23514#a50",
+    "RDL 6/2015 arts 76, 77, 80 and Annex IV": "https://www.boe.es/buscar/act.php?id=BOE-A-2015-11722#aniv",
+    "Código Penal art 379": "https://www.boe.es/buscar/act.php?id=BOE-A-1995-25444#a379"
+  },
+  "sign_sources": {
+    "Consolidated regulation Title IV and Annex I": "https://www.boe.es/buscar/act.php?id=BOE-A-2003-23514",
+    "RD 465/2025 and transitional provisions": "https://www.boe.es/eli/es/rd/2025/06/10/465"
+  },
+  "signs": "Reconcile the 2025 catalogue revision, withdrawn vs retained designs, old installations, local-language text, works, panels and road markings. Test R-301 vs R-501 and zone vs isolated limits.",
+  "roads": "Audit 20/30/50 urban cases with and without usable lanes, shared surfaces and reserved lanes, travesías, conventional roads vs autovías, local exceptions, ramp and frontage roads. Check mainland and Canary clocks separately. Evaluate regional shards.",
+  "vision": "Split old vs revised faces, multilingual town panels, yellow works backgrounds, school zones, sun glare and parallel service-road signs. Contrast isolated limit and zone entry/exit.",
+  "app": "Check Spanish OCR and regional text independently from UI language. Test a reserved lane with uncertain count, a new and a legacy face, unsupported plate, local-time condition and a French border restore.",
+  "routes": [
+    "Urban shared platform, one eligible lane, multiple lanes and reserved lanes",
+    "Motorway and autovía, parallel service roads and exit controls",
+    "Conventional rural roads, settlement transitions and temporary works",
+    "Second language region and French border approach, offline stop and return"
+  ],
+  "reserve": 1, "transfer": 0
+}

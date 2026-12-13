@@ -1,0 +1,35 @@
+{
+  "country": "United Kingdom", "iso2": "GB", "iso3": "GBR", "side": "left", "unit": "mph", "currency": "GBP",
+  "jurisdictions": "England, Wales, Scotland and Northern Ireland (NI). Keep Crown Dependencies and overseas territories separate.",
+  "law": "Audit the existing illustrative km/h bands and `money_fine_eur` field. Compare fixed offers, points, levies, court discretion and separate sentencing jurisdictions. Trace restricted roads in Wales separately. Test the same numerical speed in different posted bands and countries. Keep the legal comparison in mph, never a rounded km/h delta.",
+  "law_sources": {
+    "RTRA 1984 ss 81–89": "https://www.legislation.gov.uk/ukpga/1984/27/part/VI",
+    "National limits order, check amendments": "https://www.legislation.gov.uk/uksi/1978/1548/made",
+    "Welsh restricted roads order": "https://www.legislation.gov.uk/wsi/2022/800/made",
+    "GB Road Traffic Offenders Act Sch 2": "https://www.legislation.gov.uk/ukpga/1988/53/schedule/2",
+    "GB fixed penalty amendment, trace SI 2000/2792 forward": "https://www.legislation.gov.uk/uksi/2013/1569/pdfs/uksi_20131569_en.pdf",
+    "England and Wales sentencing only": "https://sentencingcouncil.org.uk/guidelines/speeding-revised-2017/",
+    "NI Road Traffic Regulation Order Part VI": "https://www.legislation.gov.uk/nisi/1997/276/part/VI",
+    "NI Offenders Order Sch 1 and Art 59": "https://www.legislation.gov.uk/nisi/1996/1320",
+    "NI fixed penalty amendment, trace SR 2007/319 forward": "https://www.legislation.gov.uk/nisr/2016/182/pdfs/nisr_20160182_en.pdf"
+  },
+  "sign_sources": {
+    "GB TSRGD 2016, all schedules and amendments": "https://www.legislation.gov.uk/uksi/2016/362/contents",
+    "DfT image library": "https://www.gov.uk/guidance/traffic-sign-images",
+    "NI regulations and amendments": "https://www.infrastructure-ni.gov.uk/publications/traffic-signs-regulations-northern-ireland-1997-and-amendments",
+    "NI authorisations": "https://www.infrastructure-ni.gov.uk/articles/traffic-signs-authorisations"
+  },
+  "signs": "Reconcile GB and NI separately, including devolved or special authorisations, Welsh text, temporary layouts and variable faces. Contrast diagram 670 with 671 in GB. A national-limit symbol requires road and vehicle context. Preserve mph even when the sign has no unit.",
+  "roads": "Compare explicit 30 mph with bare 30, symbolic national limits on single and dual carriageways, street lighting, Welsh exceptions and lane-specific gantries. Check NI vs Ireland overlap and GB subdivisions. Audit the historical united-kingdom/result.json and Swift UK-exclusion test before reusing anything. Evaluate regional shards including NI.",
+  "vision": "Stratify by jurisdiction, mph values, national symbols, gantries, bilateral repeaters and bilingual plates. Include left slips while staying on the mainline, right-side exits and opposite traffic. Test the national symbol against unrelated end signs.",
+  "app": "Keep posted mph through map, camera, conditions, speed display, speech, penalty, logs and preview. Compare 30 mph at 48.28032 km/h and either side without double rounding. Audit right-edge assumptions in TrafficSignApplicability and exit/access guards, camera mounting and lane coordinates with actual left-traffic geometry. Include a right-traffic control and NI/IE unit change with unsupported territory.",
+  "routes": [
+    "England urban restricted roads, signs on either side and steering-position controls",
+    "England motorway exits, services, national symbols, single/dual carriageway changes and gantries",
+    "Wales and England boundary, restricted roads, exceptions and bilingual plates",
+    "Scotland urban/rural and trunk-road contrast",
+    "NI urban and motorway signs, distinct jurisdiction and offline restore",
+    "NI rural and border approach, overlap, loss and return. Replay any unapproved crossing."
+  ],
+  "reserve": 2, "transfer": 2
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "YouSpeed Country Onboarding"
+  short_description: "Plan and validate new YouSpeed countries"
+  default_prompt: "Use $youspeed-onboard-country to audit a country, draft its implementation issues, and budget road tests."
