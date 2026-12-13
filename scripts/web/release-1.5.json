@@ -14,7 +14,7 @@
     "release": {
       "nav": "Neu in 1.5",
       "eyebrow": "YouSpeed 1.5",
-      "title": "Fahrtenbuch und Dashcam",
+      "title": "Dashcam und Fahrtenbuch",
       "body": "Du entscheidest vor der Fahrt, ob du die Strecke, ein Video oder beides auf deinem Gerät speicherst.",
       "journal": {
         "title": "Dein privates Fahrtenbuch",
@@ -67,7 +67,7 @@
     "release": {
       "nav": "New in 1.5",
       "eyebrow": "YouSpeed 1.5",
-      "title": "Trip journal and dashcam",
+      "title": "Dashcam and trip journal",
       "body": "Before you set off, choose whether to save the route, a video or both on your phone.",
       "journal": {
         "title": "Your private trip journal",
@@ -120,7 +120,7 @@
     "release": {
       "nav": "Nouveautés 1.5",
       "eyebrow": "YouSpeed 1.5",
-      "title": "Carnet de trajets et dashcam",
+      "title": "Dashcam et carnet de trajets",
       "body": "Avant de partir, choisissez d’enregistrer le trajet, la vidéo ou les deux sur votre téléphone.",
       "journal": {
         "title": "Votre carnet de trajets privé",
@@ -173,7 +173,7 @@
     "release": {
       "nav": "Nieuw in 1.5",
       "eyebrow": "YouSpeed 1.5",
-      "title": "Rittenboek en dashcam",
+      "title": "Dashcam en rittenboek",
       "body": "Kies voor vertrek of je de route, een video of allebei op je telefoon wilt bewaren.",
       "journal": {
         "title": "Je eigen rittenboek",
