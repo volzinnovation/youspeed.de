@@ -111,11 +111,22 @@ struct TrafficSignPresentationCatalog: Decodable, Sendable {
         func imageURL(bundle: Bundle = .main) -> URL? {
             guard let imagePath, imagePath.hasPrefix("tsr/sign-pictograms/"),
                   !imagePath.split(separator: "/").contains("..") else { return nil }
-            let relativePath = String(imagePath.dropFirst("tsr/sign-pictograms/".count))
-            let file = URL(fileURLWithPath: relativePath)
-            let subdirectory = "sign-pictograms/" + file.deletingLastPathComponent().path
-            return bundle.url(forResource: file.deletingPathExtension().lastPathComponent,
-                              withExtension: file.pathExtension, subdirectory: subdirectory)
+            // Keep the resource path relative to the bundle, independent of the working directory.
+            let file = String(imagePath.dropFirst("tsr/".count)) as NSString
+            return bundle.url(forResource: file.lastPathComponent, withExtension: nil,
+                              subdirectory: file.deletingLastPathComponent)
+        }
+
+        func mobiDataContourURL(bundle: Bundle = .main) -> URL? {
+            guard let imagePath, imagePath.hasSuffix(".png") else { return nil }
+            let file = imagePath as NSString
+            let directory: String
+            switch file.deletingLastPathComponent {
+            case "tsr/sign-pictograms/national/DE/png": directory = "sign-pictograms/national/DE/contours"
+            case "tsr/sign-pictograms/png": directory = "sign-pictograms/contours"
+            default: return nil
+            }
+            return bundle.url(forResource: file.lastPathComponent, withExtension: nil, subdirectory: directory)
         }
     }
 

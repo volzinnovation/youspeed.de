@@ -705,9 +705,7 @@ struct MainView: View {
                 if let url = sign.imageURL(), let image = SignPresentationImageCache.image(at: url) {
                     ZStack {
                         if showsMobiDataContour,
-                           sign.imagePath?.hasPrefix("tsr/sign-pictograms/png/") == true,
-                           let contourURL = Bundle.main.url(forResource: url.deletingPathExtension().lastPathComponent,
-                               withExtension: "png", subdirectory: "sign-pictograms/contours"),
+                           let contourURL = sign.mobiDataContourURL(),
                            let contour = SignPresentationImageCache.image(at: contourURL) {
                             // Shared mask has 16 px padding around a 256 px reference square.
                             Image(uiImage: contour).resizable().interpolation(.high)
@@ -1574,8 +1572,7 @@ struct MainView: View {
                     streetName: cityBadgeStreetText ?? "",
                     placeName: cityBadgePlaceText ?? "",
                     districtName: cityBadgeDistrictText ?? "",
-                    highlighted: highlightsCityBadge,
-                    foregroundColor: highlightsCityBadge ? .black : primaryForegroundColor,
+                    foregroundColor: primaryForegroundColor,
                     badgeWidth: badgeWidth,
                     compact: compact
                 )
@@ -1756,10 +1753,6 @@ struct MainView: View {
             return false
         }
         return cityBadgeStreetText != nil || cityBadgePlaceText != nil || cityBadgeDistrictText != nil
-    }
-
-    private var highlightsCityBadge: Bool {
-        viewModel.lastLookupInsideCity == true
     }
 
     private var finePresentation: SpeedPenaltyNotice? {
@@ -2544,7 +2537,6 @@ private struct CityLimitBadgeView: View {
     let streetName: String
     let placeName: String
     let districtName: String
-    let highlighted: Bool
     let foregroundColor: Color
     let badgeWidth: CGFloat
     let compact: Bool
@@ -2560,14 +2552,6 @@ private struct CityLimitBadgeView: View {
         .padding(.horizontal, compact ? 8 : 12)
         .padding(.vertical, compact ? 5 : 8)
         .frame(width: badgeWidth)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(highlighted ? Color(red: 0.97, green: 0.86, blue: 0.30) : .clear)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(highlighted ? Color.black.opacity(0.9) : .clear, lineWidth: 2)
-        )
     }
 
     private func badgeLine(_ text: String, size: CGFloat, weight: Font.Weight) -> some View {

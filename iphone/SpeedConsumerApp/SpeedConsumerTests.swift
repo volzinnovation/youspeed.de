@@ -22140,7 +22140,7 @@ extension SpeedConsumerTests {
 
 extension SpeedConsumerTests {
     @MainActor
-    func testSettlementWeakEvidenceDoesNotSelectPenaltyLocality() {
+    func testPenaltyNoticeUsesInnerCityScheduleForEveryLocality() {
         let model = DriveSessionViewModel()
         model.speedLimitKmh = 50
         model.currentSpeedKmh = 62
@@ -22149,20 +22149,19 @@ extension SpeedConsumerTests {
                 timestamp: timestamp, now: timestamp)
         }
         XCTAssertTrue(model.penaltyRulesAreApplicable)
-        let unknown = SpeedPenaltyRuleEngine.resolveNotice(overspeedKmh: 12,
-            rules: model.activePenaltyRules, insideCity: nil, postedLimitKmh: 50)
-        let outside = SpeedPenaltyRuleEngine.resolveNotice(overspeedKmh: 12,
+        let inner = SpeedPenaltyRuleEngine.resolveNotice(overspeedKmh: 12,
+            rules: model.activePenaltyRules, insideCity: true, postedLimitKmh: 50)
+        let outer = SpeedPenaltyRuleEngine.resolveNotice(overspeedKmh: 12,
             rules: model.activePenaltyRules, insideCity: false, postedLimitKmh: 50)
-        XCTAssertNotEqual(unknown?.moneyFineEUR, outside?.moneyFineEUR)
-        model.lastLookupInsideCity = false
-        model.lastLookupCitySource = "settlement:landuse:low"
-        XCTAssertEqual(model.currentPenaltyNotice?.moneyFineEUR, unknown?.moneyFineEUR)
-        model.lastLookupCitySource = "settlement:traffic_sign:high"
-        XCTAssertEqual(model.currentPenaltyNotice?.moneyFineEUR, outside?.moneyFineEUR)
-        model.lastLookupInsideCity = true
-        model.lastLookupCitySource = "settlement:landuse:low"
-        XCTAssertEqual(model.currentPenaltyNotice?.moneyFineEUR, unknown?.moneyFineEUR)
-        XCTAssertEqual(model.lastLookupInsideCity, true, "The approximate badge retains the nullable classification")
+        XCTAssertNotNil(inner?.moneyFineEUR)
+        XCTAssertNotEqual(inner?.moneyFineEUR, outer?.moneyFineEUR)
+        for inside: Bool? in [nil, false, true] {
+            for source in ["n/a", "settlement:traffic_sign:high", "settlement:landuse:low"] {
+                model.lastLookupInsideCity = inside
+                model.lastLookupCitySource = source
+                XCTAssertEqual(model.currentPenaltyNotice?.moneyFineEUR, inner?.moneyFineEUR)
+            }
+        }
     }
 }
 
@@ -22177,7 +22176,7 @@ extension SpeedConsumerTests {
     }
 
     @MainActor
-    func testSettlementConfidenceLossReachesDrivingBanWarningBeforeEvaluation() {
+    func testDrivingBanWarningUsesInnerCityScheduleWhenSettlementConfidenceDrops() {
         let model = DriveSessionViewModel()
         model.audioAlertsEnabled = false
         model.driveStatus = "running"
@@ -22190,10 +22189,10 @@ extension SpeedConsumerTests {
         model.lastLookupInsideCity = true
         model.lastLookupCitySource = "settlement:traffic_sign:high"
         XCTAssertEqual(model.currentPenaltyNotice?.drivingBanMonths, 1)
-        XCTAssertFalse(model.testApplySettlementContextAndEvaluateDrivingBan(insideCity: true,
-            source: "settlement:landuse:low"), "The old confirmed locality must not trigger a warning for the new weak context")
-        XCTAssertNil(model.currentPenaltyNotice?.drivingBanMonths)
-        XCTAssertEqual(model.lastLookupInsideCity, true)
+        XCTAssertTrue(model.testApplySettlementContextAndEvaluateDrivingBan(insideCity: false,
+            source: "settlement:landuse:low"))
+        XCTAssertEqual(model.currentPenaltyNotice?.drivingBanMonths, 1)
+        XCTAssertEqual(model.lastLookupInsideCity, false)
     }
 }
 

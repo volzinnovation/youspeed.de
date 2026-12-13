@@ -48,7 +48,7 @@ class DutchPenaltyTests {
         assertEquals("140", ConsumerMainScreenLogic.primaryMetricText(state))
         assertEquals("EUR", ConsumerMainScreenLogic.secondaryMetricText(state))
         assertEquals("194", ConsumerMainScreenLogic.primaryMetricText(state.copy(speedLimitKmh = 30, currentSpeedKmh = 42.0)))
-        assertEquals("134", ConsumerMainScreenLogic.primaryMetricText(state.copy(lastLookupInsideCity = false)))
+        assertEquals("140", ConsumerMainScreenLogic.primaryMetricText(state.copy(lastLookupInsideCity = false)))
         assertEquals("126", ConsumerMainScreenLogic.primaryMetricText(state.copy(lastLookupHighway = "motorway")))
         val criminal = state.copy(currentSpeedKmh = 85.0)
         assertEquals("⚖", ConsumerMainScreenLogic.primaryMetricText(criminal))

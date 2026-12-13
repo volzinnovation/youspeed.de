@@ -1,6 +1,7 @@
 import hashlib
 import json
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import jsonschema
 
@@ -13,6 +14,106 @@ def load(name):
     return json.loads((SIGN_ROOT / name).read_text())
 
 
+def assert_german_inventory(entry):
+    lock = load("../sign-assets.lock.json")["files"]
+
+    def checked(path):
+        file = SIGN_ROOT / path
+        assert file.is_file() and not file.is_symlink(), path
+        data = file.read_bytes()
+        key = file.resolve().relative_to(SIGN_ROOT.parent).as_posix()
+        assert hashlib.sha256(data).hexdigest() == lock[key], path
+        return data
+
+    def mirrored(path):
+        assert path.startswith("national/DE/")
+        data = checked(path)
+        assert checked(path.removeprefix("national/DE/")) == data, path
+        return data
+
+    # The mobile selection and its legacy copies cover only the reviewed mobile set.
+    checked("national-set-index-v1.json")
+    assert entry["catalog_path"] == "../prolix-de-class-catalog-v1.json"
+    assert entry["asset_manifest"] == "national/DE/manifest.json"
+    assert entry["selection"] == "national/DE/selection.json"
+    assert entry["originals_path"] == "national/DE/originals"
+    assert entry["png_path"] == "national/DE/png"
+    mobile = json.loads(mirrored(entry["asset_manifest"]))["artworks"]
+    selection = json.loads(mirrored(entry["selection"]))["files"]
+    codes = {row["sign_code"] for row in mobile}
+    assert len(codes) == len(mobile) == entry["display_eligible_assets"]
+    assert codes == {"DE:" + key for key in selection}
+    for row in mobile:
+        revision = str(row["commons_page_revision"])
+        page = urlsplit(row["source_page_permanent_url"])
+        assert page.hostname == "commons.wikimedia.org"
+        assert (parse_qs(page.query).get("oldid") == [revision]
+                or page.path == f"/wiki/Special:PermanentLink/{revision}")
+
+    # The two further official pairs belong to the catalogue and Survey.
+    mapping = json.loads(checked("../sign-mappings/DE.json"))
+    survey = json.loads(checked("survey-class-artwork.json"))
+    (decline,) = mapping["source"]["additional_artwork"]
+    (pedestrian,) = survey["additional_artwork"]
+    assert decline["sign_code"] == "DE:108-12"
+    assert pedestrian["sign_code"] == "DE:133-10"
+    assert parse_qs(urlsplit(decline["source_page_permanent_url"]).query)["oldid"] == ["1134623542"]
+    assert parse_qs(urlsplit(pedestrian["source_url"]).query)["oldid"] == ["1123045647"]
+    assert urlsplit(decline["png_source_url"]).hostname == "thumb.wikimedia.org"
+    assert decline["png_source_sha256"] == "34e3e1139ae37357d9cdb9b3664341e5cc0f73a60bbc583b88586b1fd17a5975"
+    for row in (decline, pedestrian):
+        assert row["png_path"] == f"national/DE/png/de-{row['sign_code'][3:]}.png"
+        assert row["artist"] and row["license"].startswith("Public domain")
+        national = mapping["national_signs"][row["sign_code"]]
+        assert national["svg_path"] == "tsr/sign-pictograms/" + row["original_path"]
+        assert national["image_path"] == "tsr/sign-pictograms/" + row["png_path"]
+
+    # The unknown-weight Mapillary example has an editable source, not a mobile original.
+    sketch = json.loads(checked("national/DE/sources/de-262.json"))
+    assert sketch["kind"] == "inspector_schematic" and sketch["sign_code"] == "DE:262"
+    assert sketch["png_path"] == "national/DE/png/de-262.png"
+    assert sketch["source_revision"] == "a45847f296ea3df879390b21abe13aea0e10f35c"
+    assert sketch["mapillary_label"] == "regulatory--weight-limit--g1"
+    example = mapping["mapillary"][sketch["mapillary_label"]]
+    assert example["sign_code"] == sketch["sign_code"] and example["pictogram_kind"] == "example"
+    assert example["image_path"] == "tsr/sign-pictograms/" + sketch["png_path"]
+    official = mapping["national_signs"]["DE:262"]
+    assert official["image_path"] == "tsr/sign-pictograms/national/DE/vzkat/de-262.png"
+    assert official["svg_path"] == "tsr/sign-pictograms/national/DE/vzkat/svg/de-262.svg"
+    vzkat = json.loads(checked("national/DE/vzkat/manifest.json"))
+    face = next(row for row in vzkat["artworks"] if row["sign_code"] == "DE:262")
+    assert face["provider"] == "BASt" and face["archive_member"] == "262.jpg"
+    for kind, field in (("png", "image_path"), ("svg", "svg_path")):
+        path = face[kind + "_path"]
+        assert official[field] == "tsr/sign-pictograms/" + path
+        assert hashlib.sha256(checked(path)).hexdigest() == face[kind + "_sha256"]
+        assert face[kind + "_sha256"] != sketch["png_sha256" if kind == "png" else "original_sha256"]
+    assert codes.isdisjoint({decline["sign_code"], pedestrian["sign_code"], sketch["sign_code"]})
+
+    # Compare exact paths, pairing and hashes in both trees, including the sources/ exception.
+    inventory = {("originals", "svg"): set(), ("sources", "svg"): set(), ("png", "png"): set()}
+    for row in [*mobile, decline, pedestrian, sketch]:
+        stem = Path(row["png_path"]).stem
+        assert stem.startswith("de-")
+        original_dir = "sources" if row is sketch else "originals"
+        for kind, directory, ext in (("original", original_dir, "svg"), ("png", "png", "png")):
+            path = row[kind + "_path"]
+            assert path == f"national/DE/{directory}/{stem}.{ext}"
+            assert hashlib.sha256(mirrored(path)).hexdigest() == row[kind + "_sha256"], path
+            names = inventory[directory, ext]
+            assert stem not in names, stem
+            names.add(stem)
+    for (directory, ext), names in inventory.items():
+        for root in (SIGN_ROOT, SIGN_ROOT / "national/DE"):
+            assert {p.stem for p in (root / directory).glob(f"de-*.{ext}")} == names
+
+    catalog = json.loads(checked(entry["catalog_path"]))
+    eligible = {row["image_path"] for row in catalog["signs"] if row["display_eligible"]}
+    assert eligible <= {"tsr/sign-pictograms/" + row["png_path"] for row in mobile}
+    weight = next(row for row in catalog["signs"] if row["class_id"] == "maxweight")
+    assert weight["image_path"] is None and weight["display_eligible"] is False
+
+
 def test_national_sign_set_index_is_explicit_and_schema_valid():
     index = load("national-set-index-v1.json")
     schema = load("national-set-schema-v1.json")
@@ -20,15 +121,13 @@ def test_national_sign_set_index_is_explicit_and_schema_valid():
     jsonschema.Draft202012Validator(schema).validate(index)
 
     by_country = {entry["country"]: entry for entry in index["sets"]}
+    assert len(by_country) == len(index["sets"])
     assert set(by_country) == {"DE", "FR", "NL", "BE", "CH"}
     assert by_country["DE"]["status"] == "active"
     assert by_country["CH"]["status"] == "not_ready"
     assert by_country["CH"]["runtime_status"] == "not_ready"
     assert by_country["CH"]["display_eligible_assets"] == 0
-    german_count = len(load("manifest.json")["artworks"])
-    assert by_country["DE"]["display_eligible_assets"] == german_count
-    assert len(list((SIGN_ROOT / "originals").glob("de-*.svg"))) == german_count
-    assert len(list((SIGN_ROOT / "png").glob("de-*.png"))) == german_count
+    assert_german_inventory(by_country["DE"])
 
     for country in ("FR", "NL", "BE"):
         entry = by_country[country]

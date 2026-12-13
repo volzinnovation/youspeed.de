@@ -571,7 +571,7 @@ class ConsumerParityTests {
     }
 
     @Test
-    fun lowConfidenceSettlementDoesNotChooseAnUrbanOrRuralPenaltyVariant() {
+    fun drivingPenaltiesUseInnerCityScheduleForEveryLocality() {
         val rules = PenaltyRulesParser.parse("""
             {"format":"youspeed.penalty.rules","schema_version":1,"land_code":"DEU",
              "land_name":"Deutschland","waehrung_code":"EUR","stufen":[
@@ -584,13 +584,15 @@ class ConsumerParityTests {
         val state = ConsumerUiState(currentSpeedKmh = 86.0, speedLimitKmh = 50,
             activePenaltyRules = ActivePenaltyRules("DEU-rules.json", rules),
             lastLookupInsideCity = false, lastLookupCitySource = "settlement:landuse:low")
-        val unknown = ConsumerMainScreenLogic.currentPenaltyNotice(state.copy(lastLookupInsideCity = null))
-        assertEquals(unknown, ConsumerMainScreenLogic.currentPenaltyNotice(state))
-        assertEquals(200, unknown?.moneyFineEUR)
-        assertEquals(150, ConsumerMainScreenLogic.currentPenaltyNotice(state.copy(lastLookupCitySource = "settlement:zone_traffic:high"))?.moneyFineEUR)
-        assertEquals(260, ConsumerMainScreenLogic.currentPenaltyNotice(state.copy(lastLookupInsideCity = true,
-            lastLookupCitySource = "settlement:zone_traffic:high"))?.moneyFineEUR)
-        assertTrue(ConsumerMainScreenLogic.shouldHighlightCityBadge(state.copy(lastLookupInsideCity = true)))
+        for (locality in listOf(null, false, true)) {
+            for (source in listOf("n/a", "settlement:zone_traffic:high", "settlement:landuse:low")) {
+                val notice = ConsumerMainScreenLogic.currentPenaltyNotice(
+                    state.copy(lastLookupInsideCity = locality, lastLookupCitySource = source),
+                )
+                assertEquals(260, notice?.moneyFineEUR)
+                assertEquals(2, notice?.penaltyPoints)
+            }
+        }
     }
 
     @Test
@@ -636,6 +638,5 @@ class ConsumerParityTests {
         )
 
         assertTrue(ConsumerMainScreenLogic.shouldShowCityBadge(state))
-        assertFalse(ConsumerMainScreenLogic.shouldHighlightCityBadge(state))
     }
 }

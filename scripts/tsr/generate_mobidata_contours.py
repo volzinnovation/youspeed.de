@@ -58,17 +58,29 @@ def contour_png(source: bytes) -> bytes:
 
 
 def generate(root: Path = ROOT, check: bool = False) -> int:
-    destination = root / "contours"
-    manifest = json.loads((root / "manifest.json").read_text())
+    german = root / "national/DE"
+    manifest = json.loads((german / "manifest.json").read_text())
+    # The national selection includes reference artwork outside the driving catalog.
+    # Use the actual display paths, counting aliases that share a PNG only once.
+    catalog = json.loads((root.parent / "prolix-de-class-catalog-v1.json").read_text())
+    eligible = {row["image_path"] for row in catalog["signs"] if row["display_eligible"]}
+    artworks = {"tsr/sign-pictograms/" + row["png_path"]: row for row in manifest["artworks"]}
+    if not eligible or not eligible <= artworks.keys():
+        raise ValueError(f"Invalid German display artwork selection: {eligible - artworks.keys()}")
     entries = []
     payloads = {}
-    for artwork in sorted(manifest["artworks"], key=lambda item: item["png_path"]):
-        source_path = artwork["png_path"]
-        source = (root / source_path).read_bytes()
+    for path in sorted(eligible):
+        artwork = artworks[path]
+        # Contour manifest paths are relative to the country directory in Core.
+        relative = Path(artwork["png_path"]).relative_to("national/DE")
+        if relative.parent != Path("png") or relative.suffix != ".png":
+            raise ValueError(f"Unexpected German pictogram path: {path}")
+        source_path = relative.as_posix()
+        source = (german / relative).read_bytes()
         source_hash = hashlib.sha256(source).hexdigest()
-        if source_hash != artwork["png_sha256"]:
+        if source_hash != artwork["png_sha256"] or (root / relative).read_bytes() != source:
             raise ValueError(f"Shared artwork hash mismatch: {source_path}")
-        name = Path(source_path).name
+        name = relative.name
         data = contour_png(source)
         payloads[name] = data
         entries.append({"source_path": source_path, "source_sha256": source_hash,
@@ -79,16 +91,18 @@ def generate(root: Path = ROOT, check: bool = False) -> int:
                 "purpose": "MobiData source decoration only; original artwork is unchanged.",
                 "artworks": entries}
     payloads["manifest.json"] = (json.dumps(metadata, indent=2) + "\n").encode()
-    if check:
-        for name, expected in payloads.items():
-            if not (destination / name).is_file() or (destination / name).read_bytes() != expected:
-                raise ValueError(f"Missing or outdated contour: {name}")
-        if {p.name for p in destination.iterdir()} != set(payloads):
-            raise ValueError("Unexpected contour files")
-    else:
-        destination.mkdir(exist_ok=True)
-        for name, data in payloads.items():
-            (destination / name).write_bytes(data)
+    for destination in (german / "contours", root / "contours"):
+        if check:
+            for name, expected in payloads.items():
+                target = destination / name
+                if not target.is_file() or target.read_bytes() != expected:
+                    raise ValueError(f"Missing or outdated contour: {target}")
+            if {p.name for p in destination.iterdir()} != set(payloads):
+                raise ValueError(f"Unexpected contour files in {destination}")
+        else:
+            destination.mkdir(exist_ok=True)
+            for name, data in payloads.items():
+                (destination / name).write_bytes(data)
     return len(entries)
 
 
