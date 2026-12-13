@@ -21,8 +21,9 @@ highwater, and pread/cache counters. It does not call process-first I/O
 OS-cold, equate file-backed RSS with anonymous memory, or claim a process peak
 from sparse snapshots. Native files are never mapped. SQLite mmap is disabled
 and its page cache is 1536 KiB; the context native block cache is 2 MiB, geometry
-512 KiB, with a 512 KiB pread index cache per handle. These budgets come from
-the shared native header/accessor. Caller and SQLite allocations
+512 KiB. Each handle also has a 512 KiB budget for index pages and verified
+records. The geometry reader uses 448 KiB for index pages and 64 KiB for recent
+way records. Context uses the full budget for index pages. Caller and SQLite allocations
 are included in measurements rather than assumed away.
 
 The `pool-context-packed` mode retains independent context SQLite

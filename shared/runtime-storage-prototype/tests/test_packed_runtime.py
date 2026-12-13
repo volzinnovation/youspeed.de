@@ -111,6 +111,116 @@ class PackedRuntime(unittest.TestCase):
             self.assertEqual(self.stats(handle,True)['file']['mapped_bytes'],0)
         finally:self.api.ysp_geometry_close(handle)
 
+    def test_verified_geometry_reuse_is_bounded_and_handle_local(self):
+        def pack(name, records):
+            payload = bytearray()
+            index = []
+            for key, raw in records.items():
+                index.append((key, len(payload), len(raw), zlib.crc32(raw)))
+                payload.extend(raw)
+            path = self.root / name
+            path.write_bytes(container(payload, index))
+            return self.opened(path, True)
+
+        def fetch(handle, key):
+            error = c.create_string_buffer(512)
+            value = self.api.ysp_geometry_json(handle, str(key).encode(), error, len(error))
+            self.assertTrue(value, error.value)
+            try:
+                return c.string_at(value)
+            finally:
+                self.api.ysp_packed_free(value)
+
+        records = {key: f'[[{key % 90},1]]'.encode() for key in range(1, 301)}
+        records.update({key: b'[' + b'[1,2],' * 600 + b'[3,4]]' for key in range(301, 331)})
+        first = pack('geometry-reuse.yspg', records)
+        other = pack('geometry-other.yspg', {1: b'[]'})
+        try:
+            self.assertEqual(fetch(first, 1), records[1])
+            before = self.stats(first, True)
+            self.assertEqual(fetch(first, '001'), records[1])
+            after = self.stats(first, True)
+            self.assertEqual(after['record_cache_hits'], 1)
+            self.assertEqual(after['file'], before['file'])
+            self.assertEqual(fetch(other, 1), b'[]')
+            self.assertEqual(self.stats(other, True)['record_cache_hits'], 0)
+
+            # SQLite may still own the returned buffer when its way is evicted.
+            error = c.create_string_buffer(512)
+            held = self.api.ysp_geometry_json(first, b'1', error, len(error))
+            self.assertTrue(held, error.value)
+            try:
+                for key in range(2, 301):
+                    self.assertEqual(fetch(first, key), records[key])
+                self.assertEqual(self.stats(first, True)['record_cache_entries'], 256)
+                self.assertEqual(c.string_at(held), records[1])
+            finally:
+                self.api.ysp_packed_free(held)
+            for key in range(301, 331):
+                self.assertEqual(fetch(first, key), records[key])
+            stats = self.stats(first, True)
+            self.assertLessEqual(stats['record_cache_entries'], 256)
+            self.assertLessEqual(stats['record_cache_peak_bytes'], stats['record_cache_capacity_bytes'])
+            self.assertEqual(stats['record_cache_capacity_bytes'] + stats['file']['page_cache_capacity_bytes'], 512*1024)
+            self.assertEqual(fetch(first, 1), records[1])
+            self.assertEqual(self.stats(first, True)['record_cache_misses'], stats['record_cache_misses'] + 1)
+        finally:
+            self.api.ysp_geometry_close(first)
+            self.api.ysp_geometry_close(other)
+
+    def test_long_geometry_bypasses_record_cache_without_evicting_short_way(self):
+        handle = self.opened(self.geo, True)
+        try:
+            for key in [10, 9007199254740993, 9007199254740993, 10]:
+                error = c.create_string_buffer(512)
+                value = self.api.ysp_geometry_json(handle, str(key).encode(), error, len(error))
+                self.assertTrue(value, error.value)
+                try:
+                    self.assertEqual(c.string_at(value), self.geometry[key].encode())
+                finally:
+                    self.api.ysp_packed_free(value)
+            stats = self.stats(handle, True)
+            self.assertEqual(stats['record_cache_hits'], 1)
+            self.assertEqual(stats['record_cache_entries'], 1)
+            self.assertEqual(stats['record_cache_resident_bytes'], len(self.geometry[10]))
+        finally:
+            self.api.ysp_geometry_close(handle)
+
+    def test_bad_record_crc_is_never_cached(self):
+        raw = b'[[1,2]]'
+        path = self.root / 'bad-record.yspg'
+        path.write_bytes(container(raw, [(1, 0, len(raw), zlib.crc32(raw) ^ 1)]))
+        handle = self.opened(path, True)
+        try:
+            for _ in range(2):
+                error = c.create_string_buffer(512)
+                self.assertFalse(self.api.ysp_geometry_json(handle, b'1', error, len(error)))
+                self.assertIn(b'geometry record CRC mismatch', error.value)
+            self.assertEqual(self.stats(handle, True)['record_cache_entries'], 0)
+        finally:
+            self.api.ysp_geometry_close(handle)
+
+    def test_geometry_index_checks_order_and_crc_across_read_boundaries(self):
+        count = 4097
+        rows = [(i + 1, i * 2, 2, zlib.crc32(b'[]')) for i in range(count)]
+        raw = container(b'[]' * count, rows)
+        path = self.root / 'multi-page.yspg'
+        path.write_bytes(raw)
+        handle = self.opened(path, True)
+        try:
+            # The index is read once, plus the small header and block directory.
+            self.assertLess(self.stats(handle, True)['file']['pread_bytes'], count * 24 + 8192)
+        finally:
+            self.api.ysp_geometry_close(handle)
+        bad_crc = bytearray(raw)
+        bad_crc[128 + (count - 1) * 24 + 20] ^= 1
+        self.rejected(bad_crc, True)
+        for offset in (2048, 4096):
+            bad_order = bytearray(raw)
+            struct.pack_into('<q', bad_order, 128 + offset * 24, offset)
+            refresh(bad_order, index=True)
+            self.rejected(bad_order, True)
+
     def test_actual_cache_caps_and_thread_safe_reads(self):
         for capacity in (2*BLOCK,8*1024*1024):
             handle=self.opened(self.large,cache=capacity)

@@ -234,6 +234,36 @@ class CityContextInstrumentedTest {
         }
     }
 
+    @Test fun namedPolygonOnlyReadsAreaRingsWhenBothAdministrativeLevelsCanCompleteIt() {
+        for (levels in listOf(listOf("6"), listOf("8"), listOf("06", "+8"), listOf("6", "09"))) {
+            val file = createLookupDb("city-admin-levels-${levels.joinToString("-")}.sqlite")
+            populateCoreSchema(file)
+            addSpatialAreaSchema(file)
+            seedCityBoundary(file, 8, 8, "Town", 7.98, 48.98, 8.02, 49.02,
+                rectangleRing(7.98, 48.98, 8.02, 49.02))
+            SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+                // Versioned settlement leaves the city query as the sole consumer of areas.
+                db.execSQL("CREATE TABLE metadata(key TEXT PRIMARY KEY,value TEXT)")
+                db.execSQL("INSERT INTO metadata VALUES('settlement_context_version','1')")
+                for (level in levels) {
+                    val name = if (level.toInt() == 6) "District" else "Town"
+                    db.execSQL("""INSERT INTO areas(row_id,area_id,geometry_type,name,boundary,admin_level,
+                        min_lon,min_lat,max_lon,max_lat,points_json)
+                        VALUES(?,?,'Polygon',?,'administrative',?,7.99,48.99,8.01,49.01,?)""",
+                        arrayOf(level.toInt(), "admin-$level", name, level, rectangleRing(7.99, 48.99, 8.01, 49.01)))
+                }
+            }
+            val complete = levels.size == 2
+            val expectedName = if (complete) "Town (District)" else "Town"
+            spatialLookup(file).use { lookup ->
+                assertEquals(expectedName, lookup.lookupCityContext(49.0, 8.0).cityName)
+                assertEquals(expectedName, lookup.lookup(49.0, 8.0, 120.0, 32, null).cityName)
+                // One primary ring, plus both area rings only for potential district completion.
+                assertEquals(levels.toString(), if (complete) 3L else 1L, lookup.cacheStats().rings.decodes)
+            }
+        }
+    }
+
     @Test
     fun adminPolygon_formatsAdminLevel9WithAdminLevel6Qualifier() {
         val dbFile = createLookupDb("city-admin-polygon-prefers-level8.sqlite")

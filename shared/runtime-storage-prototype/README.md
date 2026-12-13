@@ -6,8 +6,11 @@ and exact-text geometry containers described in
 `shared/packed-runtime/FORMAT.md`. The core has no SQLite dependency; the VFS
 links the same SQLite engine as its consuming connection. Persistent handles
 serialize reads and expose actual cache and pread statistics. Context defaults
-to a 2 MiB decoded-block cache and geometry to 512 KiB, with a 512 KiB index-page
-cache per handle. The shared `ysp_sqlite_cache_kib()` accessor supplies the
+to a 2 MiB decoded-block cache and geometry to 512 KiB. The additional 512 KiB
+per handle holds index pages, with 64 KiB of that budget reserved on geometry
+handles for up to 256 recently used, CRC-verified records of at most 4 KiB each.
+Each caller owns its returned copy. Closing a handle drops all of its records.
+The shared `ysp_sqlite_cache_kib()` accessor supplies the
 1536 KiB SQLite page-cache budget to both clients. Caller results and platform allocations are
 measured separately. Every read uses `pread`/`pread64`; no file is mapped.
 The private Zstandard wrapper hides its symbols from other native SDKs and

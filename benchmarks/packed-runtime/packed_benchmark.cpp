@@ -43,7 +43,16 @@ std::string stats(std::vector<double> values){std::sort(values.begin(),values.en
 std::vector<std::array<double,3>> queries(const char* csv){std::istringstream input(csv?csv:"");std::string line;std::vector<std::array<double,3>> result;while(std::getline(input,line)){if(line.empty()||line[0]=='#'||line.rfind("lat,",0)==0)continue;std::replace(line.begin(),line.end(),',',' ');std::istringstream row(line);std::array<double,3> value{};check(bool(row>>value[0]>>value[1]>>value[2]),"invalid benchmark CSV");check(std::isfinite(value[0])&&std::isfinite(value[1])&&std::isfinite(value[2])&&std::abs(value[0])<85&&std::abs(value[1])<180&&value[2]>0&&value[2]<=10000,"benchmark coordinate/radius outside scope");result.push_back(value);}check(!result.empty()&&result.size()<=100000,"empty/oversized benchmark corpus");return result;}
 int64_t integerField(const std::string& json,const std::string& name){const auto found=json.find("\""+name+"\":");check(found!=std::string::npos,"missing benchmark diagnostic field");return std::stoll(json.substr(json.find(':',found)+1));}
 std::string owned(char* value){if(!value)return "null";std::string result(value);ysp_packed_free(value);return result;}
-bool cacheWithin(const std::string& value){if(value=="null")return true;return integerField(value,"block_cache_peak_bytes")<=integerField(value,"block_cache_capacity_bytes")&&integerField(value,"page_cache_peak_bytes")<=integerField(value,"page_cache_capacity_bytes")&&integerField(value,"mapped_bytes")==0;}
+bool cacheWithin(const std::string& value){
+    if(value=="null")return true;
+    const auto pageBudget=integerField(value,"page_cache_capacity_bytes");
+    const bool geometry=value.find("YSPGEO1")!=std::string::npos;
+    const auto recordBudget=geometry?integerField(value,"record_cache_capacity_bytes"):0;
+    return integerField(value,"block_cache_peak_bytes")<=integerField(value,"block_cache_capacity_bytes")
+        && integerField(value,"page_cache_peak_bytes")<=pageBudget
+        && (!geometry||integerField(value,"record_cache_peak_bytes")<=recordBudget)
+        && pageBudget+recordBudget<=512*1024 && integerField(value,"mapped_bytes")==0;
+}
 std::string sqliteConfiguration(){return "PRAGMA mmap_size=0;PRAGMA cache_size=-"+std::to_string(ysp_sqlite_cache_kib())+";PRAGMA query_only=ON;";}
 void geometryScalar(sqlite3_context* context,int argc,sqlite3_value** argv){if(argc!=1||sqlite3_value_type(argv[0])==SQLITE_NULL){sqlite3_result_null(context);return;}char error[512]{};char* value=ysp_geometry_json(sqlite3_user_data(context),reinterpret_cast<const char*>(sqlite3_value_text(argv[0])),error,sizeof error);if(!value){sqlite3_result_error(context,error,-1);return;}sqlite3_result_text(context,value,-1,&ysp_packed_free);}
 uint64_t rowHash(uint64_t digest,sqlite3_stmt* statement){for(int column=0;column<sqlite3_column_count(statement);++column){const uint8_t type=sqlite3_column_type(statement,column);digest=hash(digest,&type,sizeof type);if(type==SQLITE_INTEGER){const auto value=sqlite3_column_int64(statement,column);digest=hash(digest,&value,sizeof value);}else if(type==SQLITE_FLOAT){const auto value=sqlite3_column_double(statement,column);digest=hash(digest,&value,sizeof value);}else if(type==SQLITE_TEXT||type==SQLITE_BLOB){const uint64_t size=sqlite3_column_bytes(statement,column);digest=hash(digest,&size,sizeof size);const auto value=type==SQLITE_TEXT?sqlite3_column_text(statement,column):static_cast<const unsigned char*>(sqlite3_column_blob(statement,column));digest=hash(digest,value,size);}}return digest;}

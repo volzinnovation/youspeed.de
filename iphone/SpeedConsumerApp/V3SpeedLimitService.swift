@@ -9691,13 +9691,7 @@ final class V3SpeedLimitService: @unchecked Sendable {
             polygonResult = nil
         }
 
-        // A named admin polygon with a district already has the maximum score
-        // (50 + 2 + 1). Ties retain it, so an areas scan cannot improve this
-        // result. On packed regional maps that scan can exceed the GPS interval
-        // and make every otherwise valid lookup superseded before publication.
-        let needsAreaFallback = polygonResult.map { cityContextResolutionScore($0) < 53 } ?? true
-        let hasAreasTables = needsAreaFallback && tableExists(db: db, name: "areas") && tableExists(db: db, name: "areas_rtree")
-        let areaResult: ResolvedCityContext? = hasAreasTables
+        let areaResult: ResolvedCityContext? = cityAreaFallbackCanImprove(polygonResult, db: db, lat: lat, lon: lon)
             ? resolveCityContextFromAreas(db: db, lat: lat, lon: lon)
             : nil
 
@@ -9735,6 +9729,44 @@ final class V3SpeedLimitService: @unchecked Sendable {
             placeCandidates: resolved.placeCandidates,
             resolveMs: elapsed
         )
+    }
+
+    private static let areaCandidateLimit = 512
+
+    private func cityAreaFallbackCanImprove(
+        _ primary: ResolvedCityContext?, db: OpaquePointer, lat: Double, lon: Double
+    ) -> Bool {
+        let score = primary.map(cityContextResolutionScore) ?? 0
+        guard score < 53, tableExists(db: db, name: "areas"), tableExists(db: db, name: "areas_rtree") else {
+            return false
+        }
+        guard score == 52 else { return true }
+
+        // Ties retain the primary polygon. Only an exact polygon with a distinct
+        // district can beat 52. Both levels must intersect the fix among the
+        // point overlaps admitted before nearby places in the full query.
+        guard columnExists(db: db, table: "areas", column: "points_json") else { return false }
+        let sql = """
+        SELECT COALESCE(MAX(CAST(a.admin_level AS INTEGER) = 6)
+                    AND MAX(CAST(a.admin_level AS INTEGER) IN (8,9)), 0)
+        FROM areas a
+        WHERE a.boundary = 'administrative' AND a.row_id IN (
+            SELECT row_id FROM areas_rtree
+            WHERE min_lon <= ?1 AND max_lon >= ?2
+              AND min_lat <= ?3 AND max_lat >= ?4
+            ORDER BY row_id LIMIT ?5
+        )
+        """
+        // If the probe fails, let the existing resolver handle the fallback.
+        var stmt: OpaquePointer?
+        guard resources.prepare(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else { return true }
+        defer { resources.release(stmt) }
+        sqlite3_bind_double(stmt, 1, lon)
+        sqlite3_bind_double(stmt, 2, lon)
+        sqlite3_bind_double(stmt, 3, lat)
+        sqlite3_bind_double(stmt, 4, lat)
+        sqlite3_bind_int64(stmt, 5, Int64(Self.areaCandidateLimit))
+        return sqlite3_step(stmt) != SQLITE_ROW || sqlite3_column_int(stmt, 0) != 0
     }
 
     private func preferredCityContext(primary: ResolvedCityContext, fallback: ResolvedCityContext) -> ResolvedCityContext {
@@ -9955,8 +9987,7 @@ final class V3SpeedLimitService: @unchecked Sendable {
     private func resolveCityContextFromAreas(
         db: OpaquePointer,
         lat: Double,
-        lon: Double,
-        limitRows: Int = 512
+        lon: Double
     ) -> ResolvedCityContext {
         let hasPointsColumn = columnExists(db: db, table: "areas", column: "points_json")
         // Keep the two RTree searches separate. An OR involving a.place makes
@@ -10017,7 +10048,7 @@ final class V3SpeedLimitService: @unchecked Sendable {
         sqlite3_bind_double(stmt, 6, lon - 0.3)
         sqlite3_bind_double(stmt, 7, lat + 0.3)
         sqlite3_bind_double(stmt, 8, lat - 0.3)
-        sqlite3_bind_int64(stmt, 9, Int64(limitRows))
+        sqlite3_bind_int64(stmt, 9, Int64(Self.areaCandidateLimit))
 
         var areas: [AreaCandidate] = []
         while sqlite3_step(stmt) == SQLITE_ROW {

@@ -34,6 +34,61 @@ void setError(char* out,size_t size,const char* message){if(out&&size){const siz
 void clearError(char* out,size_t size){if(out&&size)out[0]=0;}
 char* copied(const std::string& value){auto out=static_cast<char*>(std::malloc(value.size()+1));check(out!=nullptr,"packed result allocation failed");std::memcpy(out,value.data(),value.size());out[value.size()]=0;return out;}
 
+// Nearby fixes revisit the same short ways, often spread across many more
+// compressed blocks than the two geometry slots. Keep verified records in the
+// owning immutable handle, sharing the existing 512 KiB index-page budget.
+class GeometryCache {
+    struct Record {
+        std::string json;
+        std::list<uint64_t>::iterator recent;
+    };
+    std::unordered_map<uint64_t, Record> records_;
+    std::list<uint64_t> recent_;
+    size_t bytes_ = 0, peak_ = 0;
+    uint64_t hits_ = 0, misses_ = 0;
+public:
+    static constexpr size_t CAPACITY = 64 * 1024, MAX_RECORDS = 256;
+
+    char* lookup(uint64_t id) {
+        auto found = records_.find(id);
+        if (found == records_.end()) {
+            ++misses_;
+            return nullptr;
+        }
+        ++hits_;
+        recent_.splice(recent_.begin(), recent_, found->second.recent);
+        return copied(found->second.json); // SQLite owns its copy across evictions.
+    }
+
+    void remember(uint64_t id, const char* json, size_t size) {
+        if (size > CAPACITY / 16) return; // A long way must not flush the working set.
+        while (records_.size() >= MAX_RECORDS || bytes_ + size > CAPACITY) {
+            auto victim = records_.find(recent_.back());
+            bytes_ -= victim->second.json.size();
+            records_.erase(victim);
+            recent_.pop_back();
+        }
+        recent_.push_front(id);
+        try {
+            records_.emplace(id, Record{std::string(json, size), recent_.begin()});
+        } catch (...) {
+            recent_.pop_front();
+            throw;
+        }
+        bytes_ += size;
+        peak_ = std::max(peak_, bytes_);
+    }
+
+    void writeStats(std::ostream& out) const {
+        out << ",\"record_cache_capacity_bytes\":" << CAPACITY
+            << ",\"record_cache_resident_bytes\":" << bytes_
+            << ",\"record_cache_peak_bytes\":" << peak_
+            << ",\"record_cache_entries\":" << records_.size()
+            << ",\"record_cache_hits\":" << hits_
+            << ",\"record_cache_misses\":" << misses_;
+    }
+};
+
 class BlockPack {
     struct CachedBlock {std::vector<uint8_t> bytes;std::list<uint64_t>::iterator recent;};
     ysp_storage::BoundedFile file_;
@@ -46,9 +101,37 @@ class BlockPack {
     std::unordered_map<uint64_t,CachedBlock> cache_;
     std::list<uint64_t> recent_;
     std::vector<uint8_t> encodedScratch_;
+    GeometryCache records_;
 
     BlockEntry entry(uint64_t id){check(id<count_,"packed block outside directory");return file_.value<BlockEntry>(directory_+id*sizeof(BlockEntry));}
     GeometryEntry geometryEntry(uint64_t id){check(id<indexCount_,"geometry index outside directory");return file_.value<GeometryEntry>(index_+id*sizeof(GeometryEntry));}
+
+    void validateGeometryIndex(uint32_t expectedCRC) {
+        // Check the CRC and the ordered, gap-free payload in one sequential
+        // pass. An opening scan has no reuse for the random-access page cache.
+        std::array<GeometryEntry, 2048> rows;
+        uint32_t crc = 0;
+        int64_t previous = 0;
+        uint64_t payloadEnd = 0;
+        for (uint64_t start = 0; start < indexCount_;) {
+            const size_t count = std::min<uint64_t>(rows.size(), indexCount_ - start);
+            const size_t bytes = count * sizeof(GeometryEntry);
+            file_.direct(index_ + start * sizeof(GeometryEntry), rows.data(), bytes);
+            crc = static_cast<uint32_t>(crc32(crc, reinterpret_cast<const Bytef*>(rows.data()), static_cast<uInt>(bytes)));
+            for (size_t i = 0; i < count; ++i) {
+                const auto& row = rows[i];
+                check(row.way > previous && row.bytes > 0 && row.bytes <= MAX_GEOMETRY_RECORD &&
+                      row.offset == payloadEnd && row.offset <= logical_ && row.bytes <= logical_ - row.offset,
+                      "invalid geometry identity/payload ordering");
+                previous = row.way;
+                payloadEnd = row.offset + row.bytes;
+            }
+            start += count;
+        }
+        check(crc == expectedCRC, "geometry index CRC mismatch");
+        check(payloadEnd == logical_, "unindexed geometry payload");
+    }
+
     const std::vector<uint8_t>& block(uint64_t id){
         auto found=cache_.find(id);
         if(found!=cache_.end()){++hits_;recent_.splice(recent_.begin(),recent_,found->second.recent);return found->second.bytes;}
@@ -76,7 +159,8 @@ class BlockPack {
         return cache_.emplace(id,CachedBlock{std::move(raw),recent_.begin()}).first->second.bytes;
     }
 public:
-    explicit BlockPack(const char* path,bool geometry,uint64_t cacheBytes):file_(path?path:""),geometry_(geometry){
+    explicit BlockPack(const char* path,bool geometry,uint64_t cacheBytes)
+        : file_(path ? path : "", 512 * 1024 - (geometry ? GeometryCache::CAPACITY : 0)), geometry_(geometry) {
         const uint16_t hostEndian=1;check(*reinterpret_cast<const uint8_t*>(&hostEndian)==1,"packed runtime requires little-endian host");
         check(file_.size()>=HEADER_BYTES,"truncated packed runtime header");std::array<uint8_t,HEADER_BYTES> h{};file_.direct(0,h.data(),h.size());
         check(std::memcmp(h.data(),geometry?"YSPGEO1\0":"YSPCTX1\0",8)==0,"unsupported packed runtime magic");
@@ -94,12 +178,11 @@ public:
         if(geometry){
             check(index_==HEADER_BYTES&&indexCount_<=(file_.size()-index_)/sizeof(GeometryEntry),"geometry index outside file");
             check(index_<=directory_&&indexCount_*sizeof(GeometryEntry)<=directory_-index_,"geometry index overlaps block directory");
-            check(file_.crc(index_,indexCount_*sizeof(GeometryEntry))==field<uint32_t>(&h[84]),"geometry index CRC mismatch");
+            validateGeometryIndex(field<uint32_t>(&h[84]));
         }else check(logical_>0&&indexCount_==0&&index_==0&&field<uint32_t>(&h[84])==0,"invalid packed context image/index");
         check(file_.crc(directory_,count_*sizeof(BlockEntry))==field<uint32_t>(&h[80]),"packed block directory CRC mismatch");
         uint64_t end=0;
         for(uint64_t i=0;i<count_;++i){const auto b=entry(i);const auto raw=std::min<uint64_t>(BLOCK_BYTES,logical_-i*BLOCK_BYTES);check(b.reserved==0&&b.raw==raw&&b.encoded>0&&b.encoded<=BLOCK_BYTES+1024,"invalid packed block descriptor");check(b.offset>=end&&b.offset<=file_.size()-data_&&b.encoded<=file_.size()-data_-b.offset,"overlapping/out-of-bounds packed blocks");end=b.offset+b.encoded;}
-        if(geometry){int64_t previous=0;uint64_t payloadEnd=0;for(uint64_t i=0;i<indexCount_;++i){const auto row=geometryEntry(i);check(row.way>previous&&row.bytes>0&&row.bytes<=MAX_GEOMETRY_RECORD&&row.offset==payloadEnd&&row.offset<=logical_&&row.bytes<=logical_-row.offset,"invalid geometry identity/payload ordering");previous=row.way;payloadEnd=row.offset+row.bytes;}check(payloadEnd==logical_,"unindexed geometry payload");}
         const uint64_t requested=cacheBytes?cacheBytes:(geometry?GEOMETRY_CACHE:CONTEXT_CACHE);
         check(requested>=BLOCK_BYTES&&requested<=64*1024*1024,"packed block cache must be between 256 KiB and 64 MiB");capacity_=(requested/BLOCK_BYTES)*BLOCK_BYTES;
         if(codec_==2){zstd_.reset(ZSTD_createDCtx());check(zstd_!=nullptr,"zstd decoder allocation failed");check(!ZSTD_isError(ZSTD_DCtx_setParameter(zstd_.get(),ZSTD_d_windowLogMax,18)),"zstd decoder window limit failed");}
@@ -116,18 +199,23 @@ public:
     char* geometry(const char* decimal){
         check(geometry_,"not a geometry handle");check(decimal&&*decimal,"missing geometry source ID");uint64_t id=0;
         for(const char* p=decimal;*p;++p){check(*p>='0'&&*p<='9',"geometry source ID must be positive decimal Int64");const uint64_t digit=static_cast<unsigned>(*p-'0');check(id<=(uint64_t(std::numeric_limits<int64_t>::max())-digit)/10,"geometry source ID exceeds Int64");id=id*10+digit;}
-        check(id>0,"geometry source ID must be positive");uint64_t low=0,high=indexCount_;
+        check(id>0,"geometry source ID must be positive");
+        if (auto result = records_.lookup(id)) return result;
+        uint64_t low=0,high=indexCount_;
         while(low<high){const auto middle=low+(high-low)/2;const auto row=geometryEntry(middle);if(row.way<static_cast<int64_t>(id))low=middle+1;else high=middle;}
         check(low<indexCount_,"geometry source ID absent from companion");const auto row=geometryEntry(low);check(row.way==static_cast<int64_t>(id),"geometry source ID absent from companion");
-        // A record is copied once for the SQLite scalar result. It is caller
-        // owned and is not retained in either of the bounded native caches.
+        // Only cache successful reads after both block and record validation.
         largestResult_=std::max<uint64_t>(largestResult_,row.bytes);std::unique_ptr<char,decltype(&std::free)> result(static_cast<char*>(std::malloc(static_cast<size_t>(row.bytes)+1)),&std::free);check(result!=nullptr,"geometry result allocation failed");
         check(read(row.offset,result.get(),row.bytes)==row.bytes,"short geometry record read");check(std::memchr(result.get(),0,row.bytes)==nullptr,"geometry JSON contains embedded NUL");
-        check(crc32(0,reinterpret_cast<const Bytef*>(result.get()),row.bytes)==row.crc,"geometry record CRC mismatch");result.get()[row.bytes]=0;return result.release();
+        check(crc32(0,reinterpret_cast<const Bytef*>(result.get()),row.bytes)==row.crc,"geometry record CRC mismatch");
+        records_.remember(id, result.get(), row.bytes);
+        result.get()[row.bytes]=0;return result.release();
     }
     std::string stats()const{
         std::string source;source.reserve(64);constexpr const char* digits="0123456789abcdef";for(auto byte:source_){source+=digits[byte>>4];source+=digits[byte&15];}
-        std::ostringstream output;output<<"{\"format\":\""<<(geometry_?"YSPGEO1":"YSPCTX1")<<"\",\"codec\":"<<codec_<<",\"source_sqlite_sha256\":\""<<source<<"\",\"decoder_workspace_bytes\":"<<(zstd_?ZSTD_sizeof_DCtx(zstd_.get()):0)<<",\"encoded_scratch_capacity_bytes\":"<<encodedScratch_.capacity()<<",\"logical_bytes\":"<<logical_<<",\"block_cache_capacity_bytes\":"<<capacity_<<",\"block_cache_resident_bytes\":"<<resident_<<",\"block_cache_peak_bytes\":"<<peak_<<",\"block_cache_hits\":"<<hits_<<",\"block_cache_misses\":"<<misses_<<",\"largest_caller_result_bytes\":"<<largestResult_<<",\"file\":"<<file_.statsJSON()<<"}";return output.str();
+        std::ostringstream output;output<<"{\"format\":\""<<(geometry_?"YSPGEO1":"YSPCTX1")<<"\",\"codec\":"<<codec_<<",\"source_sqlite_sha256\":\""<<source<<"\",\"decoder_workspace_bytes\":"<<(zstd_?ZSTD_sizeof_DCtx(zstd_.get()):0)<<",\"encoded_scratch_capacity_bytes\":"<<encodedScratch_.capacity()<<",\"logical_bytes\":"<<logical_<<",\"block_cache_capacity_bytes\":"<<capacity_<<",\"block_cache_resident_bytes\":"<<resident_<<",\"block_cache_peak_bytes\":"<<peak_<<",\"block_cache_hits\":"<<hits_<<",\"block_cache_misses\":"<<misses_;
+        if (geometry_) records_.writeStats(output);
+        output << ",\"largest_caller_result_bytes\":"<<largestResult_<<",\"file\":"<<file_.statsJSON()<<"}";return output.str();
     }
 };
 struct Handle {std::mutex mutex;BlockPack pack;Handle(const char* path,bool geometry,uint64_t cache):pack(path,geometry,cache){}};
