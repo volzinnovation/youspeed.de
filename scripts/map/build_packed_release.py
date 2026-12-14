@@ -19,8 +19,8 @@ import zlib
 
 from extract_packed_sign_nodes import extract
 from pack_sign_nodes import pack as pack_nodes
-from packed_runtime import (BLOCK, BUILDER_NAMES, FRAME_CODEC, READER_VERSION, Reader, build_context,
-                            build_geometry, digest, release_block_bytes, release_dependencies, require,
+from packed_runtime import (BLOCK, FRAME_CODEC, READER_VERSION, Reader, build_context,
+                            build_geometry, builder_digests, digest, release_block_bytes, release_dependencies, require,
                             zstd_library)
 from plan_packed_releases import download_asset
 from publish_v3_bundle import _split_file_to_parts
@@ -235,7 +235,7 @@ def build_one(plan, entry, workspace, *, retain_work=False, approval_database=No
     target=Path(workspace)/entry['source_release_tag'];work=target/'work';output=target/'bundle'
     work.mkdir(parents=True,exist_ok=True);output.mkdir(exist_ok=True)
     final=target/'result.json'
-    builder_files={'scripts/map/'+name:digest(Path(__file__).parent/name) for name in BUILDER_NAMES}
+    builder_files = builder_digests()
     approval_revision = approved_sign_groups.revision(approvals) if approvals is not None else None
     if approvals is not None:
         builder_files['scripts/map/audit_city_context.py'] = digest(Path(__file__).parent/'audit_city_context.py')

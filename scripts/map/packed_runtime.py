@@ -124,6 +124,14 @@ def digest(path):
     return result.hexdigest()
 
 
+def builder_digests():
+    """Include the sign catalogue used for both new approvals and older inventories."""
+    root = Path(__file__).resolve().parents[2]
+    paths = [root / 'scripts/map' / name for name in BUILDER_NAMES]
+    paths.append(root / 'shared/tsr/sign-mappings/DE.json')
+    return {path.relative_to(root).as_posix(): digest(path) for path in paths}
+
+
 def release_dependencies(manifest):
     context = manifest['db']
     parts = manifest.get('db_parts') or []

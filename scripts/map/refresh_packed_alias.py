@@ -21,7 +21,7 @@ import time
 from urllib.parse import unquote, urlparse
 import zlib
 
-from packed_runtime import BUILDER_NAMES, digest, release_block_bytes, require
+from packed_runtime import builder_digests, digest, release_block_bytes, require
 
 SHA = re.compile(r'[0-9a-f]{64}')
 TAG = re.compile(r'[a-z0-9][a-z0-9._-]*')
@@ -212,7 +212,7 @@ def refresh(plan, workspace, target, client=None):
         require(source['original_sqlite_sha256'] == source_sha and
                 source['original_bundle_version'] == actual['bundle_version'] and
                 source.get('local_full_bw_upgrade') is False, 'Canonical source provenance differs')
-        builder_files = {'scripts/map/' + name: digest(Path(__file__).parent / name) for name in BUILDER_NAMES}
+        builder_files = builder_digests()
         require(source['builder_files_sha256'] == builder_files, 'Canonical builder recipe differs')
         prefix = f'https://github.com/{repo}/releases/download/{canonical["release_tag"]}/'
         require(manifest['self'] == {'file': canonical['manifest_file'], 'url': prefix + canonical['manifest_file']},

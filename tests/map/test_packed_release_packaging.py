@@ -16,6 +16,12 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'scripts/map'))
 import build_packed_release as builder
 import packed_runtime as packed
 import plan_packed_releases as planner
+from validate_traffic_sign_runtime import validate
+
+
+def approved_face(group, code, **fields):
+    return {'group_id': group, 'revision': 'a' * 64, 'sign_code': code,
+            'longitude': 8.5, 'latitude': 48.5, 'front_azimuth_deg': 233.0, **fields}
 
 
 class PackedReleasePackagingTests(unittest.TestCase):
@@ -170,6 +176,77 @@ class PackedReleasePackagingTests(unittest.TestCase):
                     else:
                         self.assertFalse(builder.approved_sign_groups.already_imported(db))
 
+    def test_approved_warning_references_must_be_unique_and_resolve_in_the_same_export(self):
+        warning = approved_face('warning', 'DE:131')
+        speed = approved_face('speed', 'DE:274-70', warning_group_id='warning')
+        for rows in (
+            [speed], [warning, speed, warning], [warning, speed, dict(speed, group_id='another')],
+            [warning, dict(speed, warning_group_id='speed')], [warning, dict(speed, warning_group_id=None)],
+            [warning, dict(speed, sign_code='DE:278-70')], [warning, dict(speed, sign_code='DE:274')],
+            [warning, dict(speed, sign_code='DE:274-999')], [warning, dict(speed, sign_code='DE:274[0]')],
+            [dict(warning, sign_code='DE:131-99'), speed], [dict(warning, sign_code='DE:301'), speed],
+        ):
+            with self.subTest(rows=rows), self.assertRaises(ValueError):
+                builder.approved_sign_groups.validate_export(
+                    {'schema_version': 1, 'region': 'fixture', 'rows': rows}, 'fixture')
+
+    def test_packed_warning_and_limit_preserve_both_approvals_without_creating_a_rule(self):
+        approvals = builder.approved_sign_groups
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            fixture = self.fixture(root)
+            poly = root / 'fixture.poly'
+            poly.write_text('fixture\n1\n 8 48\n 9 48\n 9 49\n 8 49\n 8 48\nEND\nEND\n')
+            fixture['entry']['extras']['poly'] = {'name': poly.name, 'size': poly.stat().st_size}
+            fixture['contents'][poly.name] = poly.read_bytes()
+            rows = [
+                approved_face('warning', 'DE:131', latitude=48.50001),
+                approved_face('speed', 'DE:274-70', warning_group_id='warning'),
+                approved_face('nearby', 'DE:123'),
+            ]
+            snapshot = root / 'approvals.json'
+            snapshot.write_text(json.dumps({'schema_version': 1, 'region': 'fixture', 'rows': rows}))
+            self.build(fixture, fixture['workspace'], approval_database=snapshot)
+            bundle = fixture['workspace'] / 'fixture' / 'bundle'
+            manifest = json.loads((bundle / 'fixture_manifest.json').read_text())
+            index = manifest['source']['approved_sign_groups']
+            self.assertEqual(index['revision'], approvals.revision(rows))
+            self.assertNotEqual(index['revision'], approvals.revision([
+                rows[0], approved_face('speed', 'DE:274-70'), rows[2]]))
+            self.assertEqual(index['groups'], {row['group_id']: row['revision'] for row in rows})
+            recipe = manifest['source']['packed_storage']['builder_files_sha256']
+            self.assertEqual(recipe['shared/tsr/sign-mappings/DE.json'], builder.digest(approvals.GERMAN_SIGN_MAPPING))
+            context = root / 'context.sqlite'
+            with closing(builder.Reader(bundle / manifest['db']['file'])) as reader:
+                context.write_bytes(reader.read(0, reader.logical))
+            with closing(sqlite3.connect(context)) as db:
+                self.assertEqual(db.execute("""SELECT record_key, group_id, location_id, group_order,
+                    json_extract(raw_properties_json, '$.panel_order'), latitude
+                    FROM traffic_sign_inventory ORDER BY record_key""").fetchall(), [
+                    ('nearby', 'nearby', 'nearby', None, None, 48.5),
+                    ('speed', 'speed', 'speed', None, 2, 48.5),
+                    ('warning', 'speed', 'speed', None, 1, 48.50001),
+                ])
+                evidence = dict(db.execute("""SELECT r.record_key, a.evidence_json FROM traffic_sign_runtime r
+                    JOIN traffic_sign_association a USING(sign_id)"""))
+                self.assertEqual(json.loads(evidence['speed']), {'danger_sign': {
+                    'sign_id': 'streetshots-approved:warning', 'sign_code': 'DE:131', 'basis': 'approved_panels'}})
+                self.assertEqual(evidence['warning'], '{}')
+                self.assertEqual(evidence['nearby'], '{}')
+                self.assertEqual(db.execute('SELECT count(*) FROM traffic_sign_way_rule').fetchone()[0], 0)
+                self.assertTrue(validate(db, require=True)['ready'])
+
+                # The same inventory can be refreshed with another pair or with the warning revoked.
+                approvals.import_approved(db, [approved_face('warning', 'DE:101-14'),
+                    approved_face('speed', 'DE:274[70]', warning_group_id='warning')], poly)
+                self.assertEqual(db.execute("""SELECT sign_code, pictogram_code FROM traffic_sign_runtime
+                    ORDER BY record_key""").fetchall(), [('DE:274[70]', 'DE:274-70'), ('DE:101-14', 'DE:101-14')])
+                approvals.import_approved(db, [approved_face('speed', 'DE:274-70')], poly)
+                self.assertEqual(db.execute("""SELECT record_key, json_extract(raw_properties_json, '$.panel_order')
+                    FROM traffic_sign_inventory""").fetchall(), [('speed', None)])
+                self.assertEqual(db.execute('SELECT evidence_json FROM traffic_sign_association').fetchall(), [('{}',)])
+                self.assertTrue(validate(db, require=True)['ready'])
+
     def test_explicit_staged_files_are_reused_only_with_full_source_bindings(self):
         with tempfile.TemporaryDirectory() as temporary:
             fixture=self.fixture(Path(temporary));self.build(fixture,fixture['workspace'])
@@ -239,7 +316,7 @@ class PackedReleasePackagingTests(unittest.TestCase):
         return {'plan':{'repo':'owner/repo','version':'2026-10-27'},'entry':entry,'manifest':manifest,
             'workspace':root/'workspace','contents':{'source.sqlite.gz':compressed,'source.osm.pbf':pbf}}
 
-    def build(self,fixture,workspace,entry=None,keep_extract=False):
+    def build(self,fixture,workspace,entry=None,keep_extract=False,approval_database=None):
         def download(repo,item,output):
             output.parent.mkdir(parents=True,exist_ok=True);output.write_bytes(fixture['contents'][item['name']]);return output
         def extract(pbf,source,output):
@@ -248,7 +325,8 @@ class PackedReleasePackagingTests(unittest.TestCase):
         with patch.object(builder,'download_asset',side_effect=download):
             if keep_extract:return builder.build_one(fixture['plan'],entry or fixture['entry'],workspace,retain_work=True)
             with patch.object(builder,'extract',side_effect=extract):
-                return builder.build_one(fixture['plan'],entry or fixture['entry'],workspace,retain_work=True)
+                return builder.build_one(fixture['plan'],entry or fixture['entry'],workspace,retain_work=True,
+                                         approval_database=approval_database)
 
 
 if __name__=='__main__':unittest.main()

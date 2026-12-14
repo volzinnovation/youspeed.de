@@ -113,8 +113,7 @@ class AliasRefreshTests(unittest.TestCase):
                          'source': {'packed_storage': {
                              'original_sqlite_sha256': self.source_sha, 'original_bundle_version': 'new',
                              'context_codec': 'zstd-15-independent-256KiB-frames', 'local_full_bw_upgrade': False,
-                             'builder_files_sha256': {'scripts/map/' + n: alias_tool.digest(Path(alias_tool.__file__).parent / n)
-                                                      for n in alias_tool.BUILDER_NAMES},
+                             'builder_files_sha256': alias_tool.builder_digests(),
                              'build_cache_identity': 'canonical-build-identity',
                              'generic_sign_nodes': {'node_count': 0, 'source_sqlite_sha256': self.source_sha}}}}
         self.validation = {flag: True for flag in alias_tool.PROOF_FLAGS}
