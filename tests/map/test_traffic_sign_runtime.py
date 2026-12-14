@@ -8,6 +8,7 @@ import unittest
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'scripts/map'))
 import build_traffic_sign_runtime as runtime
+import vehicle_speed_signs
 from validate_traffic_sign_runtime import validate
 import openlr
 
@@ -70,6 +71,80 @@ class RuntimeTests(unittest.TestCase):
         self.db.execute('INSERT INTO traffic_sign_inventory VALUES(?,?,?,?,?,?,?,?,?)',(n,'test',str(n),code,48,lon,ori,raw or reference(),90))
 
     def build(self):return runtime.build_runtime(self.db,self.meta)
+
+    def mobidata_assemblies(self, panels):
+        self.db.execute("INSERT INTO traffic_sign_source VALUES('mobidata-bw-vzk','snapshot')")
+        self.db.execute('DELETE FROM traffic_sign_inventory')
+        for index, (code, _, _) in enumerate(panels, 1):
+            self.sign(index, code)
+        for column in ('group_id TEXT', 'group_order INTEGER', 'location_id TEXT'):
+            self.db.execute(f'ALTER TABLE traffic_sign_inventory ADD COLUMN {column}')
+        self.db.executemany("""UPDATE traffic_sign_inventory SET source_id='mobidata-bw-vzk',
+                            group_id=?, location_id=?, group_order=1 WHERE row_id=?""",
+                            [(group, location, index) for index, (_, group, location) in enumerate(panels, 1)])
+
+    def test_warning_is_only_evidence_for_the_limit_in_its_assembly(self):
+        self.mobidata_assemblies([('DE:274-70', 'a', 'support'), ('DE:131', 'b', 'support')])
+        self.build()
+        def result():
+            return (self.db.execute('SELECT * FROM traffic_sign_association ORDER BY sign_id').fetchall(),
+                    self.db.execute('SELECT * FROM traffic_sign_way_rule ORDER BY rule_id').fetchall())
+        before, rules = result()
+        self.assertEqual([row[8] for row in rules], [70])
+        self.assertNotIn('danger_sign', json.loads(before[0][-1]))
+        self.db.execute("UPDATE traffic_sign_inventory SET group_id='a',group_order=row_id")
+        self.build()
+        after, updated_rules = result()
+        self.assertEqual(updated_rules, rules)
+        self.assertEqual(after[1], before[1])
+        self.assertEqual(after[0][:-1], before[0][:-1])
+        evidence = json.loads(after[0][-1])
+        self.assertEqual(evidence.pop('danger_sign'), {
+            'sign_id': 'mobidata-bw-vzk:2', 'sign_code': 'DE:131', 'basis': 'inventory_group'})
+        self.assertEqual(evidence, json.loads(before[0][-1]))
+        self.assertTrue(validate(self.db)['ready'])
+
+    def test_legacy_warning_refresh_is_read_only_until_applied_and_clears_stale_links(self):
+        self.assertEqual(vehicle_speed_signs.inventory_danger_signs(self.db), {})
+        self.mobidata_assemblies([('DE:274[50 km/h]', 'a', 's'), ('DE:103-20', 'a', 't')])
+        self.build()
+        self.db.execute("UPDATE traffic_sign_inventory SET location_id='s'")
+        before = self.db.total_changes
+        changes = vehicle_speed_signs.inventory_danger_signs(self.db)
+        self.assertEqual(self.db.total_changes, before)
+        self.assertEqual(changes, {'mobidata-bw-vzk:1': {
+            'sign_id': 'mobidata-bw-vzk:2', 'sign_code': 'DE:103-20', 'basis': 'inventory_group'}})
+        vehicle_speed_signs.attach_inventory_danger_signs(self.db, changes)
+        self.assertEqual(vehicle_speed_signs.inventory_danger_signs(self.db), {})
+        self.db.execute("UPDATE traffic_sign_inventory SET location_id='t' WHERE row_id=2")
+        changes = vehicle_speed_signs.inventory_danger_signs(self.db)
+        self.assertEqual(changes, {'mobidata-bw-vzk:1': None})
+        vehicle_speed_signs.attach_inventory_danger_signs(self.db, changes)
+        self.assertEqual(vehicle_speed_signs.inventory_danger_signs(self.db), {})
+        self.assertIsNone(self.db.execute("""SELECT json_type(evidence_json,'$.danger_sign')
+            FROM traffic_sign_association WHERE sign_id='mobidata-bw-vzk:1'""").fetchone()[0])
+
+    def test_warning_does_not_restore_a_vehicle_restricted_rule(self):
+        self.mobidata_assemblies([(code, 'a', 's') for code in ('DE:274-70', 'DE:131', 'DE:1052-31')])
+        self.build()
+        self.assertEqual(self.db.execute("""SELECT status, json_extract(evidence_json, '$.vehicle_plate'),
+            json_extract(evidence_json, '$.danger_sign.sign_code') FROM traffic_sign_association
+            WHERE sign_id='mobidata-bw-vzk:1'""").fetchone(), ('vehicle_restricted', 'DE:1052-31', 'DE:131'))
+        self.assertEqual(self.db.execute('SELECT count(*) FROM traffic_sign_way_rule').fetchone()[0], 0)
+
+    def test_unrelated_or_ambiguous_panels_cannot_supply_a_warning(self):
+        assemblies = [
+            ('DE:274-70', 'DE:131', 'DE:274-50'), ('DE:274-70', 'DE:131', 'DE:101'),
+            ('DE:274-70[WVZ]', 'DE:131'), ('DE:278-70', 'DE:131'), ('DE:274.1', 'DE:131'),
+            ('DE:274-70', 'DE:301'), ('DE:274-70', 'DE:199'),
+        ]
+        self.mobidata_assemblies([(code, str(group), 'shared') for group, codes in enumerate(assemblies)
+                                  for code in codes] + [('DE:274-70', None, 'shared'), ('DE:131', None, 'shared'),
+                                      ('DE:274-70', 'mixed', 'shared'), ('DE:131', 'mixed', 'shared')])
+        self.db.execute("UPDATE traffic_sign_inventory SET source_id='test' WHERE group_id='mixed' AND sign_code='DE:131'")
+        self.build()
+        self.assertFalse(self.db.execute("""SELECT sign_id FROM traffic_sign_association
+            WHERE json_type(evidence_json, '$.danger_sign') IS NOT NULL""").fetchall())
 
     def test_cargo_plates_only_remove_their_own_speed_signs_from_intervals(self):
         self.db.execute('DELETE FROM traffic_sign_inventory')

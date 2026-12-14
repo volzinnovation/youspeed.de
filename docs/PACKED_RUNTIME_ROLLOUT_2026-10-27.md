@@ -120,6 +120,10 @@ values are 1 for the warning and 2 for the limit. The limit's
 Both signs remain inventory only. The builder derives no speed rule or
 endpoint from the pair.
 
+For legacy MobiData inputs, an unambiguous warning in the same source
+assembly and location can also appear in `danger_sign`. That association
+does not establish panel order. BW source restrictions still apply.
+
 The local build runner reads `mapdata/build/baden-wuerttemberg-inspector-approvals/ssh_config`.
 Configure the `streetshots-inspector-approvals` host alias there with the
 Inspector SSH host, user, and existing runner identity. The host key must

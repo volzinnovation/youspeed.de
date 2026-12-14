@@ -266,7 +266,8 @@ def build_one(plan, entry, workspace, *, retain_work=False, approval_database=No
         import_approvals = approvals is not None and (bool(approvals) or approved_sign_groups.already_imported(original))
         restricted = vehicle_speed_signs.restricted_inventory_signs(original) if original.execute(
             "SELECT 1 FROM sqlite_schema WHERE name='traffic_sign_way_rule'").fetchone() else {}
-    if import_approvals or (restricted and not entry.get('fresh_source')):
+        warnings = vehicle_speed_signs.inventory_danger_signs(original)
+    if import_approvals or warnings or (restricted and not entry.get('fresh_source')):
         poly = download_asset(repo, entry['extras']['poly'], work/entry['extras']['poly']['name']) if approvals else None
         reviewed_source = work/'source-with-sign-reviews.sqlite'
         with tempfile.TemporaryDirectory(prefix='reviewed-source-', dir=work) as directory:
@@ -276,6 +277,7 @@ def build_one(plan, entry, workspace, *, retain_work=False, approval_database=No
                 if import_approvals:
                     approved_sign_groups.import_approved(db, approvals, poly)
                 vehicle_speed_signs.suppress_inventory_rules(db, restricted)
+                vehicle_speed_signs.attach_inventory_danger_signs(db, warnings)
             staged.replace(reviewed_source)
         source = reviewed_source
     source_sha=digest(source)

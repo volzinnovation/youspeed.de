@@ -19,7 +19,8 @@ import sqlite3
 
 from build_mobidata_v1_5_pilot import normalize_sign, project_polyline as project_local, EARTH_RADIUS_M
 from conditional_speed_rules import key_scope
-from vehicle_speed_signs import restricted_inventory_signs, suppress_inventory_rules
+from vehicle_speed_signs import (attach_inventory_danger_signs, inventory_danger_signs,
+                                 restricted_inventory_signs, suppress_inventory_rules)
 
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = '1'
@@ -638,6 +639,7 @@ def build_runtime(db,meta,audit_path=None):
             if signs%10000==0:print(f'Processed {signs} inventory signs: {dict(counts)}',flush=True)
         db.row_factory=None
         suppress_inventory_rules(db, restricted_inventory_signs(db))
+        attach_inventory_danger_signs(db, inventory_danger_signs(db))
         report = finish_directed_runtime(db, graph, mapping, road_sha, inventory_signs=signs)
         db.execute('RELEASE traffic_sign_runtime_build')
         return report
