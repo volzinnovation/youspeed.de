@@ -54,11 +54,10 @@ data class PackedBundleBase(
     val nodes: BundleArtifact? = null,
 )
 
-/** The native v4 generation-one reader is already implemented in the 1.5 dev
- * app. Published packed manifests retain their immutable 1.6 capability gate;
- * marketing versions must neither disable this reader nor claim future support. */
+/** Reader 1.7 supports smaller blocks alongside the original 1.6 packs.
+ * The marketing version does not determine packed format support. */
 internal object PackedBundleReaderCompatibility {
-    const val VERSION = "1.6"
+    const val VERSION = "1.7"
 }
 
 data class V3BundleManifest(

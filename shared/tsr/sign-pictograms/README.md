@@ -43,6 +43,28 @@ Its first 134 indices retain the original Panoramax `classify_de_road_signs`
 vocabulary from revision `5360aa6f4ef6c7b1998044b18d00b4d0b1a5a790`.
 Reference catalogs and pictogram aliases do not define additional model outputs.
 
+## German inventory scopes
+
+The index field `display_eligible_assets` counts the pairs approved in the mobile
+selection. The `de-*` files in `national/DE/` also serve other consumers.
+
+| Use | Provenance | Original and rendition |
+| --- | --- | --- |
+| 169 mobile pairs | `manifest.json` and `selection.json` in `national/DE` | `originals/` and `png/` |
+| DE:108-12 catalogue reference | `../sign-mappings/DE.json` → `source.additional_artwork` including the pinned Commons thumbnail | `originals/de-108-12.svg` and `png/de-108-12.png` |
+| DE:133-10 catalogue reference | `survey-class-artwork.json` → `additional_artwork` | `originals/de-133-10.svg` and `png/de-133-10.png` |
+| Inspector unknown weight example | [Source record](national/DE/sources/de-262.json) | `sources/de-262.svg` and `png/de-262.png` |
+
+This accounts for 171 official SVGs, one schematic SVG and 172 PNGs.
+The separate BASt illustration of DE:262 belongs to `national/DE/vzkat/`.
+Its basename alone cannot identify the intended artwork. Survey's synthetic
+25 and publisher Synset examples have their own namespaces.
+
+In Core, `python3 -B sign-mappings/build.py --report` derives the German index
+count and scope note. Run it with `--check` to reject stale data. The offline
+`fetch.py` check covers every pair above. Its network restore option is limited
+to the mobile manifest. Restore other files from their pinned repository bytes.
+
 ## Files and verification
 
 - `national/<country>/originals/`: original Commons SVG bytes, without artwork edits.

@@ -71,6 +71,40 @@ class SignCollectionStoreInstrumentedTest {
             assertNull(store.nextCrop())
         } finally { bitmap.recycle(); store.close(); root.deleteRecursively() }
     }
+    @Test fun batchLimitCountsCanonicalUtf8AndSeparatorsAndKeepsRetriesStable() {
+        val gate = SignCollectionContractGate { path -> context.assets.open("tsr/collection-contract-v1/$path").use { it.readBytes() } }
+        val fixture = SignCollectionJson.parse(context.assets.open("tsr/collection-contract-v1/fixtures/sighting-batch-v1.json").bufferedReader().use { it.readText() })
+            .jsonObject.getValue("events").jsonArray[0].jsonObject
+        val root = File(context.noBackupFilesDir, "batch-limit-${SignCollectionJson.uuid()}")
+        val store = SignCollectionStore(root, gate, TestClock())
+        try {
+            store.beginSession(SignCollectionJson.uuid())
+            val disclosure = SignCollectionCapabilities.metadataDisclosure
+            val grant = store.decide("sign_metadata", disclosure, true, false)
+            val events = (1..3).map { index ->
+                val value = JsonObject(fixture + mapOf(
+                    "event_id" to JsonPrimitive("00000000-0000-4000-8000-00000000000$index"),
+                    "app" to buildJsonObject { put("platform", "android"); put("version", "1.5"); put("build", "München 🚗 \"A\"") }
+                ))
+                store.enqueue("sighting", value, disclosure)
+                value
+            }
+            fun expected(id: String, items: List<JsonObject>) = SignCollectionJson.canonical(buildJsonObject {
+                put("schema_version", 1); put("batch_id", id); put("installation_id", store.installationId)
+                put("collection_epoch", store.collectionEpoch); put("collection_authorization", grant.wire)
+                put("events", JsonArray(items))
+            })
+            val one = expected(SignCollectionJson.uuid(), events.take(1)).toByteArray(Charsets.UTF_8).size
+            val two = expected(SignCollectionJson.uuid(), events.take(2)).toByteArray(Charsets.UTF_8).size
+            assertEquals("capacity", assertThrows(IllegalArgumentException::class.java) { store.prepareBatch(maxBytes = one - 1) }.message)
+            val first = store.prepareBatch(maxBytes = two - 1)!!
+            assertEquals(expected(first.id, events.take(1)), first.body)
+            assertEquals(first.body, store.prepareBatch()!!.body)
+            store.finishBestEffortBatch(first.id)
+            val next = store.prepareBatch(maxBytes = two)!!
+            assertEquals(expected(next.id, events.drop(1)), next.body)
+        } finally { store.close(); root.deleteRecursively() }
+    }
     @Test fun sqliteRestartSharingAndDeletionBarrier() {
         val gate = SignCollectionContractGate { path -> context.assets.open("tsr/collection-contract-v1/$path").use { it.readBytes() } }
         val root = File(context.noBackupFilesDir, "collection-test-${SignCollectionJson.uuid()}")

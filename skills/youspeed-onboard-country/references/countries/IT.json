@@ -1,0 +1,24 @@
+{
+  "country": "Italy", "iso2": "IT", "iso3": "ITA", "side": "right", "unit": "km/h", "currency": "EUR",
+  "jurisdictions": "National rules with road-authority and municipal exceptions. Check islands and autonomous regions. Exclude San Marino and Vatican City from Italian defaults.",
+  "law": "Test retained excess at 10, 40 and 60 and adjacent values. Separate precipitation, night uplift, urban repetition, novice drivers, points, suspension, payment procedure and indexation. Keep art 345 measurement adjustment separate from GPS warnings.",
+  "law_sources": {
+    "Codice della Strada art 142, also review arts 117, 126-bis, 195 and 202": "https://www.normattiva.it/atto/caricaDettaglioAtto?atto.articolo.numero=142&atto.codiceRedazionale=092G0306&atto.dataPubblicazioneGazzetta=1992-05-18",
+    "DPR 495/1992 incl art 345, original publication": "https://www.gazzettaufficiale.it/eli/id/1992/12/28/092G0531/sg"
+  },
+  "sign_sources": {
+    "DPR 495/1992 Title II, chapters, figures and tables": "https://www.gazzettaufficiale.it/eli/id/1992/12/28/092G0531/sg",
+    "Consolidated implementing regulation, check amendments": "https://www.normattiva.it/atto/caricaDettaglioAtto?atto.codiceRedazionale=092G0531&atto.dataPubblicazioneGazzetta=1992-12-28"
+  },
+  "signs": "Link CdS arts 38–43 to current DPR plates, figure suffixes, supplementary models, temporary works and bilingual designs. Test fig II.50, its cancellation, all-restrictions end and town boundaries independently.",
+  "roads": "Separate autostrada, extraurbana principale and secondaria from OSM highway rank. Check municipal boundaries vs signed built-up areas, wet clauses, active works, tunnels and parallel roads. Evaluate regional shards and enclave holes.",
+  "vision": "Include close end-limit confusions, town signs, bilingual supplementary text, visually similar regulatory disks, temporary yellow backgrounds, tunnel portals and motorway gantries.",
+  "app": "Check Italian and bilingual plate OCR, unsupported weather and time evidence, town entry vs limit and local-clock rollover. Exercise tunnel GPS loss, Austrian border switch and return.",
+  "routes": [
+    "City, urban edges and signed settlement boundaries with zone ends",
+    "Secondary and principal interurban roads, junction and parallel-road controls",
+    "Motorways, exits, variable signs and temporary restrictions",
+    "Alpine tunnel, bilingual signage and Austrian border approach"
+  ],
+  "reserve": 1, "transfer": 0
+}

@@ -10,7 +10,7 @@
     "sign-mappings/DE.json": "73a01514f08cd3eaab746c64d7c624185edea77f473c6aa0c89da7cebdcae7bf",
     "sign-mappings/FR.json": "d23729f3224cd6e0dc3a0c5e48e26ebcd988a0fe7ef3347a83c1f68df70deef0",
     "sign-mappings/NL.json": "1a5b7757faeee85934f34362500e0b05bf7f46b98bec5c2df926de9f6e123a46",
-    "sign-pictograms/README.md": "f07ed2a5e1c44560476453b8bdd4949eb1c66b457165196ba4fa82694019320f",
+    "sign-pictograms/README.md": "13dec0f58d1d43e68f6efc9bc175bbc021ccbe134a563115b64b93ecbf530506",
     "sign-pictograms/THIRD_PARTY_NOTICES.txt": "6283e2dfa78d9f0f50e37ae63981de73b26dd24dee5888b1c9c8da6696c3a965",
     "sign-pictograms/build_reconciled_sign_mapping_pdf.py": "737f82cba30142208f0e8370b8da9b4e5b15fcf0ba6c7c3fe73c4e758b822955",
     "sign-pictograms/class-icons/access.png": "f2f85f5bcc7b3a0d76f17aab625fd80ea5ee2d41a96e1b86d9385b0a11597d8b",
@@ -186,10 +186,11 @@
     "sign-pictograms/contours/de-460-20.png": "3b77bbbfbfa2441ce1b7210f4bc4f7dda51b9753463dd9aed7d91811797f9b5f",
     "sign-pictograms/contours/de-625-20.png": "f73426f352d0091c08c740f989cfa77612fd8bbf2ca7d371feaa79bfa8a7a494",
     "sign-pictograms/contours/manifest.json": "d8cbdc272124dc11dc35f47d6fc8a0cbe22f432647718e1db61862af04cbade2",
-    "sign-pictograms/fetch.py": "010978345dbd08541aae32aab1e377842e54f06ee50838c22ae6c5e1669fff9e",
+    "sign-pictograms/fetch.py": "0e26a03be34dda80e3f092f1efb61960a7060107848f160ad75c460629fffb54",
     "sign-pictograms/fetch_national.py": "7f92b1f3384dabc6a4d6d4b4b976080604932525d7913a074acda78d55eb1c66",
+    "sign-pictograms/german_inventory.py": "e2a8a5235fb73846b38b8add60de487dcfaaa816de0e41963d942e4558821634",
     "sign-pictograms/manifest.json": "183c3f6251c7e2b13f71c1e68d6b6afcd56e1031ec1b87c6e3b0826db01f5857",
-    "sign-pictograms/national-set-index-v1.json": "e9a6e048660efa064c42e136ef7b4630de4f71cd46617be8f944f65903604886",
+    "sign-pictograms/national-set-index-v1.json": "ecf4f5426d5b1e4c5b2b44f3af86afccff703800a48b0c4688844ead0779dcef",
     "sign-pictograms/national-set-schema-v1.json": "f1ae7fef29de5db3a2647a24c70a08cfab2d385b05ae872a18d3b0e25c9e7ac9",
     "sign-pictograms/national/BE/manifest.json": "0de3b1714d9aa8684d2fafcda8c40a2ad5b5065b6451abff3409224bf6951284",
     "sign-pictograms/national/BE/originals/be-a11.svg": "c7f83b41c6b00536302682ff7324b60d0275f6621b300e8805272cc915b95c40",
@@ -1182,6 +1183,7 @@
     "sign-pictograms/national/DE/png/synset-89.png": "bdf772d944ca64958f2d33e8bfbf2a4c41b1d002e072733b5c5df1eb5b0fc8a4",
     "sign-pictograms/national/DE/png/synset-92.png": "abc95d12028e0d4eab9b8ab244622ac718fad290a92683d8a36e4f23cfb310e0",
     "sign-pictograms/national/DE/selection.json": "057130da20b90afa69bd3e645df8236320cf30aa7dbba2734e6cb8d7f56d28d8",
+    "sign-pictograms/national/DE/sources/de-262.json": "1b515eb8293cb802533e2f3f60eb62b871eb8be434ec51fb2011de66b93e6142",
     "sign-pictograms/national/DE/sources/de-262.svg": "55f78b3ac5f88d774b9642b76f2c4ebe5478142ed1161f796edcf4c8d80d4feb",
     "sign-pictograms/national/DE/survey-class-artwork-v1.json": "c0b4eea2b471a73b7aa57a2588be782c09775707be39617f33e7fcecefac6482",
     "sign-pictograms/national/DE/vzkat/de-1000-10.png": "7addeb59e4c678ed23dea1b7d9f5d55634efb8cc18dbff83fff261e4f3923a87",
@@ -3718,5 +3720,5 @@
   },
   "profile": "youspeed",
   "repository": "https://github.com/volzinnovation/opensign-core",
-  "revision": "9ddbd0b38bbfcc3b793eee4024854a266c889f88"
+  "revision": "05a241942ee52854ab52e7c5a8135707a444a2b7"
 }

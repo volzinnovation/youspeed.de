@@ -20,7 +20,7 @@ Differing directional lane limits yield `lane_scope=unresolved` rules until a
 client has independent lane applicability evidence. Multiple same-direction
 carriageways remain distinct OSM ways, not invented lanes of a nearby road.
 
-The association stage decodes the OpenLR point-along-line physical reference,
+For historical inventory builds, the association stage decodes the OpenLR point-along-line physical reference,
 matches both LRPs and a permitted directed path against this bundle's geometry,
 checks reference bearings/offset/path length and sign position, and keeps all
 rejections with evidence. OpenLR direction, not an assumed sign-face convention,
@@ -43,12 +43,13 @@ lane limits stops propagation. `traffic_sign_rule_path` retains the connected
 directed path for each continued interval. Its child entry station is an interval
 boundary, never another physical sign passage or a repeated town reset.
 
-Trusted existing OSM town stations with known location and directed
-`node_membership`/`collinear_way_split` association fill inventory gaps. They use
+BW builds use `--build-osm-town-runtime` to materialize trusted OSM town stations
+with known location and directed `node_membership`/`collinear_way_split` association.
+They use
 `source_id=osm-settlement`, the pinned road-PBF hash and ODbL attribution, and
-retain the original `settlement_sign` identity. Nearby accepted MobiData town
-duplicates are suppressed across every proven source-way alternative at a
-physical OSM split. In DE only, existing directed `city_limit:begin/end` source
+retain the original `settlement_sign` identity. The build excludes MobiData and
+reconsiders the OSM stations that historical mixed-source builds suppressed
+near accepted inventory signs. In DE only, existing directed `city_limit:begin/end` source
 semantics normalize to DE:310/311 without reversing the already-resolved exit
 direction; original codes remain in association evidence. Bare/unknown-direction
 city limits stay excluded. `osm_town_fallback=materialized` tells clients to use

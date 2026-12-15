@@ -367,7 +367,9 @@ internal class V3SpeedLimitLookup(
         // Share one query only when it can affect city naming or legacy
         // residential fallback. Settlement-v1 segments never consume areas.
         val areaCandidates by lazy(LazyThreadSafetyMode.NONE) { queryAreaCandidates(lat = lat, lon = lon) }
-        val areaCityContext = if (includePresentationDetails && hasAreasTable && cityAreaFallbackCanImprove(polygonCityContext)) {
+        val areaCityContext = if (includePresentationDetails && hasAreasTable &&
+            cityAreaFallbackCanImprove(polygonCityContext, lat, lon, settlementContextResolver.requiresResidentialAreaFallback)
+        ) {
             resolveCityContextFromAreas(lat = lat, lon = lon, areas = areaCandidates)
         } else {
             null
@@ -535,7 +537,7 @@ internal class V3SpeedLimitLookup(
         } else {
             null
         }
-        val areaContext = if (hasAreasTable && cityAreaFallbackCanImprove(polygonContext)) {
+        val areaContext = if (hasAreasTable && cityAreaFallbackCanImprove(polygonContext, lat, lon)) {
             resolveCityContextFromAreas(lat = lat, lon = lon, areas = queryAreaCandidates(lat = lat, lon = lon))
         } else {
             null
@@ -5986,7 +5988,7 @@ internal class V3SpeedLimitLookup(
             (lon - placeWindowDeg).toString(),
             (lat + placeWindowDeg).toString(),
             (lat - placeWindowDeg).toString(),
-            "512",
+            AREA_CANDIDATE_LIMIT.toString(),
         )
         val out = ArrayList<AreaCandidate>()
         try {
@@ -6420,11 +6422,39 @@ internal class V3SpeedLimitLookup(
         return if (fallbackScore > primaryScore) fallback else primary
     }
 
-    // Match iPhone's precedence: 50 + a named place (2) + district (1) is
-    // maximal, and ties retain the primary polygon. Incomplete polygons still
-    // consult areas because a more complete administrative match can win.
-    private fun cityAreaFallbackCanImprove(primary: CityContext?): Boolean =
-        primary == null || cityContextResolutionScore(primary) < 53
+    private fun cityAreaFallbackCanImprove(
+        primary: CityContext?,
+        lat: Double,
+        lon: Double,
+        areasNeededForSettlement: Boolean = false,
+    ): Boolean {
+        val score = primary?.let(::cityContextResolutionScore) ?: return true
+        if (score >= 53) return false
+        if (score != 52 || areasNeededForSettlement || !allowAreasRtreeQueries) return true
+        // Only a named polygon with a distinct district can beat 52. Both a
+        // level 6 and a level 8 or 9 must contain the fix. Check the same first
+        // point overlaps admitted by queryAreaCandidates before reading rings
+        // or searching the wider place window. The full query still decides ties.
+        if (!hasAreaPointsColumn) return false
+        val sql = """
+            SELECT COALESCE(MAX(CAST(a.admin_level AS INTEGER) = 6)
+                        AND MAX(CAST(a.admin_level AS INTEGER) IN (8,9)), 0)
+            FROM areas a
+            WHERE a.boundary = 'administrative' AND a.row_id IN (
+                SELECT row_id FROM areas_rtree
+                WHERE min_lon <= ?1 AND max_lon >= ?2
+                  AND min_lat <= ?3 AND max_lat >= ?4
+                ORDER BY row_id LIMIT ?5
+            )
+        """.trimIndent()
+        val params = arrayOf(lon.toString(), lon.toString(), lat.toString(), lat.toString(), AREA_CANDIDATE_LIMIT.toString())
+        return try {
+            db.rawQuery(sql, params).use { !it.moveToFirst() || it.getInt(0) != 0 }
+        } catch (_: SQLiteException) {
+            // Let the regular query handle unavailable indexes and SQL errors.
+            true
+        }
+    }
 
     private fun cityContextResolutionScore(context: CityContext): Int {
         val baseScore = when (context.citySource) {
@@ -6484,6 +6514,7 @@ internal class V3SpeedLimitLookup(
     }
 
     companion object {
+        private const val AREA_CANDIDATE_LIMIT = 512
         private val THREE_WAY_GATE_CLASS_NAMES = listOf("current", "lowest_distance", "lowest_endpoint")
         private const val HEADING_MIN_SPEED_KMH = 8.0
         private const val ROUTE_RELATION_CONTINUITY_KIND = "route_relation_connected"

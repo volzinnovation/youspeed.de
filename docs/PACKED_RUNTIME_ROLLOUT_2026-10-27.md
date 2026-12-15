@@ -109,6 +109,21 @@ and count in the manifest, and stops if the snapshot cannot be fetched. Use
 a fresh workspace for a new approval revision. For a reproducible build,
 `--approved-sign-groups` accepts a pinned Inspector JSON export or a legacy SQLite snapshot.
 
+When Inspector verifies a warning sign directly above a numeric German
+speed limit, the limit row can refer to the separately approved warning
+via `warning_group_id`. Both approvals must be present in the snapshot.
+Each panel keeps its own `record_key`. The two inventory rows share the
+limit's `group_id` and `location_id`. Their `raw_properties_json.panel_order`
+values are 1 for the warning and 2 for the limit. The limit's
+`traffic_sign_association.evidence_json` records the warning under
+`danger_sign`. Changes to the pairing affect the approval revision.
+Both signs remain inventory only. The builder derives no speed rule or
+endpoint from the pair.
+
+For legacy MobiData inputs, an unambiguous warning in the same source
+assembly and location can also appear in `danger_sign`. That association
+does not establish panel order. BW source restrictions still apply.
+
 The local build runner reads `mapdata/build/baden-wuerttemberg-inspector-approvals/ssh_config`.
 Configure the `streetshots-inspector-approvals` host alias there with the
 Inspector SSH host, user, and existing runner identity. The host key must

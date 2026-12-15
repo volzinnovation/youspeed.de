@@ -145,15 +145,23 @@ internal class SignCollectionStore(root: File, val gate: SignCollectionContractG
         val selected = rows("SELECT id,body FROM events WHERE state='pending' AND batch IS NULL AND kind=? AND auth=? AND not_before<=? ORDER BY created,id LIMIT ?", first[0], first[1], ready, minOf(100, maxEvents).toString())
         val events = mutableListOf<JsonElement>(); val ids = mutableListOf<String>()
         val id = SignCollectionJson.uuid(); val epoch = collectionEpoch
+        val installation = installationId
+        val authorization = SignCollectionJson.parse(first[1])
         fun envelope() = buildJsonObject {
-            put("schema_version", 1); put("batch_id", id); put("installation_id", installationId); put("collection_epoch", epoch)
-            put("collection_authorization", SignCollectionJson.parse(first[1])); put("events", JsonArray(events.toList()))
+            put("schema_version", 1); put("batch_id", id); put("installation_id", installation); put("collection_epoch", epoch)
+            put("collection_authorization", authorization); put("events", JsonArray(events.toList()))
         }
+        // The empty envelope includes both brackets. Each item adds only its
+        // canonical UTF-8 bytes at events[i] and a comma after the first item.
+        var byteCount = SignCollectionJson.canonical(envelope()).toByteArray(Charsets.UTF_8).size
         for (row in selected) {
-            events += SignCollectionJson.parse(row[1])
-            if (SignCollectionJson.canonical(envelope()).toByteArray(Charsets.UTF_8).size > maxBytes) {
-                events.removeAt(events.lastIndex); require(events.isNotEmpty()) { "capacity" }; break
+            val candidate = SignCollectionJson.parse(row[1])
+            val eventBytes = SignCollectionJson.canonical(candidate, depth = 2).toByteArray(Charsets.UTF_8).size
+            byteCount += eventBytes + if (events.isEmpty()) 0 else 1
+            if (byteCount > maxBytes) {
+                require(events.isNotEmpty()) { "capacity" }; break
             }
+            events += candidate
             ids += row[0]
         }
         val body = SignCollectionJson.canonical(envelope())

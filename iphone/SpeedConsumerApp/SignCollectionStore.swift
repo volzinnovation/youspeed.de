@@ -204,11 +204,15 @@ final class SignCollectionStore: @unchecked Sendable {
             let selected = try rows("SELECT id,body FROM events WHERE state='pending' AND batch IS NULL AND kind=? AND auth=? AND not_before<=? ORDER BY created,id LIMIT ?", first + [ready, String(min(100, maxEvents))])
             let id = SignCollectionJSON.uuid(), epoch = Int(try state("epoch")!)!
             var events: [Any] = []; var ids: [String] = []
-            var envelope: [String: Any] = ["schema_version": 1, "batch_id": id, "installation_id": try state("installation")!, "collection_epoch": epoch, "collection_authorization": try SignCollectionJSON.parse(first[1])]
+            var envelope: [String: Any] = ["schema_version": 1, "batch_id": id, "installation_id": try state("installation")!, "collection_epoch": epoch, "collection_authorization": try SignCollectionJSON.parse(first[1]), "events": events]
+            // The empty envelope includes both brackets. Each item adds only its
+            // canonical UTF-8 bytes at events[i] and a comma after the first item.
+            var byteCount = try SignCollectionJSON.canonical(envelope).utf8.count
             for row in selected {
                 let candidate = try SignCollectionJSON.parse(row[1])
-                envelope["events"] = events + [candidate]
-                if try SignCollectionJSON.canonical(envelope).utf8.count > maxBytes {
+                let eventBytes = try SignCollectionJSON.canonical(candidate, depth: 2).utf8.count
+                byteCount += eventBytes + (events.isEmpty ? 0 : 1)
+                if byteCount > maxBytes {
                     guard !events.isEmpty else { throw SignCollectionError.capacity }; break
                 }
                 events.append(candidate); ids.append(row[0])

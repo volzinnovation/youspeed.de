@@ -30,6 +30,34 @@ try Data(SignCollectionJSON.canonical(extraNumbers).utf8).write(to: outputRoot.a
 let fixture = try SignCollectionJSON.parse(String(contentsOf: contractRoot.appendingPathComponent("fixtures/sighting-batch-v1.json"), encoding: .utf8)) as! [String: Any]
 let event = (fixture["events"] as! [[String: Any]])[0]
 var instant = ISO8601DateFormatter().date(from: "2026-10-02T09:55:00Z")!
+do {
+    let batchRoot = outputRoot.appendingPathComponent("batch-limit-" + SignCollectionJSON.uuid())
+    let queue = try SignCollectionStore(root: batchRoot, gate: gate, now: { instant })
+    try queue.beginSession(SignCollectionJSON.uuid())
+    let disclosure = SignCollectionCapabilities.metadataDisclosure
+    let grant = try queue.decide(scope: "sign_metadata", disclosure: disclosure, granted: true, dontAskAgain: false)
+    let events = try (1...3).map { index -> [String: Any] in
+        var value = event
+        value["event_id"] = "00000000-0000-4000-8000-00000000000\(index)"
+        value["app"] = ["platform": "ios", "version": "1.5", "build": "München 🚗 \"A\""]
+        try queue.enqueue(kind: "sighting", event: value, disclosure: disclosure)
+        return value
+    }
+    func expected(_ id: String, _ items: [[String: Any]]) throws -> String {
+        try SignCollectionJSON.canonical(["schema_version": 1, "batch_id": id, "installation_id": queue.installationID,
+            "collection_epoch": queue.collectionEpoch, "collection_authorization": grant.wire, "events": items])
+    }
+    let one = try expected(SignCollectionJSON.uuid(), [events[0]]).utf8.count
+    let two = try expected(SignCollectionJSON.uuid(), Array(events.prefix(2))).utf8.count
+    do { _ = try queue.prepareBatch(maxBytes: one - 1); fatalError("oversized first event accepted") }
+    catch SignCollectionError.capacity {}
+    let first = try queue.prepareBatch(maxBytes: two - 1)!
+    try check(first.body == expected(first.id, [events[0]]), "separator and UTF-8 bytes count towards the limit")
+    try check(queue.prepareBatch()!.body == first.body, "retry keeps the original bytes with a larger limit")
+    try queue.finishBestEffortBatch(id: first.id)
+    let next = try queue.prepareBatch(maxBytes: two)!
+    try check(next.body == expected(next.id, Array(events.suffix(2))), "exact byte limit keeps both remaining events in order")
+}
 let root = outputRoot.appendingPathComponent("swift-db-" + SignCollectionJSON.uuid())
 var store: SignCollectionStore? = try SignCollectionStore(root: root, gate: gate, now: { instant })
 let installation = try store!.installationID

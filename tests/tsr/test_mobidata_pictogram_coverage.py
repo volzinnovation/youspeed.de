@@ -12,6 +12,7 @@ RECEIPT = ROOT / "docs/MOBIDATA_BW_PICTOGRAM_COVERAGE_2026-11-04.json"
 AUDIT = ROOT / "docs/MOBIDATA_BW_PICTOGRAM_AUDIT_V1_5.json"
 CATALOG = ROOT / "shared/tsr/prolix-de-class-catalog-v1.json"
 ARTWORK_ROOT = ROOT / "shared/tsr/sign-pictograms"
+MANIFEST = ARTWORK_ROOT / "national/DE/manifest.json"
 
 
 def read(path):
@@ -20,10 +21,17 @@ def read(path):
 
 def test_coverage_accounts_for_every_pinned_incoming_source_class():
     receipt, audit = read(RECEIPT), read(AUDIT)
+    # Commit 3f020706 recorded the November catalog and manifest digests. Pin the
+    # entire receipt so these historical inputs remain verifiable in shallow clones.
+    assert hashlib.sha256(RECEIPT.read_bytes()).hexdigest() == "f4f90439a1a2945f70a9ca2737835f486b81b7407b7eb34f505480d9e0c4bb3b"
     assert receipt["source"] == audit["source"]
     assert receipt["source"]["sha256"] == "cb4c89d3d2b18a06a1d5956b94865310929ff455d7a33005053bccaac66b79c3"
-    for relative, expected in receipt["inputs"].items():
-        assert hashlib.sha256((ROOT / relative).read_bytes()).hexdigest() == expected
+    assert hashlib.sha256(AUDIT.read_bytes()).hexdigest() == receipt["inputs"][AUDIT.relative_to(ROOT).as_posix()]
+    # Today's national files and compatibility manifest belong to the Core snapshot.
+    lock = read(ARTWORK_ROOT.parent / "sign-assets.lock.json")["files"]
+    for path in (CATALOG, MANIFEST, ARTWORK_ROOT / "manifest.json"):
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == lock[path.relative_to(ARTWORK_ROOT.parent).as_posix()]
+    assert MANIFEST.read_bytes() == (ARTWORK_ROOT / "manifest.json").read_bytes()
     rows = receipt["entries"]
     assert len(rows) == len({row[0] for row in rows}) == 53
     assert {row[0]: row[1] for row in rows} == {
@@ -42,7 +50,7 @@ def test_coverage_accounts_for_every_pinned_incoming_source_class():
 def test_each_source_class_resolves_to_shared_artwork_or_a_specific_exception():
     receipt, audit, catalog = read(RECEIPT), read(AUDIT), read(CATALOG)
     source = {entry["source_code"]: entry for entry in audit["entries"]}
-    artworks = {entry["sign_code"]: entry for entry in read(ARTWORK_ROOT / "manifest.json")["artworks"]}
+    artworks = {entry["sign_code"]: entry for entry in read(MANIFEST)["artworks"]}
     eligible = [sign for sign in catalog["signs"] if sign["display_eligible"]]
     blocked_annotations = {"DE:274-50[WVZ Rombachtunnel]", "DE:331.2[]"}
     reviewed_aliases = {"DE:117-10": "DE:117", "DE:142-10": "DE:142", "DE:350-10": "DE:350"}
@@ -81,16 +89,25 @@ def test_each_source_class_resolves_to_shared_artwork_or_a_specific_exception():
                    for sign in eligible), code
         for kind in ("original", "png"):
             relative = artwork[f"{kind}_path"]
-            assert entry[f"pictogram_{kind}_path"] == "shared/tsr/sign-pictograms/" + relative
-            actual_hash = hashlib.sha256((ARTWORK_ROOT / relative).read_bytes()).hexdigest()
-            assert actual_hash == artwork[f"{kind}_sha256"], code
+            legacy = Path(relative).relative_to("national/DE")
+            assert entry[f"pictogram_{kind}_path"] == "shared/tsr/sign-pictograms/" + legacy.as_posix()
+            content = (ARTWORK_ROOT / relative).read_bytes()
+            assert (ARTWORK_ROOT / legacy).read_bytes() == content, code
+            assert hashlib.sha256(content).hexdigest() == artwork[f"{kind}_sha256"], code
 
 
 def test_unvalued_speed_end_fallback_does_not_hide_missing_numeric_support():
-    signs = {sign["class_id"]: sign for sign in read(CATALOG)["signs"]}
+    catalog = read(CATALOG)
+    signs = {sign["class_id"]: sign for sign in catalog["signs"]}
     assert signs["maxspeed:end"]["display_eligible"] is False
     assert signs["maxspeed:end"]["image_path"] is None
-    assert "DE:278" not in signs
+    # The reviewed inventory alias shares only the unnumbered image with DE:282.
+    fallback = signs["DE:278"]
+    assert fallback["display_eligible"] is True
+    assert fallback["sign_code"] == "DE:278"
+    assert fallback["label"] == signs["maxspeed:end"]["label"]
+    assert fallback["image_path"] == signs["DE:282"]["image_path"] == "tsr/sign-pictograms/national/DE/png/de-282.png"
+    assert "DE:278" not in catalog["class_labels"]
     for speed in (5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130):
         sign = signs[f"DE:278-{speed}"]
         assert sign["display_eligible"] is True

@@ -1,0 +1,25 @@
+{
+  "country": "Austria", "iso2": "AT", "iso3": "AUT", "side": "right", "unit": "km/h", "currency": "EUR",
+  "jurisdictions": "Federal law, Länder, district and local orders. Resolve corridor-specific IG-L measures and exemptions by date.",
+  "law": "Separate inside/outside Ortsgebiet, statutory ranges, special procedures, licensing, repeat and serious measures. Verify regional environmental orders independently. Never infer a national flat fine from a local example or an exemption from vehicle appearance.",
+  "law_sources": {
+    "StVO §§20, 99–100 incl serious cases": "https://ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10011336",
+    "FSG §§7 and 26": "https://ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10012723",
+    "IG-L §§14 and 30 plus applicable orders": "https://ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10011027"
+  },
+  "sign_sources": {
+    "StVO §§48–54": "https://ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10011336",
+    "StVZVO 1998 and annexes": "https://ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10012793"
+  },
+  "signs": "Reconcile statutory items with StVZVO artwork including §52 10a/10b, 11a/11b, Ortstafel, environmental panels, variable signs and supplements. Keep Austrian identities independent of German labels.",
+  "roads": "Audit Ortstafel vs administrative boundary, Autostraße vs Autobahn, IG-L corridors and variable values vs actual display. Check ramps, parallel valley roads and tunnel loss. Retest single-country size before choosing shards.",
+  "vision": "Test Austrian vs German lookalikes, IG-L plate association, settlement exits, variable gantry numerals, tunnels, snow or glare in licensed replays. Withhold unapproved capture.",
+  "app": "Test regional orders with unknown vehicle eligibility, Austrian vs German codes with the same UI locale, tunnel recovery, cross-border transitions and inactive conditional previews.",
+  "routes": [
+    "Urban zones, Ortstafel and city-to-rural transition",
+    "Autobahn and Autostraße, exits and IG-L or variable-sign corridor",
+    "Alpine valley, parallel roads, tunnels and German or Italian border approach"
+  ],
+  "reserve": 1, "transfer": 0,
+  "field_note": "Review the proposed camera configuration, processing and retention against [Austrian DSB guidance](https://dsb.gv.at/faqs/foto-video) before relying on any road imagery. Default to approved map-only drives and separately licensed replay if unresolved."
+}

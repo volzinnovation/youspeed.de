@@ -42,6 +42,34 @@ final class CityLookupPublicationRegressionTests: XCTestCase {
         }
     }
 
+    func testNamedPolygonOnlyReadsAreaRingsWhenBothAdministrativeLevelsCanCompleteIt() throws {
+        let url = try fixture("admin-levels.sqlite")
+        try addBoundary(at: url, row: 1, level: 8, name: "Town", polygon: true)
+        let baseline = V3SpeedLimitService(dbPath: url.path)
+        _ = try baseline.lookupSpeedLimit(lat: 52, lon: 13)
+        let baselineDecodes = baseline.resourceStatistics.geometryDecodes
+
+        for levels in [["6"], ["8"], ["06", "+8"], ["6", "09"]] {
+            try execute(url, "DELETE FROM areas_rtree; DELETE FROM areas;")
+            for level in levels {
+                let id = try XCTUnwrap(Int(level))
+                // Use a ring distinct from the primary boundary so a redundant
+                // read would show up in the geometry decode count.
+                try execute(url, """
+                INSERT INTO areas(row_id,area_id,name,boundary,admin_level,points_json,min_lon,min_lat,max_lon,max_lat)
+                VALUES(\(id),'area:\(id)','\(id == 6 ? "District" : "Town")','administrative','\(level)',
+                    '[[12.99,51.99],[13.01,51.99],[13.01,52.01],[12.99,52.01],[12.99,51.99]]',12.99,51.99,13.01,52.01);
+                INSERT INTO areas_rtree VALUES(\(id),12.99,13.01,51.99,52.01);
+                """)
+            }
+            let service = V3SpeedLimitService(dbPath: url.path)
+            let result = try service.lookupSpeedLimit(lat: 52, lon: 13)
+            let complete = levels.count == 2
+            XCTAssertEqual(result.cityName, complete ? "Town (District)" : "Town")
+            XCTAssertEqual(service.resourceStatistics.geometryDecodes, baselineDecodes + (complete ? 1 : 0))
+        }
+    }
+
     func testIndependentAndIncompleteCityFallbacksDoNotDecodeUnrelatedAreaGeometry() throws {
         for independent in [true, false] {
             let baseline = try fixture("baseline-\(independent).sqlite")

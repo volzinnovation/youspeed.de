@@ -13,6 +13,7 @@ import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts/map'))
 import refresh_packed_alias as alias_tool
+import packed_runtime as packed
 
 
 def sha(raw):
@@ -112,8 +113,7 @@ class AliasRefreshTests(unittest.TestCase):
                          'source': {'packed_storage': {
                              'original_sqlite_sha256': self.source_sha, 'original_bundle_version': 'new',
                              'context_codec': 'zstd-15-independent-256KiB-frames', 'local_full_bw_upgrade': False,
-                             'builder_files_sha256': {'scripts/map/' + n: alias_tool.digest(Path(alias_tool.__file__).parent / n)
-                                                      for n in alias_tool.BUILDER_NAMES},
+                             'builder_files_sha256': alias_tool.builder_digests(),
                              'build_cache_identity': 'canonical-build-identity',
                              'generic_sign_nodes': {'node_count': 0, 'source_sqlite_sha256': self.source_sha}}}}
         self.validation = {flag: True for flag in alias_tool.PROOF_FLAGS}
@@ -121,9 +121,9 @@ class AliasRefreshTests(unittest.TestCase):
         self.client.add('region_packed-v1_validation.json', alias_tool.json_bytes(self.validation))
         self.client.add('region_manifest.json', alias_tool.json_bytes(self.manifest))
 
-    def header(self, magic, geometry_rows=0):
+    def header(self, magic, geometry_rows=0, block_bytes=262144):
         result = bytearray(128)
-        struct.pack_into('<8sIIII', result, 0, magic, 1, 0x01020304, 128, 262144)
+        struct.pack_into('<8sIIII', result, 0, magic, 1, 0x01020304, 128, block_bytes)
         struct.pack_into('<Q', result, 56, 128)
         struct.pack_into('<Q', result, 64, geometry_rows)
         struct.pack_into('<I', result, 88, zlib.crc32(result[:88]))
@@ -138,6 +138,27 @@ class AliasRefreshTests(unittest.TestCase):
 
     def run_refresh(self):
         return alias_tool.refresh(self.plan, self.root / 'output', self.target, self.client)
+
+    def test_both_headers_must_match_the_new_reader_requirement(self):
+        self.manifest['min_app_version'] = '1.7'
+        self.manifest['source']['packed_storage'].update(context_codec=packed.FRAME_CODEC,
+                                                        geometry_codec=packed.FRAME_CODEC)
+        db = self.manifest['db']
+        context = self.header(b'YSPCTX1\0', block_bytes=packed.BLOCK)
+        self.replace(db['file'], context)
+        db['sha256'] = sha(context)
+        self.replace('region_manifest.json', alias_tool.json_bytes(self.manifest))
+        with self.assertRaisesRegex(ValueError, 'header/source differs'):
+            self.run_refresh()
+
+        roads = self.manifest['packed_base']['roads']
+        geometry = self.header(b'YSPGEO1\0', 1, packed.BLOCK)
+        transport = gzip.compress(geometry, mtime=0)
+        self.replace(roads['file'] + '.gz', transport)
+        roads.update(sha256=sha(transport), bytes=len(transport), uncompressed_sha256=sha(geometry))
+        self.replace('region_manifest.json', alias_tool.json_bytes(self.manifest))
+        result = alias_tool.refresh(self.plan, self.root / 'ready', self.target, self.client)
+        self.assertTrue(result['alias_refresh']['data_bytes_reused_identically'])
 
     def test_payloads_and_canonical_proof_are_byte_identical_and_only_manifest_changes(self):
         result = self.run_refresh()

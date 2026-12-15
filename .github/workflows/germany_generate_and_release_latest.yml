@@ -81,7 +81,7 @@ jobs:
       - name: Install Dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r scripts/map/requirements-sign-inventory.txt
+          python -m pip install -r scripts/map/requirements-settlement.txt
           chmod +x scripts/map/publish_v3_release_assets.sh
           chmod +x scripts/map/build_v3_delta_index.py
           chmod +x scripts/map/build_v3_delta_pack.py
@@ -326,11 +326,9 @@ jobs:
           sign_args=()
           corridor_mode=none
           case "${REGION}" in
-            baden-wuerttemberg|germany-baden-wuerttemberg)
-              python3 scripts/map/traffic_sign_inventory.py download --output mapdata/raw/mobidata-bw-signs.geojson
+            baden-wuerttemberg|germany-baden-wuerttemberg|baden-wuerttemberg-settlement-pilot)
               corridor_mode=paired
-              sign_args=(--traffic-sign-geojson mapdata/raw/mobidata-bw-signs.geojson
-                --build-traffic-sign-runtime --build-way-links --way-links-schema detailed
+              sign_args=(--build-osm-town-runtime --build-way-links --way-links-schema detailed
                 --build-settlement-context --country-code DE)
               ;;
           esac

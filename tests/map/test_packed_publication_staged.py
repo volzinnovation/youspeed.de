@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts/map'))
 import publish_packed_release as publisher
+import packed_runtime as packed
 
 
 class PackedStagedPublicationTests(unittest.TestCase):
@@ -172,6 +173,23 @@ class PackedStagedPublicationTests(unittest.TestCase):
             return content[name]
         with patch.object(publisher.subprocess, 'check_output', side_effect=git):
             publisher.validate_qa(qa, result, manifest, self.commit)
+            small = copy.deepcopy(manifest)
+            small['min_app_version'] = '1.7'
+            with self.assertRaisesRegex(ValueError, 'reader or codec'):
+                publisher.validate_qa(qa, result, small, self.commit)
+            small['source']['packed_storage'].update(context_codec=packed.FRAME_CODEC,
+                                                      geometry_codec=packed.FRAME_CODEC)
+            with self.assertRaisesRegex(ValueError, 'omits production runtime'):
+                publisher.validate_qa(qa, result, small, self.commit)
+            current = copy.deepcopy(qa)
+            for name in ('iphone/SpeedConsumerApp/ConsumerModels.swift',
+                         'android/app/src/main/java/de/youspeed/android/alpha/ContractModels.kt'):
+                content[name] = name.encode()
+                current['runtime_source_sha256'][name] = hashlib.sha256(content[name]).hexdigest()
+            publisher.validate_qa(current, result, small, self.commit)
+            small['min_app_version'] = '1.6'
+            with self.assertRaisesRegex(ValueError, 'legacy packed codec'):
+                publisher.validate_qa(current, result, small, self.commit)
             changed = copy.deepcopy(qa); changed.pop('runtime_source_commit')
             with self.assertRaisesRegex(ValueError, 'Runtime QA commit must be pinned'): publisher.validate_qa(changed, result, manifest, self.commit)
             changed = copy.deepcopy(qa); changed['tested_bw_artifacts']['context']['bytes'] += 1

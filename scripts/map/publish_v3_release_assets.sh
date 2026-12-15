@@ -85,10 +85,13 @@ fi
 # Python errors, unlike a process substitution used directly by the upload loop.
 upload_plan="$(mktemp)"
 trap 'rm -f "$upload_plan"' EXIT
-python3 - "$bundle_dir" > "$upload_plan" <<'PYTHON'
+python3 - "$bundle_dir" "$(dirname "$0")" > "$upload_plan" <<'PYTHON'
 import json
 from pathlib import Path
 import sys
+
+sys.path.insert(0, sys.argv[2])
+from traffic_sign_inventory import check_bw_sign_sources
 
 root = Path(sys.argv[1])
 dependencies = []
@@ -112,6 +115,8 @@ for path in sorted(root.rglob("*")):
         except (ValueError, UnicodeError) as exc:
             raise SystemExit(f"Invalid JSON release asset {relative}: {exc}") from exc
         is_manifest = isinstance(payload, dict) and payload.get("format") == "youspeed.v3.bundle.manifest"
+        if is_manifest:
+            check_bw_sign_sources(payload.get("region"), source=payload.get("source"))
     (manifests if is_manifest else dependencies).append(str(path))
 if not manifests:
     raise SystemExit("No youspeed.v3.bundle.manifest found in bundle directory")

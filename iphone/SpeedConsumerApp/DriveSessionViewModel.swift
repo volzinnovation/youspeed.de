@@ -10529,8 +10529,7 @@ final class DriveSessionViewModel: NSObject, ObservableObject {
         return SpeedPenaltyRuleEngine.resolveNotice(
             overspeedKmh: currentOverspeedKmh,
             rules: activePenaltyRules,
-            insideCity: lastLookupCitySource.hasPrefix("settlement:") && lastLookupCitySource.hasSuffix(":high")
-                ? lastLookupInsideCity : nil,
+            insideCity: true,
             postedLimitKmh: speedLimitKmh,
             isMotorway: limitWayID == nil ? nil : PenaltyRoadArea.matchedMotorway(highway: lastLookupHighway)
         )

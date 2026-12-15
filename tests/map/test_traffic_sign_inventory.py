@@ -62,35 +62,44 @@ class InventoryTests(unittest.TestCase):
         self.db.execute('CREATE TABLE traffic_sign_source(source_id TEXT PRIMARY KEY)')
         with self.assertRaises(sqlite3.OperationalError):inventory.import_inventory(self.db,self.path)
         self.assertIsNone(self.db.execute("SELECT name FROM sqlite_master WHERE name='traffic_sign_inventory'").fetchone())
-    def test_only_bw_targets_are_automatically_enriched(self):
-        for name in ['baden-wuerttemberg','germany/baden-wuerttemberg','germany-baden-wuerttemberg']:
+    def test_bw_region_aliases(self):
+        for name in ['baden-wuerttemberg','germany/baden-wuerttemberg','germany-baden-wuerttemberg',
+                     'baden-wuerttemberg-settlement-pilot']:
             self.assertTrue(inventory.is_bw_region(name))
         for name in ['germany','karlsruhe-regbez','bayern','france']:
             self.assertFalse(inventory.is_bw_region(name))
-    def test_bundle_orchestration_adds_inventory_only_for_bw_and_keeps_runtime_options(self):
-        for region,iso2,iso3 in [('germany/baden-wuerttemberg','DE','DEU'),('bayern','DE','DEU'),('france','FR','FRA')]:
+    def test_bundle_orchestration_uses_osm_towns_without_a_sign_download(self):
+        for region,iso2,iso3 in [('germany/baden-wuerttemberg','DE','DEU'),('baden-wuerttemberg','DE','DEU'),
+                                 ('bayern','DE','DEU'),('france','FR','FRA')]:
             target=bundles.BundleTarget('Country','country',iso2,iso3,region,'https://example.org/map.pbf',None,True)
             commands=bundles._bundle_commands(repo_root=ROOT,target=target,bundle_version='test',max_geom_points=64,
-                db_compression='gzip',release_tag='unused',skip_release_urls=True,build_settlement_context=True)
+                db_compression='gzip',release_tag='unused',skip_release_urls=True,build_settlement_context=iso2=='FR')
             build=next(c for c in commands if any(x.endswith('build_spatialite_v3.py') for x in c))
-            self.assertIn('--build-settlement-context',build)
-            self.assertEqual('--traffic-sign-geojson' in build,region.endswith('baden-wuerttemberg'))
-            self.assertEqual('--build-traffic-sign-runtime' in build,region.endswith('baden-wuerttemberg'))
+            self.assertIn('--build-upcoming-path',build)
+            self.assertNotIn('--traffic-sign-geojson',build)
+            self.assertNotIn('--build-traffic-sign-runtime',build)
+            self.assertFalse(any('download' in command for command in commands))
+            self.assertEqual('--build-osm-town-runtime' in build,region.endswith('baden-wuerttemberg'))
             if region.endswith('baden-wuerttemberg'):
+                self.assertIn('--build-settlement-context',build)
                 self.assertIn('--build-way-links',build)
+                self.assertEqual(build[build.index('--way-links-schema')+1],'detailed')
                 self.assertEqual(build[build.index('--corridor-mode')+1],'paired')
-            self.assertEqual(any('download' in c and any(x.endswith('traffic_sign_inventory.py') for x in c) for c in commands),region.endswith('baden-wuerttemberg'))
             if iso2=='FR': self.assertIn('--build-way-links',build)
-    def test_local_bundle_manifest_includes_inventory_license_and_role(self):
+    def test_old_inventory_can_be_audited_but_cannot_be_packaged_as_bw(self):
         self.write([feature()]);inventory.import_inventory(self.db,self.path)
         source=Path(self.tmp.name)/'source.sqlite'
         self.db.commit()
         with sqlite3.connect(source) as disk:self.db.backup(disk)
         args=['publish_v3_bundle.py','--region','baden-wuerttemberg','--db',str(source),
               '--bundle-version','test','--out-root',str(Path(self.tmp.name)/'bundles')]
+        with patch.object(sys,'argv',args),self.assertRaisesRegex(ValueError,'MobiData'):
+            publisher.main()
+        self.assertFalse((Path(self.tmp.name)/'bundles').exists())
+        args[2]='historical-fixture'
         with patch.object(sys,'argv',args),contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(publisher.main(),0)
-        manifest=json.loads((Path(self.tmp.name)/'bundles/baden-wuerttemberg/test/baden-wuerttemberg_manifest.json').read_text())
+        manifest=json.loads((Path(self.tmp.name)/'bundles/historical-fixture/test/historical-fixture_manifest.json').read_text())
         provenance=manifest['source']['traffic_sign_inventory'][0]
         self.assertEqual(provenance['usage_role'],'inventory_only')
         self.assertEqual(provenance['license_id'],'dl-de/by-2-0')

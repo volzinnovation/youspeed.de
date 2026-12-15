@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Add the MobiData BW inventory to a bundle; never modify speed/settlement tables."""
+"""Shared inventory schema, BW bundle checks and historical MobiData importer."""
 from __future__ import annotations
 
 import argparse
@@ -42,6 +42,24 @@ CREATE INDEX IF NOT EXISTS idx_traffic_sign_inventory_location ON traffic_sign_i
 def is_bw_region(region):
     return str(region).strip().lower().replace('_', '-').split('/')[-1] in {
         'baden-wuerttemberg', 'germany-baden-wuerttemberg', 'baden-wuerttemberg-settlement-pilot'}
+
+
+def check_bw_sign_sources(region, *, source=None, db=None):
+    """Reject old inputs before packaging. Their intervals depend on the removed signs."""
+    if not is_bw_region(region):
+        return
+    error = 'BW source still contains MobiData signs. Rebuild from the OSM extract.'
+    if source:
+        runtime = source.get('traffic_sign_runtime', {})
+        if (any(item['source_id'] == SOURCE_ID for item in source.get('traffic_sign_inventory', []))
+                or SOURCE_ID in runtime.get('source_snapshots', {}) or runtime.get('mobidata_signs')):
+            raise ValueError(error)
+    if db is not None:
+        tables = {name for name, in db.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
+        for table in ('traffic_sign_source', 'traffic_sign_inventory', 'traffic_sign_runtime'):
+            if table in tables and db.execute(
+                    f'SELECT 1 FROM {table} WHERE source_id=? LIMIT 1', (SOURCE_ID,)).fetchone():
+                raise ValueError(error)
 
 
 def canonical(value):

@@ -16,6 +16,8 @@ import tempfile
 import time
 import xml.etree.ElementTree as ET
 
+from german_inventory import reconcile_index
+
 BASE = Path(__file__).resolve().parent
 
 
@@ -138,7 +140,9 @@ def main():
             raise ValueError("Unexpected license; review before adding this asset")
         if artwork.get("png_source_kind") not in {"original_svg", "commons_png"}:
             raise ValueError("Unknown raster source kind")
-    print(f"Verified {len(manifest['artworks'])} SVG/PNG pairs and their provenance.")
+    mapping = json.loads((BASE.parent / "sign-mappings/DE.json").read_text())
+    fields = reconcile_index(BASE, mapping)
+    print("Verified German artwork.", fields["notes"])
 
 
 if __name__ == "__main__":

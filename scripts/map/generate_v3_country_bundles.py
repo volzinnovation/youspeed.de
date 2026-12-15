@@ -615,15 +615,11 @@ def _bundle_commands(
         )
     from traffic_sign_inventory import is_bw_region
     if target.iso2 == "DE" and is_bw_region(target.region_id):
-        snapshot = raw_dir / "mobidata-bw-signs.geojson"
         build = commands[1]
         build[build.index("--corridor-mode") + 1] = "paired"
-        build.extend(["--traffic-sign-geojson", str(snapshot), "--build-traffic-sign-runtime",
-                      "--build-way-links", "--way-links-schema", "detailed"])
+        build.extend(["--build-osm-town-runtime", "--build-way-links", "--way-links-schema", "detailed"])
         if "--build-settlement-context" not in build:
             build.append("--build-settlement-context")
-        commands.insert(0, ["python3", str(repo_root / "scripts/map/traffic_sign_inventory.py"),
-                            "download", "--output", str(snapshot)])
     return commands
 
 

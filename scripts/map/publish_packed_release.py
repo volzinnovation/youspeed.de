@@ -7,7 +7,8 @@ from pathlib import Path
 import re
 import subprocess
 from urllib.parse import quote,unquote,urlparse
-from packed_runtime import digest, release_dependencies, require
+from packed_runtime import LEGACY_BLOCK, digest, release_block_bytes, release_dependencies, require
+from traffic_sign_inventory import check_bw_sign_sources
 
 
 def run(args,**options):return subprocess.run(['gh',*args],check=True,**options)
@@ -21,7 +22,7 @@ def validate_qa(qa,result,manifest,source_commit):
             and qa.get('source_commit') in approved and source_commit in approved,'QA belongs to another source commit')
     require(qa.get('mapped_payload_bytes')==0 and qa.get('observed_incremental_rss_gate_bytes')==64*1024*1024,'Low-RSS gate missing')
     require(qa.get('builder_files_sha256')==result['builder_files_sha256'],'Untested builder recipe')
-    require(manifest['source']['packed_storage']['context_codec']=='zstd-15-independent-256KiB-frames','Untested context codec')
+    block_bytes = release_block_bytes(manifest)
     required={'shared/runtime-storage-prototype/packed_runtime.cpp',
               'shared/runtime-storage-prototype/packed_runtime.h',
               'shared/runtime-storage-prototype/packed_sqlite_vfs.cpp',
@@ -39,6 +40,9 @@ def validate_qa(qa,result,manifest,source_commit):
               'iphone/SpeedConsumerApp/V3LookupResources.swift',
               'iphone/SpeedConsumerApp/V3SpeedLimitService.swift',
               'iphone/SpeedConsumerApp/PackedBundleRuntime.swift'}
+    if block_bytes != LEGACY_BLOCK:
+        required.update({'iphone/SpeedConsumerApp/ConsumerModels.swift',
+                         'android/app/src/main/java/de/youspeed/android/alpha/ContractModels.kt'})
     sources=qa.get('runtime_source_sha256',{})
     require(required<=set(sources),'QA omits production runtime sources')
     runtime_commit=qa.get('runtime_source_commit')
@@ -113,9 +117,11 @@ def main():
         require(len(raw)==expected['bytes'] and hashlib.sha256(raw).hexdigest()==expected['sha256'],'Staged manifest differs from build receipt')
         manifest=json.loads(raw)
     else:manifest=json.loads((root/manifest_name).read_text())
-    require(manifest['format']=='youspeed.v4.bundle.manifest' and manifest['min_app_version']=='1.6','Invalid packed release')
+    require(manifest['format']=='youspeed.v4.bundle.manifest','Invalid packed release')
     require(manifest.get('delta_index') is None,'Packed releases cannot use SQL deltas')
+    release_block_bytes(manifest)
     require(manifest['bundle_version']==result['bundle_version'] and manifest['region']==result['region'],'Release identity differs')
+    check_bw_sign_sources(result['region'], source=manifest['source'])
     provenance=manifest['source']['packed_storage']
     require(provenance['builder_files_sha256']==result['builder_files_sha256'] and
             provenance['original_sqlite_sha256']==result['source_sqlite_sha256'],'Release provenance differs')
@@ -169,7 +175,7 @@ def main():
     notes=a.result.parent/'release-notes.txt'
     status='Physical-device integration and bounded-RSS gates passed.' if a.publish else 'Staged draft; physical-device rollout gates are pending.'
     runtime_note=f' Accepted client commit: {qa.get("runtime_source_commit",a.source_commit)}.' if a.publish else ''
-    notes.write_text(f"Packed immutable runtime for {result['region']}; requires YouSpeed 1.6 or newer.\n\n"
+    notes.write_text(f"Packed immutable runtime for {result['region']} requires packed reader {manifest['min_app_version']} or newer.\n\n"
         f"Context, exact source geometry and generic sign nodes are verified before activation. Corrections remain in a separate writable store.\n\n"
         f"Installed runtime: {result['packed_installed_bytes']:,} bytes (source {result['source_installed_bytes']:,}). "
         f"Runtime download: {result['packed_download_bytes']:,} bytes (source {result['source_download_bytes']:,}).\n\n"

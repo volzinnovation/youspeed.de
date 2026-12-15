@@ -111,6 +111,11 @@ android {
 
     androidResources {
         noCompress += "tflite"
+        // A custom filter replaces AAPT's defaults. Keep them and exclude the
+        // Git-ignored private survey replays under shared/survey/reference-routes.
+        val defaultFilters = "!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"
+        val filters = providers.environmentVariable("ANDROID_AAPT_IGNORE").orNull.orEmpty().ifEmpty { defaultFilters }
+        ignoreAssetsPatterns += filters.split(':') + "<dir>reference-routes"
     }
 
     sourceSets {

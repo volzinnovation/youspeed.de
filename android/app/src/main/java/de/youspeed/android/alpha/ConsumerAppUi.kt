@@ -1059,8 +1059,7 @@ internal fun RecognizedTrafficSignPictogram(
         }
     }
     val contour = remember(pictogram.imagePath, showsMobiDataContour) {
-        if (showsMobiDataContour && pictogram.imagePath?.startsWith("tsr/sign-pictograms/png/") == true) {
-            val path = "tsr/sign-pictograms/contours/" + pictogram.imagePath.substringAfterLast('/')
+        if (showsMobiDataContour) pictogram.mobiDataContourPath()?.let { path ->
             runCatching { context.assets.open(path).use(BitmapFactory::decodeStream)?.asImageBitmap() }.getOrNull()
         } else null
     }

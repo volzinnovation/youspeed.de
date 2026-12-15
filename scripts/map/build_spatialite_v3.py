@@ -1105,6 +1105,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--approved-sign-groups", type=Path, help="Inspector JSON or legacy SQLite sign-group snapshot")
     parser.add_argument("--approved-sign-coverage", type=Path, help="Coverage .poly of the target bundle")
     parser.add_argument("--build-traffic-sign-runtime", action="store_true", help="Build optional directed traffic-sign runtime overlay; requires --traffic-sign-geojson and its decoder dependencies")
+    parser.add_argument("--build-osm-town-runtime", action="store_true",
+                        help="Build directed German town boundaries from OSM settlement signs without a sign feed")
     parser.add_argument("--build-upcoming-path", action="store_true", help="Build source-node lookahead from --input-pbf, including without a sign inventory")
     parser.add_argument("--disk-backed-build", action="store_true", help="Use disk-backed temporary tables and OSM node locations for large extracts")
     parser.add_argument("--build-settlement-context", action="store_true", help="Build opt-in directed settlement context from original PBF")
@@ -1140,6 +1142,11 @@ def parse_args() -> argparse.Namespace:
     args = parser.parse_args()
     if bool(args.approved_sign_groups) != bool(args.approved_sign_coverage):
         parser.error("--approved-sign-groups and --approved-sign-coverage are required together")
+    if args.build_osm_town_runtime:
+        if args.traffic_sign_geojson or args.build_traffic_sign_runtime:
+            parser.error("--build-osm-town-runtime cannot be combined with a traffic-sign feed")
+        if not args.build_settlement_context or args.country_code.upper() != "DE":
+            parser.error("--build-osm-town-runtime requires --build-settlement-context and --country-code DE")
     return args
 
 
@@ -1942,9 +1949,9 @@ def main() -> int:
         from build_traffic_sign_runtime import build_runtime
         runtime = build_runtime(conn, v1_dist / "ways.meta")
         print(f"Traffic-sign runtime: {runtime}", file=sys.stderr)
-    elif args.build_upcoming_path:
+    elif args.build_upcoming_path or args.build_osm_town_runtime:
         from build_traffic_sign_runtime import build_road_context
-        build_road_context(conn, ways_meta, road_sha)
+        build_road_context(conn, ways_meta, road_sha, osm_towns=args.build_osm_town_runtime)
     if args.approved_sign_groups:
         from approved_sign_groups import import_approved, read_approved
         region = v1_dist.name

@@ -5,6 +5,25 @@ import SQLite3
 @testable import SpeedConsumer
 
 final class ExpandedDEClassifierTests: XCTestCase {
+    func testMobiDataContoursFollowGermanPictogramsInBothLayouts() throws {
+        let german = try XCTUnwrap(TrafficSignPresentationCatalog.bundled())
+        for sign in german.signs where sign.displayEligible {
+            let image = try XCTUnwrap(sign.imageURL(), sign.classID)
+            let contour = try XCTUnwrap(sign.mobiDataContourURL(), sign.classID)
+            XCTAssertEqual(contour.lastPathComponent, image.lastPathComponent)
+            XCTAssertTrue(contour.path.hasSuffix("/national/DE/contours/" + image.lastPathComponent))
+        }
+        func sign(_ path: String?) -> TrafficSignPresentationCatalog.Sign {
+            .init(classID: "give_way", signCode: "DE:205", imagePath: path, label: [:],
+                  displayEligible: true, speech: nil)
+        }
+        let legacy = try XCTUnwrap(sign("tsr/sign-pictograms/png/de-205.png").mobiDataContourURL())
+        XCTAssertTrue(legacy.path.hasSuffix("/sign-pictograms/contours/de-205.png"))
+        XCTAssertNil(sign("tsr/sign-pictograms/national/FR/png/de-205.png").mobiDataContourURL())
+        XCTAssertNil(sign("tsr/sign-pictograms/national/DE/png/../de-205.png").mobiDataContourURL())
+        XCTAssertNil(sign(nil).mobiDataContourURL())
+    }
+
     func testBundledClassifierSupportsNewArtworkWithoutInventingPlateContent() throws {
         let candidate = try XCTUnwrap(TrafficSignPresentationCatalog.bundled())
         XCTAssertEqual(candidate.classLabels.count, 117)

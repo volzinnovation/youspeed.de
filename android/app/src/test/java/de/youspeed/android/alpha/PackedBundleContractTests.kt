@@ -31,10 +31,11 @@ class PackedBundleContractTests {
         packed.validateLaunchContract("1.5")
         packed.validateLaunchContract("1.5-debug")
         packed.validateLaunchContract()
-        assertEquals("1.6",PackedBundleReaderCompatibility.VERSION)
+        assertEquals("1.7",PackedBundleReaderCompatibility.VERSION)
         assertEquals("1.6",packed.minAppVersion) // Published metadata stays unchanged.
-        for (marketing in listOf("1.5","1.6","1.7","99.0")) {
-            assertThrows(IllegalArgumentException::class.java){packed.copy(minAppVersion="1.7").validateLaunchContract(marketing)}
+        for (marketing in listOf("1.5","1.5-debug","1.6","1.7","99.0")) {
+            packed.copy(minAppVersion="1.7").validateLaunchContract(marketing)
+            assertThrows(IllegalArgumentException::class.java){packed.copy(minAppVersion="1.8").validateLaunchContract(marketing)}
         }
         assertThrows(IllegalArgumentException::class.java){packed.copy(minAppVersion="1.5").validateLaunchContract("1.5")}
         assertThrows(IllegalArgumentException::class.java){packed.validateLaunchContract("invalid")}

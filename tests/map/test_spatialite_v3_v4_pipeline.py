@@ -303,6 +303,58 @@ class SpatialiteV3V4PipelineTests(unittest.TestCase):
         self.assertIn("requires --traffic-sign-geojson", result.stderr)
         self.assertEqual(existing.read_bytes(), b"preserve-existing-output")
 
+    @unittest.skipUnless(importlib.util.find_spec("shapely"), "complete settlement build requires Shapely >= 2")
+    def test_bw_osm_town_runtime_preserves_directed_boundaries_lookahead_and_reviews(self):
+        root = self.tmpdir / "bw"
+        dist = root / "baden-wuerttemberg"
+        dist.mkdir(parents=True)
+        osm = root / "roads.osm"
+        osm.write_text(self._fixture_osm().replace(
+            "<node id='801' lat='49.0700' lon='8.0700'/>",
+            "<node id='801' lat='49.0700' lon='8.0700'><tag k='traffic_sign:forward' v='DE:310'/></node>"))
+        fields = ["ways.idx", "ways.meta", "areas.idx", "ways.lookup", "ways.geom", "ways.geom.lookup"]
+        run_cmd([sys.executable, str(PACKER), str(osm), *(str(dist / field) for field in fields)])
+        poly = root / "coverage.poly"
+        poly.write_text("test\n1\n 8 49\n 9 49\n 9 50\n 8 50\n 8 49\nEND\nEND\n")
+        approvals = root / "approvals.json"
+        approvals.write_text(json.dumps({"schema_version": 1, "region": dist.name, "rows": [{
+            "group_id": "review", "revision": "a" * 64, "sign_code": "DE:206",
+            "longitude": 8.07, "latitude": 49.07, "front_azimuth_deg": 270,
+        }]}))
+        db_path = root / "bw.sqlite"
+        command = [
+            sys.executable, str(BUILD_V3), "--v1-dist", str(dist), "--out-db", str(db_path),
+            "--country-code", "DE", "--input-pbf", str(osm), "--build-settlement-context",
+            "--build-way-links", "--way-links-schema", "detailed", "--corridor-mode", "paired",
+            "--build-upcoming-path", "--build-osm-town-runtime",
+            "--approved-sign-groups", str(approvals), "--approved-sign-coverage", str(poly),
+        ]
+        conflict = run_cmd(command + ["--traffic-sign-geojson", "stale.geojson"], check=False)
+        self.assertNotEqual(conflict.returncode, 0)
+        self.assertIn("cannot be combined", conflict.stderr)
+        run_cmd(command)
+        run_cmd([sys.executable, str(REPO_ROOT / "scripts/map/validate_traffic_sign_runtime.py"),
+                 "--db", str(db_path), "--out-json", str(root / "signs.json"), "--require"])
+        with sqlite3.connect(db_path) as db:
+            caps = dict(db.execute("SELECT key,value FROM traffic_sign_capability"))
+            self.assertEqual(caps["osm_town_fallback"], "materialized")
+            self.assertNotIn("mobidata", caps["report_json"].lower())
+            self.assertNotIn("openlr", caps["report_json"].lower())
+            self.assertEqual(json.loads(caps["report_json"])["source_snapshots"],
+                             {"osm-settlement": hashlib.sha256(osm.read_bytes()).hexdigest()})
+            self.assertEqual(db.execute("SELECT source_id FROM traffic_sign_source ORDER BY 1").fetchall(),
+                             [("osm-settlement",), ("streetshots-approved",)])
+            self.assertEqual(db.execute("SELECT source_id FROM traffic_sign_inventory").fetchall(),
+                             [("streetshots-approved",)])
+            self.assertEqual(db.execute("""
+                SELECT s.source_id,s.sign_code,a.status,r.way_id,r.inside_city,r.speed_kmh
+                FROM traffic_sign_runtime s JOIN traffic_sign_association a USING(sign_id)
+                LEFT JOIN traffic_sign_way_rule r USING(sign_id) ORDER BY s.source_id
+            """).fetchall(), [("osm-settlement", "DE:310", "accepted", 110, 1, None),
+                              ("streetshots-approved", "DE:206", "inventory_only", None, None, None)])
+            self.assertEqual(db.execute("SELECT value FROM upcoming_path_capability WHERE key='completeness'").fetchone(),
+                             ("complete",))
+
     def test_lookahead_bundle_can_be_built_without_a_sign_feed(self):
         db_path = self.tmpdir / "lookahead.sqlite"
         report = self.tmpdir / "lookahead.json"

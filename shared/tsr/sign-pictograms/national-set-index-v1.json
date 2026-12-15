@@ -15,7 +15,7 @@
       "asset_manifest": "national/DE/manifest.json",
       "selection": "national/DE/selection.json",
       "display_eligible_assets": 169,
-      "notes": "Reviewed German set; catalog and model vocabulary remain separate contracts."
+      "notes": "The mobile manifest and selection cover 169 pairs. The DE mapping and Survey additional_artwork records supply 2 more catalogue pairs. The 172 de-* PNGs correspond to 171 official SVGs in originals/ and one Inspector schematic documented in national/DE/sources/de-262.json. Only mobile pairs count here."
     },
     {
       "country": "FR",

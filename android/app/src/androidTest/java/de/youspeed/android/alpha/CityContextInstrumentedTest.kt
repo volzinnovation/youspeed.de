@@ -14,8 +14,9 @@ import org.junit.runner.RunWith
 class CityContextInstrumentedTest {
     @Test fun fullPackedPforzheimAndNeuenbuergLookupsStayWithinTheGpsInterval() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val arguments = InstrumentationRegistry.getArguments()
         org.junit.Assume.assumeTrue("Requires a staged full regional map in the isolated test host",
-            InstrumentationRegistry.getArguments().getString("run_full_packed_city_acceptance") == "1")
+            arguments.getString("run_full_packed_city_acceptance") == "1")
         val context = instrumentation.targetContext
         assertEquals("de.youspeed.android.testhost", context.packageName)
         val directory = File(context.cacheDir, "city-full-packed")
@@ -30,28 +31,37 @@ class CityContextInstrumentedTest {
                 digest.update(buffer, 0, count)
             }
         }
-        assertEquals("66bff716fa57500f482f7a8707fb1fcfa059beadcecab260b34934b7576666e5",
-            digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) })
-        val results = org.json.JSONArray()
-        V3SpeedLimitLookup(map.path, countryCode = "DEU").use { lookup ->
-            for ((latitude, longitude, expectedCity) in listOf(
-                Triple(48.878, 8.715, "Pforzheim"),
-                Triple(48.8762966, 8.6453480, "Birkenfeld (Enzkreis)"),
-                Triple(48.847, 8.589, "Neuenbürg (Enzkreis)"),
-            )) repeat(3) { iteration ->
-                val result = lookup.lookup(latitude, longitude, 120.0, 1200, null,
-                    speedKmh = 0.0, horizontalAccuracyM = 5.0, gpsSignalBars = 4)
-                results.put(org.json.JSONObject().apply {
-                    put("city", result.cityName); put("latitude", latitude); put("longitude", longitude)
-                    put("iteration", iteration); put("query_ms", result.queryTimeMs)
-                    put("stages", org.json.JSONObject(result.lookupStageMs))
-                })
-                File(context.cacheDir, "city-full-packed-results.json").writeText(results.toString(2))
-                assertEquals(expectedCity, result.cityName)
-                assertTrue("A packed city-entry lookup must finish before the next 1 Hz GPS fix: ${result.queryTimeMs} ms",
-                    result.queryTimeMs < 1000.0)
+        val expectedSha256 = arguments.getString("packed_city_context_sha256")
+            ?: "66bff716fa57500f482f7a8707fb1fcfa059beadcecab260b34934b7576666e5"
+        assertEquals(expectedSha256, digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) })
+        val cases = listOf(
+            Triple(48.878, 8.715, "Pforzheim"),
+            Triple(48.8762966, 8.6453480, "Birkenfeld (Enzkreis)"),
+            Triple(48.847, 8.589, "Neuenbürg (Enzkreis)"),
+        )
+        fun replay(filename: String, samples: Int, latitudeStep: Double) {
+            val results = org.json.JSONArray()
+            V3SpeedLimitLookup(map.path, countryCode = "DEU").use { lookup ->
+                for ((start, longitude, expectedCity) in cases) repeat(samples) { iteration ->
+                    val latitude = start + iteration * latitudeStep
+                    val result = lookup.lookup(latitude, longitude, 120.0, 1200, null,
+                        speedKmh = 0.0, horizontalAccuracyM = 5.0, gpsSignalBars = 4)
+                    results.put(org.json.JSONObject().apply {
+                        put("city", result.cityName); put("latitude", latitude); put("longitude", longitude)
+                        put("way", result.wayId ?: "-"); put("limit", result.speedLimitKmh ?: -1)
+                        put("iteration", iteration); put("query_ms", result.queryTimeMs)
+                        put("stages", org.json.JSONObject(result.lookupStageMs))
+                    })
+                    File(context.cacheDir, filename).writeText(results.toString(2))
+                    assertEquals(expectedCity, result.cityName)
+                    assertTrue("A packed city-entry lookup must finish before the next 1 Hz GPS fix: ${result.queryTimeMs} ms",
+                        result.queryTimeMs < 1000.0)
+                }
             }
         }
+        replay("city-full-packed-results.json", samples = 3, latitudeStep = 0.0)
+        // The first ~10 m step at Birkenfeld needs the detailed Enzkreis polygon.
+        replay("city-moving-results.json", samples = 9, latitudeStep = 0.00009)
     }
 
     @Test fun zeroPaddedAdministrativeLevelStillUsesItsClosedRing() {
@@ -231,6 +241,36 @@ class CityContextInstrumentedTest {
             assertEquals("Town", result.cityPlaceName)
             assertEquals("District", result.cityDistrictName)
             assertEquals(result.cityName, lookup.lookupCityContext(49.0, 8.0).cityName)
+        }
+    }
+
+    @Test fun namedPolygonOnlyReadsAreaRingsWhenBothAdministrativeLevelsCanCompleteIt() {
+        for (levels in listOf(listOf("6"), listOf("8"), listOf("06", "+8"), listOf("6", "09"))) {
+            val file = createLookupDb("city-admin-levels-${levels.joinToString("-")}.sqlite")
+            populateCoreSchema(file)
+            addSpatialAreaSchema(file)
+            seedCityBoundary(file, 8, 8, "Town", 7.98, 48.98, 8.02, 49.02,
+                rectangleRing(7.98, 48.98, 8.02, 49.02))
+            SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+                // Versioned settlement leaves the city query as the sole consumer of areas.
+                db.execSQL("CREATE TABLE metadata(key TEXT PRIMARY KEY,value TEXT)")
+                db.execSQL("INSERT INTO metadata VALUES('settlement_context_version','1')")
+                for (level in levels) {
+                    val name = if (level.toInt() == 6) "District" else "Town"
+                    db.execSQL("""INSERT INTO areas(row_id,area_id,geometry_type,name,boundary,admin_level,
+                        min_lon,min_lat,max_lon,max_lat,points_json)
+                        VALUES(?,?,'Polygon',?,'administrative',?,7.99,48.99,8.01,49.01,?)""",
+                        arrayOf(level.toInt(), "admin-$level", name, level, rectangleRing(7.99, 48.99, 8.01, 49.01)))
+                }
+            }
+            val complete = levels.size == 2
+            val expectedName = if (complete) "Town (District)" else "Town"
+            spatialLookup(file).use { lookup ->
+                assertEquals(expectedName, lookup.lookupCityContext(49.0, 8.0).cityName)
+                assertEquals(expectedName, lookup.lookup(49.0, 8.0, 120.0, 32, null).cityName)
+                // One primary ring, plus both area rings only for potential district completion.
+                assertEquals(levels.toString(), if (complete) 3L else 1L, lookup.cacheStats().rings.decodes)
+            }
         }
     }
 

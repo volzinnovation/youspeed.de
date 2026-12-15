@@ -16,7 +16,7 @@ and products must be checked for overflow and file bounds before reading.
 | 8 | u32 | Version, 1 |
 | 12 | u32 | Endian marker, 0x01020304 |
 | 16 | u32 | Header bytes, 128 |
-| 20 | u32 | Uncompressed block bytes, 262144 |
+| 20 | u32 | Uncompressed block bytes, 8192 for new builds. Legacy packs use 262144. |
 | 24 | u64 | Logical uncompressed payload bytes |
 | 32 | u64 | Block count, ceil(logical bytes / block bytes) |
 | 40 | u64 | Absolute block directory offset |
@@ -33,15 +33,20 @@ and products must be checked for overflow and file bounds before reading.
 Each block directory entry is 24 bytes: relative compressed-data offset u64,
 compressed size u32, uncompressed size u32, uncompressed CRC32 u32, reserved u32
 (must be zero). Every block is an independent stream/frame in its declared codec.
-Production uses Zstandard level 15 without a dictionary; frames declare their
-exact content size and use at most a 256 KiB window. Readers reject dictionary
-frames, unknown content sizes and oversized windows. Codec 1 remains supported
-for compatibility. The final block can
-be shorter; all preceding raw sizes equal the configured block size. Empty
+New builds use independent 8 KiB Zstandard level 12 frames for both context
+and geometry. A typical 4 KiB SQLite page miss now needs at most two pages
+of decompression. The v1 record layout and checksums are unchanged. Readers
+accept 4, 8 and 16 KiB blocks with codec 2 and the original 256 KiB blocks
+with codec 1 or 2. Read the size separately for each file. Frames declare
+their exact content size and use a window no larger than the block size.
+Readers reject dictionary frames, unknown content sizes and oversized windows.
+Only the final block can be shorter than the configured block size. Empty
 context images are rejected. Directory entries are contiguous in logical order
 and physical encoded ranges must be nonoverlapping. No mmap is used. A handle's
 decompressed block cache is explicitly bounded (context default 2 MiB, geometry
-default 512 KiB); index reads use bounded pread pages rather than loading all IDs.
+default 512 KiB). At 8 KiB that holds 256 context and 64 geometry blocks.
+The reader checks directory bounds and CRC in one sequential pass without
+retaining the complete directory. Random index reads use bounded pread pages.
 
 Each geometry index entry is 24 bytes: original positive signed 64-bit OSM way
 ID, logical payload offset u64, UTF-8 JSON bytes u32, record CRC32 u32. Entries
@@ -50,6 +55,14 @@ original `way_geom.points_json` bytes, preserving source coordinate order,
 precision and JSON spelling. This first production version prioritizes exact
 lookup behavior and lossless source reconstruction. It can evolve to another
 lossless geometry codec under a new format version.
+
+During the mandatory geometry index check, the reader retains the first
+way ID at a stride of at least 128 entries. The stride increases on large
+regions to keep at most 8,192 samples. A lookup uses those IDs to narrow
+the on-disk binary search and still requires an exact record match. The
+512 KiB auxiliary geometry budget covers 64 KiB of samples, 384 KiB of
+index pages and 64 KiB of verified recent records. Samples live only in
+the open handle. This optimization also applies to legacy packs.
 
 The context logical payload is a complete read-only SQLite page image. Its
 original tables, joins, restrictions, indexes and provenance remain queryable.
@@ -63,11 +76,19 @@ activation. Existing table capability checks must admit this view.
 Metadata keys are `packed_geometry_version=1`, `packed_geometry_file`,
 `packed_geometry_sha256` (installed geometry bytes), and `packed_generation`.
 The manifest format is `youspeed.v4.bundle.manifest`, schema version 1, minimum
-packed-reader compatibility level 1.6. This capability is implemented in the
-1.5 development apps independently of their marketing version. Published
-`min_app_version: 1.6` metadata remains immutable; clients apply that gate to
-the explicit v4 reader capability, while legacy manifests use the actual app
-version and future reader requirements remain rejected. Its `db` artifact is the context pack; `packed_base` contains
+packed-reader compatibility level 1.7 for small blocks. The v4 gate is
+independent of the marketing version. Older readers reject new manifests
+before download. The 1.7 reader also accepts published 1.6 bundles with
+256 KiB frames. Legacy v3 manifests use the actual app version. Future
+reader requirements remain rejected.
+
+The builder records `min_app_version: 1.7` and sets both
+`source.packed_storage.context_codec` and `geometry_codec` to
+`zstd-12-independent-8KiB-frames`. Existing 1.6 manifests keep their
+original `zstd-15-independent-256KiB-frames` metadata. Generate a fresh
+immutable release for a layout change. The context metadata binds the
+companion hash, and repacking changes the correction basis described below.
+The `db` artifact is the context pack and `packed_base` contains
 `version:1`, `roads:BundleArtifact`, and `nodes:BundleArtifact`. Artifact byte
 counts and SHA-256 follow the existing installed/download distinction.
 When a context exceeds the release asset limit, `db_parts` lists ordered byte

@@ -103,6 +103,16 @@ data class TrafficSignPictogram(
 ) {
     fun label(locale: Locale = Locale.getDefault()): String = labels[locale.language] ?: labels.getValue("en")
 
+    fun mobiDataContourPath(): String? {
+        val path = imagePath?.takeIf { it.endsWith(".png") } ?: return null
+        val directory = when (path.substringBeforeLast('/')) {
+            "tsr/sign-pictograms/national/DE/png" -> "tsr/sign-pictograms/national/DE/contours"
+            "tsr/sign-pictograms/png" -> "tsr/sign-pictograms/contours"
+            else -> return null
+        }
+        return directory + "/" + path.substringAfterLast('/')
+    }
+
     /** Never read technical labels/class IDs, or another language's phrase aloud. */
     fun spokenText(locale: Locale = Locale.getDefault()): String? =
         speech?.get(locale.language.lowercase(Locale.ROOT))?.trim()?.takeIf { it.isNotEmpty() }

@@ -1,0 +1,214 @@
+{
+  "de": {
+    "title": "Tempolimits, Fahrtenbuch und Dashcam | YouSpeed 1.5",
+    "description": "YouSpeed 1.5 erkennt Verkehrszeichen und zeigt niedrigere Tempolimits vorab an. Mit privatem Fahrtenbuch und Dashcam für iPhone und Android.",
+    "hero": {
+      "badge": "Version 1.5 · iPhone & Android",
+      "title": "YouSpeed.de",
+      "kicker": "Fahr sicher. In jedem Auto.",
+      "lead": "YouSpeed erkennt Verkehrszeichen und warnt dich bei zu hohem Tempo. Auf Wunsch hältst du deine Fahrten im neuen Fahrtenbuch oder als Dashcam-Video fest.",
+      "googlePlay": ["Android-App", "Google Play"],
+      "appStore": ["iPhone-App", "App Store"],
+      "facts": ["Offline-Karten", "Keine Werbung", "Fahren ohne Konto"]
+    },
+    "release": {
+      "nav": "Neu in 1.5",
+      "eyebrow": "YouSpeed 1.5",
+      "title": "Dashcam und Fahrtenbuch",
+      "body": "Du entscheidest vor der Fahrt, ob du die Strecke, ein Video oder beides auf deinem Gerät speicherst.",
+      "journal": {
+        "title": "Dein privates Fahrtenbuch",
+        "body": "Aktiviere das Fahrtenbuch in den Einstellungen. Unter „Fahrten“ siehst du Start, Ziel, Uhrzeit und Distanz. Du kannst den Kilometerstand am Ziel ergänzen und einzelne Fahrten teilen oder löschen.",
+        "alt": "Fahrtenbuch auf dem iPhone mit vier Beispielfahrten, Streckenlängen und Kilometerständen"
+      },
+      "dashcam": {
+        "title": "Die Fahrt als Video",
+        "body": "Starte die Dashcam im Stand über den roten Aufnahmeknopf. Nach dem Stoppen kannst du deine Videos in der Galerie ansehen, teilen oder löschen.",
+        "alt": "Dashcam auf dem iPhone mit Straßenvorschau, laufender Aufnahme und Tempolimit"
+      },
+      "artworkNote": "iPhone-Demo mit Beispieldaten. Das Vorschaubild der Dashcam stammt aus einer echten Aufnahme.",
+      "driving": "Tempolimits früher sehen",
+      "screens": [
+        ["upcoming", "Das nächste Limit", "Wenn die Offline-Karte das nächste niedrigere Tempolimit kennt, zeigt YouSpeed es schon vor dem Schild an.", "Android zeigt Tempo 50 und das vorausliegende Limit von 20 km/h"],
+        ["inactive", "Wann gilt Tempo 30?", "YouSpeed berücksichtigt erkannte Zeitangaben auf Zusatzschildern. Ein grauer Rand zeigt an, dass das Limit laut App gerade nicht gilt.", "Android zeigt das Nachtlimit von 30 km/h mit grauem Rand und der Zeitangabe 22–06 h"],
+        ["wildlife", "Warnzeichen im Blick", "Version 1.5 erkennt deutsche Verkehrszeichen besser. Neben dem Limit siehst du zum Beispiel die Warnung vor Wildwechsel.", "Android zeigt das Warnzeichen für Wildwechsel neben Tempo 50"]
+      ],
+      "items": [
+        ["Kompakte Offline-Karten", "Lade deine Region vor der Fahrt herunter. Die kleineren Kartenpakete sparen Speicherplatz. Bei der Prüfung siehst du die geschätzte Restzeit."],
+        ["Hinweise zum Hören", "Lass dir erkannte Schilder und Zusatztexte vorlesen oder wähle einen Hinweiston. Die Erkennung läuft auf deinem Gerät und hängt von Land und Modell ab."],
+        ["Tempowarnung und Bußgeldschätzung", "Lege fest, ab welcher Überschreitung du gewarnt wirst. Für unterstützte Länder schätzt YouSpeed das mögliche Bußgeld."],
+        ["Straßenfotos für Panoramax", "Prüfe deine Fotos im Stand. Mit verbundenem Konto und Internet kannst du ausgewählte Bilder samt Standort und Aufnahmedaten hochladen."]
+      ],
+      "enlarge": "Bild vergrößern",
+      "close": "Schließen"
+    },
+    "download": {
+      "nav": "Download",
+      "title": "YouSpeed 1.5 herunterladen",
+      "body": "Jetzt im App Store und bei Google Play verfügbar. Lade deine Karten vor der Fahrt herunter und richte die App im Stand ein.",
+      "other": "Android 1.5 als APK auf GitHub",
+      "compatibility": "Ab iOS 17 oder Android 14",
+      "androidAlt": "Dashcam-Demo auf Android mit einem echten Straßenbild",
+      "androidCaption": "Dashcam auf Android · Demo mit einem echten Aufnahmebild"
+    }
+  },
+  "en": {
+    "title": "Speed limits, trip journal and dashcam | YouSpeed 1.5",
+    "description": "YouSpeed 1.5 recognises road signs and previews lower speed limits. Keep a private trip journal and record dashcam videos on iPhone and Android.",
+    "hero": {
+      "badge": "Version 1.5 · iPhone & Android",
+      "title": "YouSpeed.de",
+      "kicker": "Drive safely. In any car.",
+      "lead": "YouSpeed recognises road signs and warns you when you’re over the limit. Save your routes in the new trip journal or record a dashcam video.",
+      "googlePlay": ["Android app", "Google Play"],
+      "appStore": ["iPhone app", "App Store"],
+      "facts": ["Offline maps", "No ads", "Drive without an account"]
+    },
+    "release": {
+      "nav": "New in 1.5",
+      "eyebrow": "YouSpeed 1.5",
+      "title": "Dashcam and trip journal",
+      "body": "Before you set off, choose whether to save the route, a video or both on your phone.",
+      "journal": {
+        "title": "Your private trip journal",
+        "body": "Turn on the trip journal in Settings. Open Trips to see your start and end points, times and distances. Add a final odometer reading, share a trip or delete it.",
+        "alt": "iPhone trip journal showing four sample trips with distances and odometer readings"
+      },
+      "dashcam": {
+        "title": "Record your drive",
+        "body": "While parked, tap the red record button to start the dashcam. After stopping the recording, you can watch, share or delete videos in the gallery.",
+        "alt": "iPhone dashcam showing the road preview, recording indicator and speed limit"
+      },
+      "artworkNote": "iPhone demo with sample trips. The dashcam preview uses a frame from a real recording.",
+      "driving": "See lower limits ahead",
+      "screens": [
+        ["upcoming", "The next speed limit", "When offline maps have the data, YouSpeed shows the next lower limit before you reach the sign.", "Android showing a current limit of 50 km/h and a lower limit of 20 km/h ahead"],
+        ["inactive", "When does the limit apply?", "YouSpeed takes recognised time restrictions into account. A grey border means the app considers the limit inactive at the moment.", "Android showing a grey border around the 30 km/h limit that applies from 22:00 to 06:00"],
+        ["wildlife", "Road signs at a glance", "Version 1.5 improves recognition of German traffic signs. You can see warnings such as a deer crossing alongside the limit.", "Android showing a deer crossing warning next to the 50 km/h limit"]
+      ],
+      "items": [
+        ["Compact offline maps", "Download your region before setting off. Smaller map packages save space and the app estimates how long verification will take."],
+        ["Spoken alerts", "Choose a sound or have signs and supplementary text read aloud. Recognition runs on your phone and depends on the country and installed model."],
+        ["Speed alerts and fine estimates", "Choose when you want to be warned about speeding. In supported countries, YouSpeed also estimates the potential fine."],
+        ["Street photos for Panoramax", "Review photos while parked. With a connected account and internet access, you can upload selected images with location and capture data."]
+      ],
+      "enlarge": "Enlarge image",
+      "close": "Close"
+    },
+    "download": {
+      "nav": "Download",
+      "title": "Get YouSpeed 1.5",
+      "body": "Available now on the App Store and Google Play. Download your maps before setting off and set up the app while parked.",
+      "other": "Android 1.5 APK on GitHub",
+      "compatibility": "iOS 17 or later · Android 14 or later",
+      "androidAlt": "Android dashcam demo with a real road image",
+      "androidCaption": "Android dashcam demo with a frame from a real recording"
+    }
+  },
+  "fr": {
+    "title": "Limitations, carnet de trajets et dashcam | YouSpeed 1.5",
+    "description": "YouSpeed 1.5 reconnaît les panneaux et annonce les baisses de limitation. Carnet de trajets privé et dashcam pour iPhone et Android.",
+    "hero": {
+      "badge": "Version 1.5 · iPhone & Android",
+      "title": "YouSpeed.de",
+      "kicker": "Roulez prudemment, quelle que soit votre voiture.",
+      "lead": "YouSpeed reconnaît les panneaux et vous avertit en cas d’excès de vitesse. Gardez une trace de vos trajets dans le nouveau carnet ou filmez la route avec la dashcam.",
+      "googlePlay": ["App Android", "Google Play"],
+      "appStore": ["App iPhone", "App Store"],
+      "facts": ["Cartes hors ligne", "Sans publicité", "Conduite sans compte"]
+    },
+    "release": {
+      "nav": "Nouveautés 1.5",
+      "eyebrow": "YouSpeed 1.5",
+      "title": "Dashcam et carnet de trajets",
+      "body": "Avant de partir, choisissez d’enregistrer le trajet, la vidéo ou les deux sur votre téléphone.",
+      "journal": {
+        "title": "Votre carnet de trajets privé",
+        "body": "Activez le carnet dans les réglages. La rubrique « Trajets » affiche le départ, l’arrivée, les horaires et la distance. Ajoutez le kilométrage à l’arrivée, partagez un trajet ou supprimez-le.",
+        "alt": "Carnet sur iPhone avec quatre exemples de trajets, distances et relevés du compteur"
+      },
+      "dashcam": {
+        "title": "Filmez la route",
+        "body": "À l’arrêt, touchez le bouton rouge pour lancer la dashcam. Une fois l’enregistrement terminé, vous pouvez regarder, partager ou supprimer vos vidéos dans la galerie.",
+        "alt": "Dashcam sur iPhone avec aperçu de la route, témoin d’enregistrement et limitation de vitesse"
+      },
+      "artworkNote": "Démo sur iPhone avec des trajets fictifs. L’aperçu de la dashcam utilise une image tirée d’une vraie vidéo.",
+      "driving": "Anticipez les baisses de vitesse",
+      "screens": [
+        ["upcoming", "La prochaine limitation", "Si la carte hors ligne contient les données nécessaires, YouSpeed indique la prochaine limitation plus basse avant le panneau.", "Android affiche la limite actuelle de 50 km/h et la prochaine de 20 km/h"],
+        ["inactive", "Quand la limite s’applique-t-elle ?", "YouSpeed tient compte des horaires reconnus sur les panonceaux. Un contour gris indique que l’app estime la limitation inactive à cet instant.", "Android affiche en gris la limitation à 30 km/h applicable de 22 h à 6 h"],
+        ["wildlife", "Les panneaux de danger", "La version 1.5 améliore la reconnaissance des panneaux allemands. Un passage d’animaux sauvages peut s’afficher à côté de la limitation.", "Android affiche un passage d’animaux sauvages à côté de la limitation à 50 km/h"]
+      ],
+      "items": [
+        ["Cartes hors ligne compactes", "Téléchargez votre région avant le départ. Les cartes prennent moins de place et l’app estime le temps de vérification restant."],
+        ["Alertes sonores", "Choisissez un son ou la lecture à voix haute des panneaux et des textes complémentaires. La reconnaissance se fait sur votre téléphone et dépend du pays et du modèle installé."],
+        ["Alertes de vitesse et amendes", "Choisissez le seuil de vos alertes de vitesse. Pour les pays pris en charge, YouSpeed estime aussi le montant de l’amende éventuelle."],
+        ["Photos de rue pour Panoramax", "À l’arrêt, vérifiez vos photos. Avec un compte connecté et un accès à Internet, envoyez les images sélectionnées avec les données de localisation et de prise de vue."]
+      ],
+      "enlarge": "Agrandir l’image",
+      "close": "Fermer"
+    },
+    "download": {
+      "nav": "Télécharger",
+      "title": "Téléchargez YouSpeed 1.5",
+      "body": "Disponible sur l’App Store et Google Play. Téléchargez vos cartes avant de partir et configurez l’app à l’arrêt.",
+      "other": "APK Android 1.5 sur GitHub",
+      "compatibility": "À partir d’iOS 17 ou d’Android 14",
+      "androidAlt": "Démo de la dashcam sur Android avec une image réelle de la route",
+      "androidCaption": "Dashcam sur Android · Démo avec une image tirée d’une vraie vidéo"
+    }
+  },
+  "nl": {
+    "title": "Snelheidslimieten, rittenboek en dashcam | YouSpeed 1.5",
+    "description": "YouSpeed 1.5 herkent verkeersborden en laat lagere snelheidslimieten vooraf zien. Met een privérittenboek en dashcam voor iPhone en Android.",
+    "hero": {
+      "badge": "Versie 1.5 · iPhone & Android",
+      "title": "YouSpeed.de",
+      "kicker": "Rijd veilig. In elke auto.",
+      "lead": "YouSpeed herkent verkeersborden en waarschuwt je als je te hard rijdt. Bewaar je ritten in het nieuwe rittenboek of neem een video op met de dashcam.",
+      "googlePlay": ["Android-app", "Google Play"],
+      "appStore": ["iPhone-app", "App Store"],
+      "facts": ["Offlinekaarten", "Geen advertenties", "Rijden zonder account"]
+    },
+    "release": {
+      "nav": "Nieuw in 1.5",
+      "eyebrow": "YouSpeed 1.5",
+      "title": "Dashcam en rittenboek",
+      "body": "Kies voor vertrek of je de route, een video of allebei op je telefoon wilt bewaren.",
+      "journal": {
+        "title": "Je eigen rittenboek",
+        "body": "Schakel het rittenboek in bij Instellingen. Onder ‘Ritten’ zie je vertrekpunt, bestemming, tijden en afstand. Vul de kilometerstand bij aankomst in, deel een rit of verwijder die.",
+        "alt": "Rittenboek op de iPhone met vier voorbeeldritten, afstanden en kilometerstanden"
+      },
+      "dashcam": {
+        "title": "Je rit op video",
+        "body": "Tik terwijl je geparkeerd staat op de rode opnameknop om de dashcam te starten. Na het stoppen kun je de video’s in de galerij bekijken, delen of verwijderen.",
+        "alt": "Dashcam op de iPhone met camerabeeld van de weg, opname-indicator en snelheidslimiet"
+      },
+      "artworkNote": "iPhone-demo met voorbeeldritten. Het beeld in de dashcam komt uit een echte opname.",
+      "driving": "Zie lagere snelheidslimieten vooraf",
+      "screens": [
+        ["upcoming", "De volgende limiet", "Als de offlinekaart de juiste gegevens bevat, toont YouSpeed de volgende lagere snelheidslimiet voordat je het bord bereikt.", "Android toont de huidige limiet van 50 km/u en de komende limiet van 20 km/u"],
+        ["inactive", "Wanneer geldt de limiet?", "YouSpeed houdt rekening met de tijden die het op onderborden leest. Een grijze rand betekent dat de limiet volgens de app nu niet geldt.", "Android toont een grijze rand rond de limiet van 30 km/u die geldt van 22.00 tot 06.00 uur"],
+        ["wildlife", "Waarschuwingen in beeld", "Versie 1.5 herkent Duitse verkeersborden beter. Naast de limiet zie je bijvoorbeeld een waarschuwing voor overstekend wild.", "Android toont een waarschuwing voor overstekend wild naast de limiet van 50 km/u"]
+      ],
+      "items": [
+        ["Compacte offlinekaarten", "Download je regio voor vertrek. De kleinere kaartpakketten besparen ruimte. Tijdens de controle zie je hoeveel tijd er naar schatting nog nodig is."],
+        ["Gesproken meldingen", "Kies een geluid of laat borden en onderborden voorlezen. De herkenning gebeurt op je telefoon en hangt af van het land en het geïnstalleerde model."],
+        ["Snelheidswaarschuwingen en boetes", "Kies bij welke overschrijding je een waarschuwing wilt krijgen. In ondersteunde landen schat YouSpeed ook de mogelijke boete."],
+        ["Straatfoto’s voor Panoramax", "Bekijk je foto’s wanneer je geparkeerd staat. Met een gekoppeld account en internet kun je geselecteerde beelden met locatie- en opnamegegevens uploaden."]
+      ],
+      "enlarge": "Afbeelding vergroten",
+      "close": "Sluiten"
+    },
+    "download": {
+      "nav": "Download",
+      "title": "Download YouSpeed 1.5",
+      "body": "Nu verkrijgbaar in de App Store en op Google Play. Download je kaarten voor vertrek en stel de app in terwijl je geparkeerd staat.",
+      "other": "Android 1.5 als APK op GitHub",
+      "compatibility": "Vanaf iOS 17 of Android 14",
+      "androidAlt": "Android-dashcam met een echt beeld van de weg",
+      "androidCaption": "Dashcam op Android · Demo met een beeld uit een echte opname"
+    }
+  }
+}

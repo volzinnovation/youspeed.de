@@ -100,7 +100,7 @@ jobs:
       - name: Install Dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r scripts/map/requirements-sign-inventory.txt
+          python -m pip install -r scripts/map/requirements-settlement.txt
           chmod +x scripts/map/build_region_artifacts.sh
           chmod +x scripts/map/publish_v3_release_assets.sh
           chmod +x scripts/map/prune_v3_release_assets.py
@@ -445,9 +445,7 @@ jobs:
           fi
           case "${{ steps.plan.outputs.region_slug }}" in
             baden-wuerttemberg|germany-baden-wuerttemberg|baden-wuerttemberg-settlement-pilot)
-              snapshot=mapdata/raw/mobidata-bw-signs.geojson
-              python3 scripts/map/traffic_sign_inventory.py download --output "$snapshot"
-              build_cmd+=(--traffic-sign-geojson "$snapshot" --build-traffic-sign-runtime
+              build_cmd+=(--build-osm-town-runtime
                 --build-way-links --way-links-schema detailed --corridor-mode paired)
               if [[ "${{ inputs.build_settlement_context }}" != "true" ]]; then
                 build_cmd+=(--build-settlement-context)

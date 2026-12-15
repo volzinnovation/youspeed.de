@@ -131,17 +131,22 @@ class ReleaseGateTests(unittest.TestCase):
             self.assertEqual(plan['input_poly_path'].read_bytes(), payloads['extract.poly'])
 
     def test_failed_structural_validation_never_invokes_release_publisher(self):
+        for region, iso2, country in [("switzerland", "CH", "CHE"), ("baden-wuerttemberg", "DE", "DEU")]:
+            with self.subTest(region=region):
+                self.check_failed_validation(region, iso2, country)
+
+    def check_failed_validation(self, region, iso2, country):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             fake_script = root / "scripts/map/rebuild_release_bundle.py"
             commit = "a" * 40
             version = "2026-09-28-test"
             plan = {
-                "region_slug": "switzerland", "iso2": "CH", "country_code": "CHE",
-                "input_pbf_path": "mapdata/raw/switzerland.osm.pbf", "pbf_url": "https://example.org/source.pbf",
-                "input_poly_path": "mapdata/raw/switzerland.poly", "poly_url": "https://example.org/source.poly",
-                "bundle_manifest_asset": "switzerland_manifest.json", "bundle_release_tag_default": "switzerland-latest",
-                "bundle_release_title_default": "Switzerland", "penalty_rules_source_path": "",
+                "region_slug": region, "iso2": iso2, "country_code": country,
+                "input_pbf_path": f"mapdata/raw/{region}.osm.pbf", "pbf_url": "https://example.org/source.pbf",
+                "input_poly_path": f"mapdata/raw/{region}.poly", "poly_url": "https://example.org/source.poly",
+                "bundle_manifest_asset": f"{region}_manifest.json", "bundle_release_tag_default": f"{region}-latest",
+                "bundle_release_title_default": region, "penalty_rules_source_path": "",
             }
             commands = []
 
@@ -151,8 +156,8 @@ class ReleaseGateTests(unittest.TestCase):
                 if args[0] == "curl":
                     Path(args[args.index("--output") + 1]).write_bytes(b"fake source bytes")
                 elif "scripts/map/publish_v3_bundle.py" in args:
-                    package = root / "mapdata/bundles/v3/switzerland" / version
-                    (package / "switzerland_manifest.json").write_text(json.dumps({"format": "youspeed.v3.bundle.manifest"}))
+                    package = root / "mapdata/bundles/v3" / region / version
+                    (package / plan["bundle_manifest_asset"]).write_text(json.dumps({"format": "youspeed.v3.bundle.manifest"}))
 
             class Reader:
                 def __init__(self, _path):
@@ -176,13 +181,20 @@ class ReleaseGateTests(unittest.TestCase):
                      patch.object(rebuild, "validate_bundle", return_value={"ready": False, "errors": ["missing way links"]}), \
                      patch.dict(sys.modules, {"osmium": SimpleNamespace(io=SimpleNamespace(Reader=Reader))}):
                     with self.assertRaisesRegex(ValueError, "Bundle failed structural validation"):
-                        rebuild.main(["--target", "switzerland", "--bundle-version", version,
+                        rebuild.main(["--target", region, "--bundle-version", version,
                                       "--source-commit", commit, "--repo", "owner/repo"])
             finally:
                 os.chdir(original_directory)
             self.assertTrue(any("scripts/map/publish_v3_bundle.py" in command for command in commands))
             self.assertFalse(any("scripts/map/publish_v3_release_assets.sh" in command for command in commands))
-            report = root / "mapdata/reports/full-refresh/switzerland/validation.json"
+            build = next(cmd for cmd in commands if "scripts/map/build_spatialite_v3.py" in cmd)
+            self.assertIn("--build-settlement-context", build)
+            self.assertIn("--build-upcoming-path", build)
+            self.assertNotIn("--traffic-sign-geojson", build)
+            self.assertNotIn("--build-traffic-sign-runtime", build)
+            self.assertEqual("--build-osm-town-runtime" in build, region == "baden-wuerttemberg")
+            self.assertEqual(build[build.index("--corridor-mode") + 1], "paired" if iso2 == "DE" else "none")
+            report = root / "mapdata/reports/full-refresh" / region / "validation.json"
             self.assertFalse(json.loads(report.read_text())["ready"])
 
 

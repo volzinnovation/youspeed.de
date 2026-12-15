@@ -1,0 +1,14 @@
+{
+  "sign_code": "DE:262",
+  "kind": "inspector_schematic",
+  "mapillary_label": "regulatory--weight-limit--g1",
+  "description": "Inspector example for an unknown tonnage. The question mark conveys missing evidence. The official VzKat illustration is a separate asset.",
+  "source_repository": "https://github.com/volzinnovation/opensign-core",
+  "source_revision": "a45847f296ea3df879390b21abe13aea0e10f35c",
+  "source_original": "core/src/main/assets/tsr/sign-pictograms/sources/de-262.svg",
+  "source_png": "core/src/main/assets/tsr/sign-pictograms/png/de-262.png",
+  "original_path": "national/DE/sources/de-262.svg",
+  "original_sha256": "55f78b3ac5f88d774b9642b76f2c4ebe5478142ed1161f796edcf4c8d80d4feb",
+  "png_path": "national/DE/png/de-262.png",
+  "png_sha256": "d29c1dcd9b7dcf5f4fd0b95fe5fdbe56e0ff54515519ad63810d1627bf7630c1"
+}

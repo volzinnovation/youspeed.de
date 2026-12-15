@@ -6,6 +6,20 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TrafficSignDisplayTests {
+    @Test fun mobiDataContoursFollowGermanPictogramsInBothLayouts() {
+        val shared = listOf(File("../../shared"), File("../shared"), File("shared")).first(File::isDirectory)
+        val sign = requireNotNull(catalog.pictogram("give_way"))
+        val path = requireNotNull(sign.mobiDataContourPath())
+        assertEquals("tsr/sign-pictograms/national/DE/contours/de-205.png", path)
+        val legacy = sign.copy(imagePath = "tsr/sign-pictograms/png/de-205.png")
+        val oldPath = requireNotNull(legacy.mobiDataContourPath())
+        assertEquals("tsr/sign-pictograms/contours/de-205.png", oldPath)
+        assertArrayEquals(File(shared, path).readBytes(), File(shared, oldPath).readBytes())
+        assertNull(sign.copy(imagePath = "tsr/sign-pictograms/national/FR/png/de-205.png").mobiDataContourPath())
+        assertNull(sign.copy(imagePath = "tsr/sign-pictograms/national/DE/png/../de-205.png").mobiDataContourPath())
+        assertNull(sign.copy(imagePath = null).mobiDataContourPath())
+    }
+
     @Test fun briefSecondarySignWindowDoesNotRestartOnRepeatedOrAlternatingFrames() {
         val window = SecondarySignDisplayWindow()
         assertEquals(3_000L, window.observe("stop", 0))
