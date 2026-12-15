@@ -137,6 +137,52 @@ class DrivingPhotoCaptureInstrumentedTest {
         }
     }
 
+    @Test fun mountedDriveShowsOnlyShutterAcrossIntermittentFixes() {
+        withFixture { fixture, scenario ->
+            fun assertShutterOnly() {
+                compose.onNodeWithTag("dashboard-bottom-controls").assertDoesNotExist()
+                compose.onNodeWithTag("settings-button").assertDoesNotExist()
+                compose.onNodeWithTag("driving-photo-button").assertExists()
+            }
+            scenario.onActivity {
+                fixture.prepareInteractionTest()
+                fixture.posture(90.0)
+                fixture.movingGpsFix()
+            }
+            assertShutterOnly()
+            scenario.onActivity {
+                fixture.clock.advanceMillis(900)
+                fixture.movingGpsFix(accuracyMeters = 80f)
+            }
+            assertShutterOnly()
+            scenario.onActivity {
+                fixture.clock.advanceMillis(900)
+                fixture.movingGpsFix(speedKmh = null)
+                repeat(10) { fixture.posture(85.0) }
+            }
+            assertShutterOnly()
+            scenario.onActivity { fixture.movingGpsFix(4.0) }
+            assertShutterOnly()
+            scenario.onActivity { fixture.movingGpsFix(0.0) }
+            assertShutterOnly()
+            scenario.onActivity {
+                fixture.clock.advanceMillis(1_000)
+                fixture.movingGpsFix(0.0)
+            }
+            compose.onNodeWithTag("dashboard-bottom-controls").assertExists()
+            compose.onNodeWithTag("settings-button").assertExists()
+            compose.onNodeWithTag("driving-photo-button").assertDoesNotExist()
+            scenario.onActivity { fixture.movingGpsFix() }
+            assertShutterOnly()
+            scenario.onActivity {
+                fixture.clock.advanceMillis(3_001)
+                fixture.posture(90.0)
+            }
+            compose.onNodeWithTag("settings-button").assertExists()
+            compose.onNodeWithTag("driving-photo-button").assertDoesNotExist()
+        }
+    }
+
     @Test fun nightPausesRecognitionAndRestoresBundleWithoutChangingSelection() {
         withFixture { fixture, scenario ->
             scenario.onActivity {
@@ -171,7 +217,8 @@ class DrivingPhotoCaptureInstrumentedTest {
                 compose.waitUntil(15_000) { device.displayRotation == orientation.targetRotation }
                 for (speed in listOf(0.0, 1.0, 1.001, 1.5, 3.99, 4.0, 20.0, 20.01, 35.0)) {
                     scenario.onActivity {
-                        fixture.state { copy(currentSpeedKmh = speed, drivingControlsAllowed = speed <= 20.0) }
+                        fixture.state { copy(currentSpeedKmh = speed,
+                            drivingControlsAllowed = !DrivingPhotoCapturePolicy.replacesSettings(speed, hasSignal = true)) }
                     }
                     compose.waitForIdle()
                     if (speed < 4.0) {
@@ -180,14 +227,14 @@ class DrivingPhotoCaptureInstrumentedTest {
                     }
                     else {
                         compose.onNodeWithTag("driving-photo-button").assertExists()
-                        scenario.onActivity { assertBottomRight(it, device, speed <= 20.0) }
+                        scenario.onActivity { assertBottomRight(it, device) }
                         verifyPendingBounds()
                     }
                 }
             }
             scenario.onActivity { activity ->
                 fixture.state { copy(manualOrientation = ManualOrientation.PORTRAIT,
-                    currentSpeedKmh = 4.0, drivingControlsAllowed = true) }
+                    currentSpeedKmh = 0.0, drivingControlsAllowed = true) }
                 activity.requestedOrientation = ManualOrientation.PORTRAIT.requestedOrientation
                 activity.setContent {
                     androidx.compose.runtime.CompositionLocalProvider(
@@ -203,11 +250,14 @@ class DrivingPhotoCaptureInstrumentedTest {
                 UiDevice.getInstance(instrumentation).displayRotation == ManualOrientation.PORTRAIT.targetRotation
             }
             compose.waitForIdle()
-            val footer = compose.onNodeWithTag("dashboard-bottom-controls").fetchSemanticsNode().boundsInWindow
-            val shutter = compose.onNodeWithTag("driving-photo-button").fetchSemanticsNode().boundsInWindow
-            assertEquals("Shutter replaces Settings on the same baseline", footer.bottom, shutter.bottom, 2f)
+            val settings = compose.onNodeWithTag("settings-button").fetchSemanticsNode().boundsInWindow
             val recorder = compose.onNodeWithTag("drive-recorder-toggle-button").fetchSemanticsNode().boundsInWindow
-            assertTrue("RTL text does not mirror physical button slots", recorder.right <= shutter.left)
+            assertTrue("RTL text does not mirror physical button slots", recorder.right <= settings.left)
+            scenario.onActivity { fixture.state { copy(currentSpeedKmh = 4.0, drivingControlsAllowed = false) } }
+            val shutter = compose.onNodeWithTag("driving-photo-button").fetchSemanticsNode().boundsInWindow
+            assertEquals("Shutter replaces Settings on the same baseline", settings.bottom, shutter.bottom, 2f)
+            assertEquals(settings.right, shutter.right, 2f)
+            compose.onNodeWithTag("dashboard-bottom-controls").assertDoesNotExist()
             compose.onNodeWithTag("settings-button").assertDoesNotExist()
             assertTrue(shutter.right <= compose.onNodeWithTag("main-root").fetchSemanticsNode().boundsInWindow.right)
         }
@@ -364,7 +414,7 @@ class DrivingPhotoCaptureInstrumentedTest {
         }
     }
 
-    private fun assertBottomRight(activity: MainActivity, device: UiDevice, ordinaryControls: Boolean) {
+    private fun assertBottomRight(activity: MainActivity, device: UiDevice) {
         // Called on main only for window geometry; semantics are read outside the main callback below.
         val insets = requireNotNull(activity.window.decorView.rootWindowInsets).getInsets(
             WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
@@ -373,11 +423,9 @@ class DrivingPhotoCaptureInstrumentedTest {
         val density = activity.resources.displayMetrics.density
         pendingSafe = safe
         pendingDensity = density
-        pendingOrdinaryControls = ordinaryControls
     }
     private var pendingSafe = RectF()
     private var pendingDensity = 1f
-    private var pendingOrdinaryControls = false
 
     private fun verifyPendingBounds() {
         val shutter = compose.onNodeWithTag("driving-photo-button").fetchSemanticsNode().boundsInWindow
@@ -385,11 +433,8 @@ class DrivingPhotoCaptureInstrumentedTest {
             shutter.top >= pendingSafe.top - 1 && shutter.right <= pendingSafe.right + 1 && shutter.bottom <= pendingSafe.bottom + 1)
         assertTrue("Right inset stays small", pendingSafe.right - shutter.right <= 25 * pendingDensity)
         assertEquals("Bottom inset is eight dp", 8 * pendingDensity, pendingSafe.bottom - shutter.bottom, 2f)
-        if (pendingOrdinaryControls) {
-            val footer = compose.onNodeWithTag("dashboard-bottom-controls").fetchSemanticsNode().boundsInWindow
-            assertEquals("Shutter stays on the action-row baseline", footer.bottom, shutter.bottom, 2f)
-            compose.onNodeWithTag("settings-button").assertDoesNotExist()
-        } else compose.onNodeWithTag("dashboard-bottom-controls").assertDoesNotExist()
+        compose.onNodeWithTag("dashboard-bottom-controls").assertDoesNotExist()
+        compose.onNodeWithTag("settings-button").assertDoesNotExist()
     }
 
     private fun withFixture(block: (Fixture, ActivityScenario<MainActivity>) -> Unit) {
@@ -468,10 +513,11 @@ class DrivingPhotoCaptureInstrumentedTest {
             .getDeclaredMethod("updateBundledSpeedReference", String::class.java, SpeedReferenceValue::class.java)
             .apply { isAccessible = true }.invoke(controller, "installed-bundle:way", value)
 
-        fun movingGpsFix(speedKmh:Double=36.0) {
+        fun movingGpsFix(speedKmh: Double? = 36.0, accuracyMeters: Float = 5f) {
             clock.advanceMillis(1)
             val sample = Location(LocationManager.GPS_PROVIDER).apply {
-                latitude = 48.0; longitude = 8.0; accuracy = 5f; speed = (speedKmh/3.6).toFloat(); bearing = 90f
+                latitude = 48.0; longitude = 8.0; accuracy = accuracyMeters; bearing = 90f
+                if (speedKmh != null) speed = (speedKmh / 3.6).toFloat()
                 time = clock.millis(); elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
             }
             ConsumerSessionController::class.java.getDeclaredMethod("consumeLocation", Location::class.java)
@@ -512,12 +558,12 @@ class DrivingPhotoCaptureInstrumentedTest {
                 field("activeDashcamPath").set(controller, "isolated-manual-photo-test.mp4")
                 val now = clock.instant()
                 fix(now)
-                field("drivingControlObservedAt").set(controller, now)
-                field("drivingControlAccuracy").set(controller, 5.0)
+                (field("drivingControlVisibility").get(controller) as DrivingControlVisibility)
+                    .observe(speed / 3.6, speed, 5.0, now, now)
                 state { copy(appScreenshotState = null, startupDataState = StartupDataState.READY,
                     startupLogReviewState = StartupLogReviewState.COMPLETE, onboardingCompleted = true,
                     downloadedBundleLatestVersionByRegion = mapOf("isolated-test" to "2026-10-10"),
-                    driveStatus = "running", currentSpeedKmh = speed, drivingControlsAllowed = speed <= 20.0,
+                    driveStatus = "running", currentSpeedKmh = speed,
                     panoramaxCaptureEnabled = false, panoramaxRecognizedSignsOnly = true,
                     panoramaxUnlimitedStorage = true, panoramaxDeleteUploadedImages = false,
                     trafficSignRecognitionEnabled = false, driveRecorderState = DriveRecorderState.RECORDING,

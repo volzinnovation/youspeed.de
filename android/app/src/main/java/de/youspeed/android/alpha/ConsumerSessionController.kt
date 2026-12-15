@@ -267,7 +267,6 @@ data class ConsumerUiState(
     val manualOrientation: ManualOrientation = ManualOrientation.PORTRAIT,
     val drivingControlsAllowed: Boolean = true,
     val phoneIsFlat: Boolean = false,
-    val drivingControlHasSignal: Boolean = false,
     val stationarySpeedObservedAt: Instant? = null,
     val dashcamButtonActionPending: Boolean = false,
     val dashcamButtonActionError: String? = null,
@@ -778,8 +777,7 @@ class ConsumerSessionController(
     // Keep the GPS latch separate: a handheld posture must not erase a moving lock.
     private var speedControlsAllowed = true
     private var phoneScreenAngleDegrees: Double? = null
-    private var drivingControlObservedAt: Instant? = null
-    private var drivingControlAccuracy: Double? = null
+    private val drivingControlVisibility = DrivingControlVisibility()
     private val laneDepartureEvaluator = LaneDepartureEvaluator()
     private val laneDepartureMotionHistory = LaneDepartureMotionHistory()
     private var roadAssistanceScope: String? = null
@@ -1808,12 +1806,10 @@ class ConsumerSessionController(
     private fun updateDrivingControlPosture(angleDegrees: Double?) {
         if (isDisposed.get() || uiState.appScreenshotState != null) return
         phoneScreenAngleDegrees = angleDegrees
-        val hasSignal = DrivingControlPosturePolicy.hasSignal(drivingControlObservedAt, drivingControlAccuracy, clock.instant())
-        val allowed = DrivingControlPosturePolicy.controlsAllowed(speedControlsAllowed, angleDegrees,
-            uiState.currentSpeedKmh, hasSignal)
         val flat = DrivingControlPosturePolicy.isFlat(angleDegrees)
-        if (uiState.drivingControlsAllowed == allowed && uiState.drivingControlHasSignal == hasSignal && uiState.phoneIsFlat == flat) return
-        updateState { copy(drivingControlsAllowed = allowed, drivingControlHasSignal = hasSignal, phoneIsFlat = flat) }
+        val allowed = drivingControlVisibility.controlsAllowed(flat, clock.instant())
+        if (uiState.drivingControlsAllowed == allowed && uiState.phoneIsFlat == flat) return
+        updateState { copy(drivingControlsAllowed = allowed, phoneIsFlat = flat) }
         if (!allowed && uiState.speedCaptureMode != SpeedCaptureModeState.IDLE) {
             cancelSpeedCapture(reason = null)
         }
@@ -3250,6 +3246,8 @@ class ConsumerSessionController(
                 copy(
                     driveStatus = "stopped",
                     currentSpeedKmh = 0.0,
+                    drivingControlsAllowed = true,
+                    stationarySpeedObservedAt = null,
                     trafficSignCameraRuntimeState = TrafficSignCameraRuntimeState.DISABLED,
                     trafficSignCameraRuntimeDetail = ConsumerRuntimeText.CAMERA_DISABLED.text(),
                     driveRecorderState = DriveRecorderState.DISABLED,
@@ -5560,9 +5558,8 @@ class ConsumerSessionController(
         // Match iPhone's optional DEBUG capture input; stationary test defaults stay intact.
         val demonstrationSpeed = launchScreenshotSpeedKmh?.takeIf { BuildConfig.DEBUG && it.isFinite() && it in 0.0..300.0 }
         val fixture = demonstrationSpeed?.let { baseFixture.copy(currentSpeedKmh = it) } ?: baseFixture
-        // Deterministic fixtures model a flat phone without live motion sensors.
-        phoneScreenAngleDegrees = 0.0
-        speedControlsAllowed = fixture.currentSpeedKmh <= DrivingInteractionMotionPolicy.CONTROLS_SPEED_THRESHOLD_KMH
+        // Screenshot fixtures model a mounted phone without live motion sensors.
+        phoneScreenAngleDegrees = 90.0
         val selectedCountry = penaltyCountrySelection.update(regionalPackCatalog, fixture.latitude, fixture.longitude,
             fixture.gpsHorizontalAccuracyM, clock.millis() / 1000.0, clock.millis() / 1000.0)
         check(scenario == null || selectedCountry == scenario.countryCode) { "Screenshot GPS country did not resolve" }
@@ -5596,7 +5593,7 @@ class ConsumerSessionController(
             activeBundleVersion = "screenshot-fixture",
             activeDBPath = "/tmp/screenshot-fixture.sqlite",
             currentSpeedKmh = fixture.currentSpeedKmh,
-            drivingControlsAllowed = speedControlsAllowed,
+            drivingControlsAllowed = !DrivingPhotoCapturePolicy.replacesSettings(fixture.currentSpeedKmh, hasSignal = true),
             stationarySpeedObservedAt = null,
             speedLimitKmh = fixture.speedLimitKmh,
             speedLimitDisplayText = fixture.speedLimitDisplayText,
@@ -5743,7 +5740,7 @@ class ConsumerSessionController(
         stopLocationUpdates()
         preciseLocationIntake.reset()
         resetDerivedSpeedTracking()
-        updateState { copy(currentSpeedKmh = 0.0) }
+        updateState { copy(currentSpeedKmh = 0.0, drivingControlsAllowed = true, stationarySpeedObservedAt = null) }
         ensureDrivingLogsExist()
         val enabledProviders = locationManager.getProviders(true).filterNotNull()
         val preciseProviders = if (hasFineLocationPermission()) {
@@ -5821,6 +5818,8 @@ class ConsumerSessionController(
 
     private fun resetDerivedSpeedTracking() {
         recentSpeedSampleLocations.clear()
+        drivingControlVisibility.reset()
+        speedControlsAllowed = true
     }
 
     private fun updateCurrentSpeed(location: Location): Double {
@@ -6036,20 +6035,22 @@ class ConsumerSessionController(
             if (speedReferenceLastLocation?.let { location.elapsedRealtimeNanos > it.elapsedRealtimeNanos } != false) speedReferenceLastLocation = Location(location)
         }
         val filteredSpeedKmh = updateCurrentSpeed(location)
+        val rawSpeed = location.speed.toDouble().takeIf { location.hasSpeed() }
+        val accuracy = location.accuracy.toDouble().takeIf { location.hasAccuracy() }
+        val observedAt = Instant.ofEpochMilli(location.time)
+        val now = clock.instant()
         val motion = DrivingInteractionMotionPolicy.observe(
             previouslyAllowed = speedControlsAllowed,
-            rawSpeedMetersPerSecond = location.speed.toDouble().takeIf { location.hasSpeed() },
+            rawSpeedMetersPerSecond = rawSpeed,
             filteredSpeedKmh = filteredSpeedKmh,
-            horizontalAccuracyMeters = location.accuracy.toDouble().takeIf { location.hasAccuracy() },
-            observedAt = Instant.ofEpochMilli(location.time),
-            now = clock.instant(),
+            horizontalAccuracyMeters = accuracy,
+            observedAt = observedAt,
+            now = now,
         )
         speedControlsAllowed = motion.controlsAllowed
-        drivingControlObservedAt = Instant.ofEpochMilli(location.time)
-        drivingControlAccuracy = location.accuracy.toDouble().takeIf { location.hasAccuracy() }
-        val controlsAllowed = DrivingControlPosturePolicy.controlsAllowed(speedControlsAllowed, phoneScreenAngleDegrees,
-            filteredSpeedKmh, DrivingControlPosturePolicy.hasSignal(
-                drivingControlObservedAt, drivingControlAccuracy, clock.instant()))
+        drivingControlVisibility.observe(rawSpeed, filteredSpeedKmh, accuracy, observedAt, now)
+        val flat = DrivingControlPosturePolicy.isFlat(phoneScreenAngleDegrees)
+        val controlsAllowed = drivingControlVisibility.controlsAllowed(flat, now)
         val position = TrafficSignPositionSample(
             timestampMs = location.time,
             latitude = location.latitude,
@@ -6066,8 +6067,7 @@ class ConsumerSessionController(
             copy(
                 currentSpeedKmh = filteredSpeedKmh,
                 drivingControlsAllowed = controlsAllowed,
-                phoneIsFlat = DrivingControlPosturePolicy.isFlat(phoneScreenAngleDegrees),
-                drivingControlHasSignal = DrivingControlPosturePolicy.hasSignal(drivingControlObservedAt, drivingControlAccuracy, clock.instant()),
+                phoneIsFlat = flat,
                 stationarySpeedObservedAt = motion.stationaryObservedAt,
                 currentLatitude = location.latitude,
                 currentLongitude = location.longitude,

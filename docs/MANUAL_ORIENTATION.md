@@ -49,6 +49,15 @@ magnitude: the Moto g86 reports valid face-up vectors with an accuracy status of
 zero. That status alone must not discard a gravity sample. The raw accelerometer
 fallback retains its accuracy check and low-pass filter.
 
+Android receives interleaved GPS and fused location updates. On a mounted phone,
+a fresh fix with horizontal accuracy under 60 m and either measured or displayed
+speed of at least 4 km/h switches the bottom row to the photo button alone.
+While that fix is fresh, restoring the row takes two valid readings at least
+500 ms apart with both speeds below 4 km/h. A weak fix or missing speed cannot
+confirm a slowdown. Without further reliable movement evidence, the existing
+three-second freshness window expires and the controls return. Photo capture
+still requires its own location and camera readiness checks.
+
 Pausing motion intake for a system sheet or background transition retains the
 last confirmed posture on both platforms. It must not dismiss an open Settings
 or trip-history screen merely because intake paused. The next live sample (or a

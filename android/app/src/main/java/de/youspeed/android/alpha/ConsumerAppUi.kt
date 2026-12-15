@@ -645,8 +645,7 @@ internal fun MainScreen(
         ),
     )
     val previewVisible = previewPresentation.isVisible
-    val drivingPhotoVisible = DrivingPhotoCapturePolicy.replacesSettings(ui.currentSpeedKmh,
-        ui.appScreenshotState != null || ui.drivingControlHasSignal, phoneIsFlat = ui.phoneIsFlat)
+    val drivingPhotoVisible = !ui.drivingControlsAllowed
     var photoReadinessNow by remember { mutableStateOf(Instant.now()) }
     LaunchedEffect(drivingPhotoVisible) {
         while (drivingPhotoVisible) {
@@ -654,7 +653,7 @@ internal fun MainScreen(
             kotlinx.coroutines.delay(250)
         }
     }
-    val drivingPhotoReady = controller.canCaptureDrivingPhoto(photoReadinessNow)
+    val drivingPhotoReady = drivingPhotoVisible && controller.canCaptureDrivingPhoto(photoReadinessNow)
     val pulseTransition = rememberInfiniteTransition(label = "driving-ban-pulse")
     val pulseFraction by pulseTransition.animateFloat(
         initialValue = 0f,
@@ -985,13 +984,11 @@ internal fun MainScreen(
             onTogglePanoramaxCapture = onTogglePanoramaxCapture,
             panoramaxCaptureEnabled = ui.panoramaxCaptureEnabled,
             journalRecordingEnabled = journalRecordingEnabled,
-            reservePhotoSlot = drivingPhotoVisible && !ui.phoneIsFlat,
             driveRecorderState = ui.driveRecorderState, panoramaxCaptureCount = ui.panoramaxCaptureCount,
             photoCaptureFeedbackVisible = photoCaptureFeedbackVisible,
             modifier = Modifier.width(controlWidth)
                 .align(androidx.compose.ui.AbsoluteAlignment.BottomRight).padding(bottom = 8.dp),
-        )
-        if (drivingPhotoVisible) PillIconButton(
+        ) else PillIconButton(
             onClick = { controller.captureDrivingPhoto() },
             enabled = drivingPhotoReady,
             background = buttonBg,
@@ -1092,7 +1089,6 @@ private fun BottomCornerButtons(
     onTogglePanoramaxCapture: () -> Unit,
     panoramaxCaptureEnabled: Boolean,
     journalRecordingEnabled: Boolean,
-    reservePhotoSlot: Boolean,
     driveRecorderState: DriveRecorderState,
     panoramaxCaptureCount: Int,
     photoCaptureFeedbackVisible: Boolean,
@@ -1179,17 +1175,13 @@ private fun BottomCornerButtons(
                 buttonModifier = Modifier.semantics { stateDescription = journalState }) {
                 Icon(Icons.Default.Route, contentDescription = ConsumerUiStrings.text("Trips", "Fahrten", "Trajets", "Ritten"), tint = foreground)
             }
-            if (reservePhotoSlot) {
-                Spacer(Modifier.size(CONTROL_BUTTON_DIAMETER))
-            } else {
-                PillIconButton(
-                    onClick = onOpenSettings,
-                    background = buttonBg,
-                    border = buttonBorder,
-                    modifier = Modifier.testTag("settings-button"),
-                ) {
-                    Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.ui_settings_title), tint = foreground)
-                }
+            PillIconButton(
+                onClick = onOpenSettings,
+                background = buttonBg,
+                border = buttonBorder,
+                modifier = Modifier.testTag("settings-button"),
+            ) {
+                Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.ui_settings_title), tint = foreground)
             }
         }
     }
