@@ -808,9 +808,6 @@ internal class AndroidLiteRtTrafficSignInferenceEngine(
 internal class AndroidLiteRtTrafficSignBackend(
     verifiedPack: AndroidTrafficSignVerifiedPack,
     private val thermalState: () -> String?,
-    private val roadPreviewContext: Context? = null,
-    private val roadPreviewScope: () -> Long? = { null },
-    private val publishRoadPreview: (IntelRoadPreviewFrame) -> Unit = {},
     private val roadsideGeometryProvider: () -> RoadsideSignGeometry? = { null },
     private val cropRequested: (List<String>) -> Boolean = { false },
 ) : TrafficSignRecognitionBackend<CameraXTrafficSignFrame>, AutoCloseable {
@@ -833,15 +830,6 @@ internal class AndroidLiteRtTrafficSignBackend(
         throw (failure.cause ?: failure)
     }
     private val rotationBuffer = AndroidTrafficSignBitmapRotation()
-    private val centerMarkingTracker = IntelCenterMarkingTracker()
-    private val roadDetector = lazy {
-        roadPreviewContext?.let { context ->
-            runCatching { IntelRoadDetector(context.assets) }.onFailure { failure ->
-                android.util.Log.w("IntelRoad", "Road mask model unavailable", failure)
-            }.getOrNull()
-        }
-    }
-
     override fun recognize(
         frame: CameraXTrafficSignFrame,
         completion: (TrafficSignBackendResult) -> Unit,
@@ -895,8 +883,6 @@ internal class AndroidLiteRtTrafficSignBackend(
                     } finally {
                         if (analysisBitmap !== bitmap) analysisBitmap.recycle()
                     }
-                    val signsReadyAt = android.os.SystemClock.elapsedRealtimeNanos()
-                    detectRoad(frame, bitmap, signsReadyAt, inference.classifierInvocationCount)
                     val detections = inference.detections
                     val hasQualifiedOrdinarySpeed = detections.any { detection ->
                         val candidate = detection.candidate
@@ -972,58 +958,10 @@ internal class AndroidLiteRtTrafficSignBackend(
         }
     }
 
-    private fun detectRoad(frame: CameraXTrafficSignFrame, bitmap: Bitmap, signsReadyAt: Long, classifierCalls: Int) {
-        val scope = roadPreviewScope() ?: return
-        if (closed.get()) return
-        val path = frame.preparedRoadPath?.frame
-        val rotated = frame.rotationDegrees == 90 || frame.rotationDegrees == 270
-        val geometry = path?.let { LaneImageGeometry(it.rawWidth, it.rawHeight, it.rotationDegrees, it.sensorToBuffer) }
-            ?: LaneImageGeometry(if (rotated) frame.heightPixels else frame.widthPixels,
-                if (rotated) frame.widthPixels else frame.heightPixels, frame.rotationDegrees, emptyList())
-        val captured = frame.capturedAtMonotonicNanos
-        val signMs = (signsReadyAt - captured) / 1e6
-        fun publish(outcome: String, overlay: IntelRoadOverlay? = null) {
-            if (closed.get() || roadPreviewScope() != scope) return
-            val completed = android.os.SystemClock.elapsedRealtimeNanos()
-            val marks = if (overlay != null) centerMarkingTracker.update(overlay.centerMarkings,
-                captured / 1e9, "$scope:${frame.widthPixels}x${frame.heightPixels}:${frame.rotationDegrees}:${frame.visualCalibration?.revision}")
-                else { centerMarkingTracker.reset(); emptyList() }
-            publishRoadPreview(IntelRoadPreviewFrame(overlay?.outline, geometry, scope, captured,
-                centerMarkings = marks, calibrationRevision = frame.visualCalibration?.revision,
-                completedAtNanos = completed, outcome = outcome))
-        }
-        if ((thermalState()?.toIntOrNull() ?: PowerManager.THERMAL_STATUS_NONE) >= PowerManager.THERMAL_STATUS_SEVERE) {
-            publish("thermal_paused"); return
-        }
-        if (path?.clockKnown != true) { publish("capture_clock_unavailable"); return }
-        if (signsReadyAt - captured !in 0L..IntelRoadDetector.BUDGET_NANOS) {
-            publish("signs_exceeded_budget")
-            android.util.Log.d("IntelRoad", "outcome=signs_exceeded_budget sign_ms=$signMs classifier_calls=$classifierCalls")
-            return
-        }
-        runCatching {
-            val detector = roadDetector.value
-            if (detector == null) { publish("model_unavailable"); return }
-            val overlay = detector.overlay(bitmap, frame.visualCalibration)
-            val elapsed = android.os.SystemClock.elapsedRealtimeNanos() - captured
-            val withinBudget = elapsed in 0L..IntelRoadDetector.BUDGET_NANOS
-            android.util.Log.d("IntelRoad", "within_budget=$withinBudget sign_ms=$signMs both_ms=${elapsed / 1e6} classifier_calls=$classifierCalls")
-            publish(if (!withinBudget) "budget_exceeded" else if (overlay == null) "no_road" else "observed",
-                overlay.takeIf { withinBudget })
-        }.onFailure {
-            publish("inference_failed")
-            android.util.Log.w("IntelRoad", "Road mask inference failed", it)
-        }
-    }
-
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         executor.execute {
-            try {
-                if (roadDetector.isInitialized()) roadDetector.value?.close()
-            } finally {
-                try { engine.close() } finally { rotationBuffer.close() }
-            }
+            try { engine.close() } finally { rotationBuffer.close() }
         }
         executor.shutdown()
     }
@@ -1091,6 +1029,15 @@ internal class AndroidTrafficSignCameraRuntime(
         roadFrameFactory = { image -> CameraXTrafficSignFrame(image, pathIntrinsics,
             laneClockIsRealtime, generation.get(), controller.visualRoadCalibration).roadPathFrame() },
         onRoadResult = controller::onLanePreviewPrepared,
+    )
+
+    private val intelRoadPreview = AndroidIntelRoadPreviewRuntime(
+        assets = context.assets,
+        currentScope = controller::lanePreviewSourceScope,
+        thermallyPaused = {
+            (currentThermalState()?.toIntOrNull() ?: PowerManager.THERMAL_STATUS_NONE) >= PowerManager.THERMAL_STATUS_SEVERE
+        },
+        publish = controller::publishRoadPreview,
     )
 
     // A hidden preview still supplies a surface. Removing the UI must never
@@ -1211,9 +1158,14 @@ internal class AndroidTrafficSignCameraRuntime(
                             val matrix = FloatArray(9).also { image.imageInfo.sensorToBufferTransformMatrix.getValues(it) }
                             val thermal = context.getSystemService(PowerManager::class.java)?.currentThermalStatus
                                 ?: PowerManager.THERMAL_STATUS_NONE
-                            controller.onLanePreviewSource(LanePreviewSourceGeometry(previewScope,
+                            val source = LanePreviewSourceGeometry(previewScope,
                                 LaneImageGeometry(image.width, image.height, image.imageInfo.rotationDegrees, matrix.map { it.toDouble() }),
-                                receivedAt, thermal >= PowerManager.THERMAL_STATUS_SEVERE))
+                                receivedAt, thermal >= PowerManager.THERMAL_STATUS_SEVERE)
+                            controller.onLanePreviewSource(source)
+                            if (laneClockIsRealtime) {
+                                intelRoadPreview.submit(source, image.imageInfo.timestamp,
+                                    controller.visualRoadCalibration, image::toBitmap)
+                            }
                         }
                         if (controller.isVisualCalibrationActive() && System.nanoTime() - lastCalibrationPreviewNanos >= 200_000_000L) {
                             lastCalibrationPreviewNanos = System.nanoTime()
@@ -1266,8 +1218,6 @@ internal class AndroidTrafficSignCameraRuntime(
             val loaded = runCatching {
                 val pack = AndroidTrafficSignModelPackLoader.load(context, countryCode)
                 val runtimeBackend = AndroidLiteRtTrafficSignBackend(pack, ::currentThermalState,
-                    roadPreviewContext = context, roadPreviewScope = controller::lanePreviewSourceScope,
-                    publishRoadPreview = controller::publishRoadPreview,
                     roadsideGeometryProvider = controller::roadsideSignGeometry) { labels ->
                     controller.signCollection.wantsCropFrame(
                         pack.modelPack.countries.firstOrNull() ?: "unknown",
@@ -1710,6 +1660,7 @@ internal class AndroidTrafficSignCameraRuntime(
         generation.incrementAndGet()
         videoRequested = false
         laneRuntime.close()
+        intelRoadPreview.close()
         bridge?.close()
         bridge = null
         backend?.close()

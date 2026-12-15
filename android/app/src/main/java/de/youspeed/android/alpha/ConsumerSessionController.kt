@@ -851,7 +851,7 @@ class ConsumerSessionController(
         val profile = visualRoadCalibration?.takeIf { it.revision == frame.calibrationRevision }
         val rows = frame.outline?.rows.orEmpty()
         val targetY = minOf(0.82, (profile?.roadBottomY ?: 0.92) - 0.06)
-        val row = rows.minByOrNull { abs(it.left.y - targetY) }?.takeIf { abs(it.left.y - targetY) <= 0.035 }
+        val row = rows.takeIf { frame.outcome == "observed" }?.minByOrNull { abs(it.left.y - targetY) }?.takeIf { abs(it.left.y - targetY) <= 0.035 }
         val reference = if (profile != null && row != null) {
             fun guide(bottom: LanePoint, topX: Double): Double? {
                 if (row.left.y !in profile.horizonY..bottom.y) return null

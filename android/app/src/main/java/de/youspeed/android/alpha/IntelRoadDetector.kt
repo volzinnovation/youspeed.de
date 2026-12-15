@@ -32,7 +32,7 @@ internal class IntelRoadDetector(assets: AssetManager) : AutoCloseable {
         }
     }
 
-    /** Inference and close run on the camera backend's serial worker. */
+    /** Inference and close run on the road preview's serial worker. */
     fun outline(source: Bitmap): RoadMaskOutline? = overlay(source)?.outline
 
     fun overlay(source: Bitmap, calibration: VisualRoadCalibration? = null): IntelRoadOverlay? {
@@ -105,4 +105,8 @@ internal data class IntelRoadPreviewFrame(
     val calibrationRevision: String? = null,
     val completedAtNanos: Long = capturedAtNanos,
     val outcome: String = if (outline != null) "observed" else "no_road",
-)
+) {
+    companion object {
+        const val MAX_AGE_NANOS = 750_000_000L
+    }
+}

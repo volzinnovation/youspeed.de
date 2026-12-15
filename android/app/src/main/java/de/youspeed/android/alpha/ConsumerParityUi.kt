@@ -390,7 +390,7 @@ private fun BoxScope.LanePreviewOverlay(controller: ConsumerSessionController) {
     val now = maxOf(nowNanos, SystemClock.elapsedRealtimeNanos())
     val frame = controller.roadPreview()?.takeIf {
         it.outline != null && it.geometry == source?.geometry &&
-            source?.thermalPaused != true && now - it.capturedAtNanos in 0L..<750_000_000L
+            source?.thermalPaused != true && now - it.capturedAtNanos in 0L..<IntelRoadPreviewFrame.MAX_AGE_NANOS
     }
     val count = if (frame == null || preview == null) 0 else 2
     val presentation = controller.lanePresentationDecision(source, count, count == 0, now)
