@@ -26,8 +26,8 @@ class CountryPenaltyTests {
             activePenaltyRules = ActivePenaltyRules("DEU-rules.json", rules(selector.countryCode!!)),
             lastLookupInsideCity = false, lastLookupCitySource = "settlement:outside:high")
         assertEquals(10, state.activePenaltyRules.bandCount)
-        assertEquals(20, ConsumerMainScreenLogic.currentPenaltyNotice(state)?.moneyFineEUR)
-        assertEquals("20", ConsumerMainScreenLogic.primaryMetricText(state))
+        assertEquals(30, ConsumerMainScreenLogic.currentPenaltyNotice(state)?.moneyFineEUR)
+        assertEquals("30", ConsumerMainScreenLogic.primaryMetricText(state))
         val unavailable = state.copy(activePenaltyRules = ActivePenaltyRules.unavailable())
         assertNull(ConsumerMainScreenLogic.currentPenaltyNotice(unavailable))
         assertEquals("60", ConsumerMainScreenLogic.primaryMetricText(unavailable))

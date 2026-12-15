@@ -34,9 +34,7 @@ object ConsumerMainScreenLogic {
         return SpeedPenaltyRuleEngine.resolveNotice(
             overspeedKmh = currentOverspeedKmh(state),
             rules = state.activePenaltyRules.ruleSet,
-            insideCity = state.lastLookupInsideCity.takeIf {
-                state.lastLookupCitySource.startsWith("settlement:") && state.lastLookupCitySource.endsWith(":high")
-            },
+            insideCity = true,
             postedSpeedLimitKmh = state.speedLimitKmh,
             isMotorway = state.limitWayId?.let { PenaltyRoadArea.matchedMotorway(state.lastLookupHighway) },
         )
@@ -155,8 +153,6 @@ object ConsumerMainScreenLogic {
             cityBadgePlaceText(state) != null ||
             cityBadgeDistrictText(state) != null
     }
-
-    fun shouldHighlightCityBadge(state: ConsumerUiState): Boolean = state.lastLookupInsideCity == true
 
     fun cityBadgeStreetText(state: ConsumerUiState): String? = normalizedPlaceText(state.limitStreetName)
 

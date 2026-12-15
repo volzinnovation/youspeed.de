@@ -1600,7 +1600,6 @@ private fun LocationStatusBlock(
                     streetName = ConsumerMainScreenLogic.cityBadgeStreetText(ui).orEmpty(),
                     placeName = ConsumerMainScreenLogic.cityBadgePlaceText(ui).orEmpty(),
                     districtName = ConsumerMainScreenLogic.cityBadgeDistrictText(ui).orEmpty(),
-                    highlighted = ConsumerMainScreenLogic.shouldHighlightCityBadge(ui),
                 badgeWidth = locationBadgeWidth,
                 foreground = foreground,
                 onOpenDebug = { if (ui.drivingControlsAllowed) onOpenDebug() },
@@ -1659,7 +1658,6 @@ private fun CityBadge(
     streetName: String,
     placeName: String,
     districtName: String,
-    highlighted: Boolean,
     badgeWidth: androidx.compose.ui.unit.Dp,
     foreground: Color,
     onOpenDebug: () -> Unit,
@@ -1671,13 +1669,7 @@ private fun CityBadge(
             .width(badgeWidth)
             .then(if (interactionEnabled) Modifier.clickable { onOpenDebug() } else Modifier)
             .testTag("city-badge"),
-        colors = CardDefaults.cardColors(
-            containerColor = if (highlighted) BrightYellow else Color.Transparent,
-        ),
-        border = androidx.compose.foundation.BorderStroke(
-            width = if (highlighted) 2.dp else 0.dp,
-            color = if (highlighted) Color.Black.copy(alpha = 0.9f) else Color.Transparent,
-        ),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
     ) {
         Column(
             modifier = Modifier
@@ -1691,19 +1683,19 @@ private fun CityBadge(
         ) {
             CityBadgeLine(
                 text = streetName,
-                color = if (highlighted) Color.Black else foreground,
+                color = foreground,
                 fontWeight = FontWeight.Bold,
                 fontSize = if (compact) 15.sp else CITY_BADGE_STREET_TEXT_SIZE,
             )
             CityBadgeLine(
                 text = placeName,
-                color = if (highlighted) Color.Black else foreground,
+                color = foreground,
                 fontWeight = FontWeight.Bold,
                 fontSize = if (compact) 14.sp else CITY_BADGE_PLACE_TEXT_SIZE,
             )
             CityBadgeLine(
                 text = districtName,
-                color = if (highlighted) Color.Black else foreground,
+                color = foreground,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = if (compact) 13.sp else CITY_BADGE_DISTRICT_TEXT_SIZE,
             )
