@@ -152,3 +152,64 @@ A queue revisits improved node arrivals. Every included arc has positive speed a
 Run `node check-journey.js` here. An independent reference reads the literal tags, integrates distance in one-second bins with fractional endpoints and exhausts simple paths on small synthetic graphs. All supported changes in the tests occur on whole seconds. A separate minimum-label search checks the six pairs on the full graph. The 1,096 small-graph checks and 264 Karlsruhe checks include fixed and advancing clocks. The test verifies the replay and its stage times separately, including simultaneous events, direction asymmetry, weekday rollover, overnight windows, unreachable targets and arrival exactly at a boundary. Run `node check.js`, `node check-charging.js`, `node check-junctions.js` and `node check-regions.js` for the preceding work.
 
 With existing Chrome and Playwright, `node check-journey-browser.cjs` opens local files offline at widths 320, 390, 820 and 1280 and checks every preset, all three runs, stage controls, day and time changes, four weather settings and missing paths. Set `PW_PATH` to an existing Playwright module if needed. An optional output filename saves the desktop view.
+
+## Second study · A1 · Does the nearby road establish an entrance?
+
+[The approach audit](approaches.py) reconstructs the original 71 unique
+associations from all 192 local records. The 104 ambiguous and 17 distant
+records stay outside the audit. Every retained association has **proximity
+evidence only**. Zero entrances have been verified. Do not use this experiment
+for navigation or assume that a charger can be reached from its nearest street.
+
+Run without a database to inspect the two modeled directions at each street.
+Supply the pinned September road database described under *Reproduction and
+data* to include service roads and restriction evidence. Omit the record
+filter for the complete JSON report. IDs refer only to this station projection.
+
+```sh
+python3 -B approaches.py --record 16
+export BW_ROADS=/path/to/source.sqlite
+python3 -B approaches.py --roads "$BW_ROADS" --record 30
+python3 -B approaches.py --roads "$BW_ROADS"
+python3 -B -m unittest -v test_approaches
+node check-charging.js
+```
+
+- **Street direction.** Of 142 directions, the atlas models 132 and excludes
+  10. Looking along each modeled segment, the station appears to the right
+  in 54 cases, to the left in 50 and on an uncertain side in 28. Bearings
+  run clockwise from grid north. Withhold the bearing and side when nearest
+  legs tie on one way or the projection lies within 0.2 m of a vertex.
+  Also withhold the side within 0.2 m of the centerline. This tolerance
+  accounts for grid rounding only. Road width and survey error are unknown.
+- **Other roads.** In the pinned database 64 records have a mapped driveway
+  or parking aisle within 75 m. For 39 it is closer than the modeled street.
+  The audit selects the closest such way by projected distance, breaking ties
+  by way ID. It never replaces a routing section. The nearest service way
+  shares a source node with the street for 18 records. The test considers
+  entire ways, so this node may lie outside the modeled section. Directions
+  +1 and −1 follow and oppose the source geometry respectively. Incoming and
+  outgoing segment statuses describe separate arms. Turn permission stays
+  unknown even when both arms are allowed.
+- **Possible crossings.** For 19 records the straight line between the
+  projected street point and the station crosses another mapped road in
+  the plane. Count distinct other ways with a strictly interior intersection
+  on both segments. Ignore endpoint touches and collinear overlap. The line
+  is hypothetical. The database omits some obstacles and paths. A missing
+  tunnel tag or a clear way-level restriction flag cannot establish grade,
+  a physical barrier's absence or permission to cross.
+
+Record 16 on Fautenbruchstraße lies 33.24 m from the street. A parking aisle
+16.80 m away shares two source nodes with the street. For record 30 on
+Hebelstraße the projection spans 46.57 m and intersects four service ways.
+The closest parking aisle is 4.72 m from the station and shares no source
+node with the street. At record 82 on Gablonzer Straße, a common node exists
+but the outgoing driveway segment carries an unknown permission. Each needs
+independent evidence of the actual entrance, connecting path and access rules.
+
+The CLI leaves the source files untouched. Its report preserves the two input
+identities and charging attribution. Road data © OpenStreetMap contributors,
+ODbL 1.0. The optional SQLite inspection verifies the road database digest
+before opening it read-only. Tests compare all section IDs, distances and
+directions against the existing JavaScript model and exercise synthetic
+vertex ties, orientation, zero-length legs and projected crossings.
