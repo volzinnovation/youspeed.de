@@ -357,3 +357,40 @@ Days have 86,400 seconds, Monday is day zero and daylight saving is absent.
   unknown. Even with a numeric tag the inventory supplies no route time.
   Both adapters reject the opposite schema. Neither borrows rules across
   the border. Source attribution and limitations are in the regional section above.
+
+## Second study · A5 · Woladen handoff
+
+Open [Wenn der Ladestopp ausfällt](woladen.html) from disk. Switch from
+holiday operation to a central outage, then try simultaneous congestion,
+a reporting gap and older data. Select an available row to inspect the two
+strict road legs. The map shows the nominal path. A dashed amber segment
+depicts the invented 80 m link. No entrance, station or live feed is used.
+
+The [frozen inputs](fleet-samples.js) are four synthetic Woladen W3
+`de-fleet-compare-v1` bodies from commit `1135a283db`. The client accepts
+only these serialized shapes, including key order. All request 30 kWh with
+a 180 kW vehicle. West, Mitte and Ost are aliases associated solely for this
+test with nodes 324, 2713 and 5026. The W3 time allowance covers the round
+trip on the link (60, 180 or 150 s each way) and the remaining wait. The
+simulation adds that allowance once. The upper endpoint includes the
+uncertainty penalty as extra waiting and reroutes the second leg.
+The battery begins at 18 of 60 kWh, uses 200 Wh/km and retains 4 kWh.
+
+The seven-day window ends at midnight in Berlin on Sunday 27 December 2026.
+The synthetic clock advances from there. Age over 900 seconds at departure
+or estimated dock entry excludes the option. This illustrative threshold
+does not predict availability. Missing coverage or an upstream abstention
+blocks a ranking. Otherwise the latest arrival for the winner must precede
+the earliest arrival of every other eligible route, with at least two
+comparable routes. At 00:01, Mitte wins with arrival 00:22:18–00:23:23.
+An outage switches the result to Ost at 00:26:24. A 16-minute delay
+withholds every route even without an outage.
+
+Run `node fleet-routes.js` for JSON including all reasons and both
+sets of road sections. Run `node check-fleet.js` for 80 comparisons,
+including rerouting under closure and the last usable second. Optionally
+pass the path to the trusted local Woladen `analysis/de_twin/fleet.py`
+as the only argument to recheck the four response bodies on stdin.
+`node check-fleet-browser.cjs` uses the existing Playwright setup to test
+keyboard selection and all four scenarios at four widths. Its optional
+argument names an existing external directory for two screenshots.
