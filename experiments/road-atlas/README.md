@@ -1062,3 +1062,80 @@ handout, tests 4,000 grids, enumerates every error for the illustrated
 instruments and checks the bound at all 1,001 supported error radii.
 These counts carry no probability model. This private synthetic exercise
 measures no device, changes no path and supplies no driving guidance.
+
+### Does the earlier choice survive a supplier withdrawal on approach?
+
+The [synthetic fork exercise](fork-provider.js) combines the two fixed
+Ost approaches with the [local W3 comparison](source-clearance.js).
+It keeps the 21 kWh request, 4 kWh reserve and original dock expiry at
+900 s. Run the German explanation or inspect the two alternative runs.
+
+```sh
+node fork-provider.js --bericht
+node fork-provider.js
+node fork-provider.js --stdin < fork-provider.json
+node check-fork-provider.js
+```
+
+The previous outage report was issued at second 546. At second 600,
+before the fork, permission for `sim:two` ends. The new comparison uses
+`sim:one` alone. In this example **the complete projected W3 bodies
+match**, including the ranking. The outage still rules out Mitte.
+That equality cannot establish the date or scope of a clearance.
+
+The new rule requires the scheduled body and its matching one-source
+clearance before leaving the fork. Their receipt times are identical
+across the two road histories. They reveal nothing about the road.
+The road bulletin still clears only one checkpoint and is required
+before passing it. No waiting energy is charged in the example.
+
+| Instant in the [fixture](fork-provider.json) | Evidence |
+| ---: | --- |
+| 601.766400 s | The two paths separate. |
+| 603.419600 s | The replacement body arrives. Its clearance is missing. |
+| 603.419700 s | The road rule alone would choose the bridge on receipt or the bypass on silence. Both commitments use stale supplier evidence. |
+| 603.420000 s | Last common deadline. A clearance here permits the bypass to reach the dock exactly at 900 s. |
+| 603.420001 s | Actual clearance and the possible bypass bulletin arrive. Even knowing that branch in advance, the earliest permitted bypass arrival is 900.000001 s. The bridge history alone still fits. |
+
+**Why the bound holds.** Keep road messages received during the wait.
+Require both packets to match, then apply the road timer if it has
+already elapsed. A receipt at the same instant takes priority. For a
+road policy that already works, delaying an earlier departure until
+provider readiness preserves feasibility exactly through the smaller
+of the two last fork times. Each branch's total wait is the larger of
+its wait at the fork and the delay of its road receipt beyond the
+unshifted checkpoint. Both limits must hold. Later readiness loses at
+least one branch even with advance knowledge of the road.
+
+**Which branch runs out first?** Move the bridge bulletin and new
+body to 601.766400 s. With clearance there, both branches still fit
+at 1 W idle draw. Let clearance arrive a microsecond later. Now
+the bridge falls below reserve with 3,999,999 mWh, while the bypass
+still has 4,000,379 mWh. Rounding the combined debit up once to a
+whole mWh explains the difference. With zero draw both would fit.
+
+**What to log.** Round only the provider receipt times to the nearest
+millisecond, with ties to the later label. Each display of 603.420 s
+represents 1,000 whole microseconds from 603.419500 to 603.420499 s.
+Among a million independent pairs, 40,401 allow the original commitment
+time. Waiting for the second packet rescues another 210,600. The other
+748,999 lose the common rule. These counts give no probabilities.
+
+Either receipt time alone can establish failure for 499 of its values.
+The remaining 501 each leave the other packet's arrival open. Recording
+when **both** matched the current issue resolves every pair. For this
+one deadline, even a recorded yes or no at that cutoff suffices once
+the desk has independently verified the issue, basis, case and energy.
+
+The input takes whole microseconds, a 0–3,600 W idle draw and at most
+one body and one clearance. Set either packet or road receipt to null
+to model its absence. The [check](check-fork-provider.js) groups all
+one million pairs by their displayed and exact readings, tries both
+silent choices at each possible decision event in 4,608 comparisons
+and rejects superseded, incomplete and inconsistent evidence.
+
+This model assumes a single scheduled replacement and stable permissions
+afterward. The issuer, scope and two terminal road histories are inventions.
+There is no authentication or live data, and no search for a different
+stop after the fork. No physical waiting place or actual arrival follows
+from the arithmetic. Prior reports, routes and device behavior stay fixed.
