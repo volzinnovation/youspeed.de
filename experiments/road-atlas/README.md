@@ -907,3 +907,64 @@ and 2,624 include an infeasible history. These counts describe the examples
 only. Silence carries information only under the assumed exhaustive set.
 The checkpoints and permission to wait are invented. The output cannot
 establish actual road access, safe stopping locations or travel advice.
+
+### What could a rounded delivery log hide?
+
+In the [preceding exercise](fork-policy.json), 603.420001 s is too late.
+A log showing milliseconds would record **603.420 s**. Taking that number
+literally changes the conclusion. The [precision exercise](fork-precision.js)
+keeps the fork, paths and deadlines fixed. The log describes uncertainty
+in the possible receipt times. A separate exact timer observes each actual
+receipt as it occurs, before any commitment at that instant.
+
+```sh
+node fork-precision.js
+node fork-precision.js --stdin < fork-precision.json
+node check-fork-precision.js
+```
+
+The first command compares the [rounded example](fork-precision.json)
+with a second example that advances only the bridge label by 1 ms.
+The second command accepts one example. Times are integer microseconds.
+`quantumUs` is a power of ten from 1 to 1,000,000. Round each receipt
+to the nearest multiple, with a tie going to the later label. Exclude
+receipts before issue at second 600. As before, only one of the two
+mutually exclusive bulletins arrives in any one history.
+
+| Displayed bridge / bypass times | Result if labels were exact | Rule covering all consistent receipts |
+| --- | --- | --- |
+| 603.420 / 603.420 s | Feasible | Impossible even with no extra delay |
+| 603.419 / 603.420 s | Feasible | Feasible with up to 501 µs of extra delay |
+
+In the first row either label represents 603.419500 through 603.420499 s.
+Of a million possible exact pairs, 750,999 admit some rule when the
+pair is known. In 499 × 499 = 249,001 pairs **both** possible receipts
+come after the common cutoff, so one rule cannot cover the full range.
+The counts give no probabilities.
+
+In the second row, consider a further unknown delivery delay from zero
+through a stated bound. Choose the timer before seeing any receipt.
+
+- The fastest guaranteed rule for zero extra delay uses 603.419499 s.
+  Its worst extra time over advance knowledge is 1.653099 s. Just 1 µs
+  of delay can defeat that **unchanged** timer (`fixedRuleFailure`).
+- Allowing 501 µs from the outset moves the timer to 603.420000 s
+  (`lastCertified`). The worst time cost grows by 501 µs. A silent
+  commitment still requires positive permission at the checkpoint.
+- With a 502 µs allowance the latest bridge receipt is 603.420001 s.
+  The bypass receipt can also be late. No timer can cover both outcomes
+  (`firstFailure`).
+
+For each delay bound, the latest receipt for each branch gives a complete
+test. Earlier receipt cannot increase waiting or make a correctly chosen
+fallback wrong. Conversely, both latest receipts are possible in their
+respective histories. At least one must arrive by the common fork cutoff
+and both must meet their individual checkpoint limits. The smaller of
+these two margins bounds the extra delay. The worst additional wait is
+attained at the timeout because both checkpoints lie beyond that cutoff.
+
+The [independent check](check-fork-precision.js) rounds forward and searches
+commitments for two million exact pairs, plus 500,000 more where the
+checkpoint limit binds first. It checks every possible delivery instant
+under the reported delay budget. This is a fixed synthetic timing exercise.
+No waiting site, travel time or real access permission is established.
