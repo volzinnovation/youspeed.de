@@ -317,6 +317,57 @@ requires abstention for incomplete comparisons. Run the A2 checks above
 for the solver and offline browser. Two additional optional JPEG paths
 to `check-departures-browser.cjs` capture the A3 desktop and phone layouts.
 
+### A3/A5 · Is there time to ask B for a new queue estimate?
+
+Run `node queue-call.js --bericht` for six German examples or `--json`
+for unrounded times and road sections.
+Try `node queue-call.js --probe offen 24 60`, then add `33` as a fourth
+argument. Inputs are road status
+(`offen`, `gesperrt`, `unklar`), time spent at the origin before a reply or
+timeout, B's new upper queue bound if it replies and optionally A's bound
+(default 120). Use integer seconds from 0 to 120.
+
+Keep the A3 roads, connectors, charge target and deadline above. The
+observations are invented. At 21:48, A and C have fresh reports. C has
+no queue. B's zero-wait report is 776 s old. B would save 55.69 s over C
+on the open reference drive but even the fastest approach and connector
+leave the report 900.9968 s old at the dock. Apply A5's illustrative
+900 s age limit there. Only a new observation at reply time restores B.
+A missing road report excludes way 4818690 on both legs just like a
+closure. Each road state stays fixed throughout the trip.
+
+| Road | Time spent | Bounds for A / B | Leave now | Reply | Silence |
+| --- | ---: | ---: | --- | --- | --- |
+| Open | 23 s | 120 / 59 s | C | B | C |
+| Open | 23 s | 120 / 60 s | C | C | C |
+| Open | 24 s | 120 / 59 s | C | B | None |
+| Open | 24 s | 120 / 60 s | C | None | None |
+| Open | 24 s | 33 / 60 s | C | A | A |
+| Unknown | 2 s | 120 / 0 s | C | None | None |
+
+Shifting C's original arrival by 24 s suggests 3.492 s to spare. Instead
+the 22:00 limit moves from section 4581 to section 4578. Even the
+replanned path is 0.724 s late. A verified 33 s upper bound at A would
+preserve a fallback with 0.463 s to spare. At 34 s that fallback fails.
+The printed queue limits describe evidence one would need. They never
+replace the reports used to select a stop.
+
+Each branch chooses the earliest worst arrival by 22:01 among current
+options, with A3 tie order. The approach is fixed before the wait becomes
+known. The second leg is recalculated at departure from the dock. The
+FIFO road model makes the upper queue endpoint the worst case. Waiting
+is covered only when both reply and timeout have a choice. These results
+assume trustworthy bounds through dock entry, including zero at C. This
+is a private stop selection exercise, separate from W3's fleet contract
+and A5's stricter two-option ranking. No actual charger or entrance is
+established.
+
+`node check-queue-call.js` sweeps all departure delays and the 24 s
+open-road B bounds. Selected cases independently replay raw directed
+sections at one-second resolution, check the two original A3 outbound
+alternatives at the new times and enumerate every whole-second queue to
+check the calculated limits. The comparison covers those paths only.
+
 ## Second study · A4 · An independent routing comparison
 
 Run `node check-reference.js` here first. The [small-network reference](path-reference.js)
