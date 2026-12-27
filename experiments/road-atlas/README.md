@@ -316,3 +316,44 @@ graphs with the closed way removed, checks 66 deadline boundaries and
 requires abstention for incomplete comparisons. Run the A2 checks above
 for the solver and offline browser. Two additional optional JPEG paths
 to `check-departures-browser.cjs` capture the A3 desktop and phone layouts.
+
+## Second study · A4 · An independent routing comparison
+
+Run `node check-reference.js` here first. The [small-network reference](path-reference.js)
+reads the edge records directly, visits every simple directed path and
+integrates distance one second at a time, retaining fractional entry and
+exit times. The supported rules change on integer seconds. Positive speeds
+and a common clock imply FIFO, so removing a cycle cannot delay arrival.
+Comparisons include reachability, minimum time (tolerance 0.1 microsecond),
+the winning section sequence and distance. Any tied optimum qualifies.
+This intentionally exponential check is limited to nine nodes and 24 edges.
+
+The six-node fixture exercises midnight from Friday and Sunday, both
+overnight boundaries, weather changes, a directional override, omitted
+speeds, parallel edges and closures. Of 6,912 queries, 2,400 have no path
+and 416 have tied optima. The production-style time solver and the reference
+agree, but fastest travel still need not preserve charge. In the separate
+reserve example a 48 s path leaves 3.95 kWh at the dock. A 72 s path leaves
+4.07 kWh. With a 4 kWh minimum, closing the fast path lets the simulation
+finish in 199.7 s. Both the vehicle and its connection are hypothetical.
+
+Then run `node check-holdouts.js` for JSON including the file hashes and
+all selected nodes. These new queries use existing regional snapshots.
+The selection rule was fixed before running them. It excludes the eight
+prior example endpoints and ranks source row numbers by a deterministic
+digest within four strata. Four seeds per stratum grow to at most eight
+nodes each using incident edges in file order. All ordered pairs within
+each induced graph run under five local departure clocks, offsets of 0
+and 4.25 s and both states of a simulated closure of the seed way.
+Days have 86,400 seconds, Monday is day zero and daylight saving is absent.
+
+- Freiburg retains the September 2026 German directions and supported
+  conditions. Missing speeds and split intervals exclude a direction.
+  The 17,200 local queries agree, including 11,960 unreachable results.
+  Windows overlap and omit roads beyond their boundaries. These outcomes
+  measure solver agreement, not citywide connectivity.
+- Basel is a negative control. All 379 Swiss records lack direction and
+  condition evidence, 30 also lack a speed, and the snapshot date is
+  unknown. Even with a numeric tag the inventory supplies no route time.
+  Both adapters reject the opposite schema. Neither borrows rules across
+  the border. Source attribution and limitations are in the regional section above.
