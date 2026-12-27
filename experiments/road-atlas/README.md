@@ -251,9 +251,9 @@ displayed range.
   and 30 kW thereafter. Charging time sums energy divided by effective
   power per band. A target already met adds no energy or queue time.
   Auxiliary consumption and charging losses are omitted.
-- The [model](departures.js) takes the fastest supported path per leg.
-  A reserve failure applies only to that path. No energy-optimal search is
-  attempted. Missing inputs or unsupported paths produce an abstention.
+- The [baseline](departures.js) takes the fastest supported path per leg.
+  A reserve failure applies only to that path. The optional reserve study
+  below examines alternatives. Missing inputs or unsupported paths produce an abstention.
   A window containing even one abstention or infeasible case has no
   overall arrival range. Individual outcomes retain their reasons.
 
@@ -478,3 +478,48 @@ control covers only the short inbound window on this fixture. It does
 not verify entrances, forecast future closures or model changes en route.
 The paired schedule is an experimental assumption. Independent real feeds
 would need their own evidence of completeness and compatible clocks.
+
+### Can a slower approach still reach the dock in time?
+
+Run `node check-reserve.js` here for a synthetic, offline comparison.
+The [optional model](departures.js) exposes
+`experiment(data).reserve(plan, dockBy)`. Pass the same fixed-target A2
+plan and an inclusive elapsed time limit in seconds from departure to
+dock entry, including the inbound connector. The default is 86,400 s.
+For the expiry study the limit is 900 minus the age at departure.
+The original `simulate`, pages and W3 incident replays retain the
+fastest-per-leg baseline and their original assumptions.
+
+In the A4 example the 48 s approach breaks reserve. Keeping the 72 s
+approach reaches the dock at exactly 82 s with 4.07 kWh. The trip finishes
+in 199.7 s with both roads open. A limit of 81.999 s withholds the result.
+In a second case the later arrival retains enough energy to skip a
+five-minute queue. Comparing just the first feasible approach would
+miss the earlier finish.
+
+The [search](journey.js) keeps multiple arrivals at each node. A path
+can be discarded if another reaches the node no later over no more
+metres. This relies on FIFO travel, constant consumption per metre, a
+fixed charge target and a fixed queue paid only when charging. More
+remaining charge cannot increase the wait or charging duration. For each
+eligible arrival the second leg starts on its own clock after charging.
+The chosen pair minimizes final arrival subject to both reserve checks.
+Each leg allows up to 50,000 accepted labels in total and 64 active labels
+at any node. Crossing either cap returns `search-limit` and no choice.
+
+The [check](check-reserve.js) independently enumerates every simple path
+pair on a small network and calculates the two charging bands separately.
+It agrees on 1,728 cases including wet and night changes, fractional waits
+and closures. Of 948 feasible cases, 183 recover a trip the baseline
+deemed infeasible and six improve a modeled arrival.
+
+The pinned Karlsruhe graph gives a deliberately narrow numerical test.
+At Ost, 4.4303 kWh initially with a 4 kWh reserve and 80 m link leaves
+2,071.5 m of road. A separate distance calculation in decimetres bounds
+every approach using the fictional bridge at 2,072.5 m or more. The
+2,070.6 m alternative reaches the dock at age 899.7152 s when starting
+at 542. Starting at 543 loses it even with the bridge open. At 18 kWh
+the original open-road boundary of 564 returns. At West under closure
+the new search also retains a slower outbound path with 4.03408 kWh
+remaining. These margins are invented arithmetic tests. They cannot
+establish real battery range, access or navigation safety.

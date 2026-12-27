@@ -117,13 +117,48 @@ function timedNetwork(data,makeGraph){
        flip!==null&&(!Number.isInteger(flip)||flip<=0))throw RangeError('Invalid trip settings')
   }
 
-  // Steps keep the original departure clock. The leg duration excludes the offset.
-  function leg(from,to,{day,start,wet,flip,closedWays},offset=0){
+  function strictOptions(from,to,{day,start,wet,flip,closedWays},offset){
     const options={day,start,wet,flip,closedWays,strict:true}
     validate(from,to,options)
     if(!Number.isFinite(offset)||offset<0||!(closedWays instanceof Set))
       throw RangeError('Invalid elapsed time or closures')
-    return solve(from,to,options,false,offset)
+    return options
+  }
+
+  // Steps keep the original departure clock. The leg duration excludes the offset.
+  function leg(from,to,clock,offset=0){
+    return solve(from,to,strictOptions(from,to,clock,offset),false,offset)
+  }
+
+  // FIFO alone does not preserve charge. Keep later arrivals that used less
+  // distance. Every cycle returns later and longer than its own prefix.
+  function frontier(from,to,clock,offset=0){
+    const options=strictOptions(from,to,clock,offset)
+    const labels=data.nodes.map(()=>[])
+    const queue=[{node:from,time:offset,meters:0}]
+    labels[from].push(queue[0])
+    for(let i=0;i<queue.length;i++){
+      const prev=queue[i]
+      if(prev.node===to||!labels[prev.node].includes(prev))continue
+      for(const arc of adj[prev.node]){
+        if(arc.missing||arc.unknown||options.closedWays.has(data.edges[arc.edge][2]))continue
+        const node=arc.to, meters=prev.meters+arc.meters
+        const time=traverse(arc,prev.time,options,false)
+        const dominates=p=>p.time<=time&&p.meters<=meters
+        if(labels[node].some(dominates)||labels[to].some(dominates))continue
+        // Never present a truncated search as a complete comparison.
+        labels[node]=labels[node].filter(p=>p.time<time||p.meters<meters)
+        if(queue.length>=50000||labels[node].length>=64)return null
+        const next={node,time,meters,arc,prev}
+        labels[node].push(next)
+        queue.push(next)
+      }
+    }
+    return labels[to].sort((a,b)=>a.time-b.time).map(label=>{
+      const path=[]
+      for(let p=label;p.prev;p=p.prev)path.push(p.arc)
+      return replay(path.reverse(),options,false,offset)
+    })
   }
 
   function compare(from,to,{day=0,start,wet=false,flip=null,strict=false}){
@@ -136,6 +171,6 @@ function timedNetwork(data,makeGraph){
     const timed=solve(from,to,options,false)
     return {fixed,same,timed}
   }
-  return {compare,leg}
+  return {compare,leg,frontier}
 }
 if(typeof module!=='undefined')module.exports={timedNetwork,journeyPairs}

@@ -31,9 +31,9 @@ function experiment(data){
   const validNode=n=>Number.isInteger(n)&&n>=0&&n<data.nodes.length
   const fail=(reason,status='abstain')=>({synthetic:true,status,reason})
 
-  function simulate(plan){
+  function run(plan,dockBy){
     const {from,to,stop,start,day,wet,flip,closures,initialKWh,capacityKWh,
-      targetKWh,reserveKWh,whPerKm,queueSeconds,curve}=plan
+      targetKWh,reserveKWh,whPerKm,queueSeconds}=plan
     if(stop?.kind!=='synthetic-connector'||stop.evidence==='proximity_only')
       return fail('unverified-entrance')
     if(![from,to,stop.node].every(validNode))return fail('unknown-node')
@@ -49,23 +49,44 @@ function experiment(data){
       return fail('unknown-battery')
     if(!Number.isFinite(queueSeconds)||queueSeconds<0)return fail('unknown-queue')
     const clock={day,start,wet,flip,closedWays:new Set(closures)}
-    const inbound=net.leg(from,stop.node,clock)
-    if(!inbound)return fail('no-supported-inbound-path')
+    function paths(a,b,offset=0){
+      if(dockBy!==null)return net.frontier(a,b,clock,offset)
+      const fastest=net.leg(a,b,clock,offset)
+      return fastest?[fastest]:[]
+    }
+    const incoming=paths(from,stop.node)
+    if(!incoming)return fail('search-limit')
+    if(!incoming.length)return fail('no-supported-inbound-path')
     const energy=meters=>(meters+stop.eachWayMeters)*whPerKm/1e6
+    const viable=incoming.filter(p=>initialKWh-energy(p.meters)>=reserveKWh-1e-9)
+    if(!viable.length)return fail('reserve-before-charge','infeasible')
+    const timely=viable.filter(p=>dockBy===null||p.seconds+stop.eachWaySeconds<=dockBy)
+    if(!timely.length)return fail('stale-at-dock')
+    const outcomes=timely.map(inbound=>through(plan,paths,energy,inbound))
+    if(outcomes.some(row=>row.reason==='search-limit'))return fail('search-limit')
+    const feasible=outcomes.filter(row=>row.status==='modeled')
+    return feasible.sort((a,b)=>a.seconds-b.seconds)[0]??
+      outcomes.find(row=>row.status==='abstain')??outcomes[0]
+  }
+
+  function through(plan,paths,energy,inbound){
+    const {stop,to,start,initialKWh,reserveKWh,capacityKWh,targetKWh,queueSeconds,curve}=plan
     const remaining=initialKWh-energy(inbound.meters)
-    if(remaining<reserveKWh-1e-9)return fail('reserve-before-charge','infeasible')
     const atDockKWh=Math.max(reserveKWh,remaining)
     const charge=charging(capacityKWh,atDockKWh,targetKWh,stop.powerKW,curve)
     if(!charge)return fail('unknown-charging-curve-or-power')
     const wait=charge.addedKWh>0?queueSeconds:0
     const resume=inbound.seconds+2*stop.eachWaySeconds+wait+charge.seconds
     if(!Number.isFinite(resume)||resume>86400)return fail('stop-outside-one-day-model')
-    const outbound=net.leg(stop.node,to,clock,resume)
-    if(!outbound)return fail('no-supported-outbound-path')
+    const outgoing=paths(stop.node,to,resume)
+    if(!outgoing)return fail('search-limit')
+    if(!outgoing.length)return fail('no-supported-outbound-path')
+    if(resume+outgoing[0].seconds>86400)return fail('journey-outside-one-day-model')
+    const after=p=>atDockKWh+charge.addedKWh-energy(p.meters)
+    const outbound=outgoing.find(p=>after(p)>=reserveKWh-1e-9)
+    if(!outbound)return fail('reserve-after-charge','infeasible')
     if(resume+outbound.seconds>86400)return fail('journey-outside-one-day-model')
-    const remainingAfter=atDockKWh+charge.addedKWh-energy(outbound.meters)
-    if(remainingAfter<reserveKWh-1e-9)return fail('reserve-after-charge','infeasible')
-    const finalKWh=Math.max(reserveKWh,remainingAfter)
+    const finalKWh=Math.max(reserveKWh,after(outbound))
     const describe=leg=>({
       seconds:leg.seconds,meters:leg.meters,sections:leg.steps.map(s=>s.arc.edge),
       changes:leg.steps.flatMap(s=>s.parts.slice(1).map(p=>({
@@ -76,6 +97,13 @@ function experiment(data){
       arrival:start+resume+outbound.seconds,atDockKWh,finalKWh,charge,wait,
       connectorSeconds:2*stop.eachWaySeconds,resume,
       inbound:describe(inbound),outbound:describe(outbound)}
+  }
+
+  // Preserve the original fastest-per-leg baseline for existing replays.
+  function simulate(plan){ return run(plan,null) }
+  function reserve(plan,dockBy=86400){
+    if(!Number.isFinite(dockBy)||dockBy<0)return fail('unknown-dock-limit')
+    return run(plan,dockBy)
   }
 
   // Enumerate the chosen cases. No interpolation or probability assumptions.
@@ -89,7 +117,7 @@ function experiment(data){
         arrivalRange:arrivals.length===cases.length?[Math.min(...arrivals),Math.max(...arrivals)]:null}
     })
   }
-  return {simulate,sample}
+  return {simulate,sample,reserve}
 }
 
 function demonstration(data){
