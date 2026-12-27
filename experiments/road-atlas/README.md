@@ -968,3 +968,39 @@ commitments for two million exact pairs, plus 500,000 more where the
 checkpoint limit binds first. It checks every possible delivery instant
 under the reported delay budget. This is a fixed synthetic timing exercise.
 No waiting site, travel time or real access permission is established.
+
+### One inspection at the fork
+
+Give the group only the German handout printed by the first command.
+Run the second command on the instructor's computer. Keep this guide,
+the source, the test and earlier reports out of view during the exercise.
+
+```sh
+node fork-inspect.js --blatt
+node fork-inspect.js
+node check-fork-inspect.js
+```
+
+Each line represents two alternative simulator runs. The printed stamps
+precede a **fixed** additional delay in both runs. Submit six choices
+together, separated by spaces. Invalid or incomplete input ends the round
+without revealing results. Each choice can request at most one exact
+stamp. The other stamp stays hidden. A restart permits another attempt.
+No identities, files or scores are recorded.
+
+Ask why seeing an exact stamp can settle one example even when that
+inspection would fail for another possible value under the same label.
+After a choice, compare how many of the 1,000 values for each stamp
+settle the question. When the selected value leaves it open, the display
+gives two possible arrivals for the other branch with opposite outcomes.
+These are examples derived from the printed interval.
+
+The [activity](fork-inspect.js) reconstructs the fixed timing limits and
+tests the earliest and latest compatible pairs after each inspection.
+Any earlier receipt can be held until the same decision. A policy at
+the latest pair therefore covers the entire interval. Failure even at
+the earliest pair excludes every later pair. The [independent check](check-fork-inspect.js)
+reads the printed numbers, rounds forward, searches possible commitments
+for six million exact pairs and groups the outcomes by each of 12,000
+single observations. The exercise applies only to these synthetic cases.
+It changes no routes, reports or device behavior.
