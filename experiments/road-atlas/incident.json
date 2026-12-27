@@ -1,0 +1,10 @@
+{
+  "schema": "road-incident/1",
+  "synthetic": true,
+  "events": [
+    {"seq": 1, "age": 60, "kind": "feed", "value": "holiday"},
+    {"seq": 2, "age": 90, "kind": "feed", "value": "silence"},
+    {"seq": 3, "age": 120, "kind": "bridge", "value": "closed"},
+    {"seq": 4, "age": 150, "kind": "feed", "value": "outage"}
+  ]
+}

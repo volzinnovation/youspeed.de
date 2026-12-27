@@ -394,3 +394,25 @@ as the only argument to recheck the four response bodies on stdin.
 `node check-fleet-browser.cjs` uses the existing Playwright setup to test
 keyboard selection and all four scenarios at four widths. Its optional
 argument names an existing external directory for two screenshots.
+
+### A single disruption before departure
+
+Run `node incident.js` here for the four updates in [incident.json](incident.json).
+Use `node incident.js --stdin < incident.json` to replay the same schema.
+Run `node check-incident.js` for every delivery order with duplicates, a
+reopening, a stale observation, congestion and malformed input. Sequence
+numbers start at one with a feed, without gaps. The clock never retreats.
+Conflicting deliveries stop the replay. A shorter contiguous prefix can
+only establish a decision up to that update.
+
+Each event is a new planning decision before departure. The four W3
+snapshots are alternative scenarios with one fixed observation cutoff.
+Age is elapsed seconds from that cutoff. A bridge is a fictional role
+for way 4818690. No bridge or road closure is claimed on the ground.
+Mitte initially leads. Loss of reporting suspends the recommendation
+and closing the road does not restore it. With an explicit outage at
+150 seconds the new choice is Ost. Its nominal travel time is 1546.64 s.
+An open-road control at exactly the same age with the same outage still
+selects Ost and arrives 22.35 s sooner. The delay compares travel times
+only when both choices match. Never subtract departure times from
+different snapshots to estimate the causal effect of the closure.
