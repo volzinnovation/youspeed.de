@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drei Ladestopps im Vergleich · Straßenatlas Karlsruhe</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--a:#79ebd3;--line:#354d58;--dim:#b9cfd9;--b:#ffc776;--late:#ffae9b}
+body{margin:0;color:#eaf3f7;background:#0c1a21;font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1060px,92%);margin:26px auto}
+a,:focus-visible{color:var(--a);text-underline-offset:4px}
+:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+header,footer,.settings,.criteria,.result{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header,footer,small,label,.help,.axis,.legend{color:var(--dim);font-size:14px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(31px,4.1vw,48px);letter-spacing:-.04em;line-height:1.1;margin:28px 0 12px}
+h2{font-size:21px;letter-spacing:-.02em;color:var(--a);text-wrap:balance}
+#breakdown{margin-top:5px;text-wrap:balance}
+p{max-width:79ch}
+.settings{justify-content:flex-start;gap:16px 36px;margin:20px 0;padding:16px 0;border-block:1px solid var(--line)}
+label{display:flex;align-items:center;gap:9px;cursor:pointer}
+select{font:inherit;background:#182e38;padding:7px 10px;color:#eff8fc;border:1px solid #587480;border-radius:4px;cursor:pointer;max-width:100%}
+input{width:20px;height:20px;margin:0;accent-color:var(--a)}
+.legend{margin-top:24px}
+.axis{position:relative;margin:10px 0 4px;height:23px}
+.axis span,.axis b{position:absolute}
+.axis span:last-child{right:0}
+.axis b{left:var(--cutoff);color:var(--b);transform:translateX(-50%)}
+article{border-top:1px solid var(--line);padding:11px 0}
+.criteria strong{font-size:18px}
+.track{height:16px;margin:8px 0 6px;position:relative;background:#1a303a}
+.track:before{content:'';position:absolute;left:var(--cutoff);border-left:1px dashed var(--b);top:-7px;bottom:-7px}
+.track i,.track b,.track em{position:absolute;background:#819faa}
+.track i{height:4px;top:6px}
+.track b{height:16px;width:3px;transform:translateX(-50%);background:var(--dim)}
+.track em{border-radius:50%;border:2px solid #0c1a21;background:currentColor;height:16px;width:16px;transform:translateX(-50%)}
+.result,.track{color:var(--a)}
+.late .result,.late .track{color:var(--late)}
+.result small{text-align:right}
+footer{border-top:1px solid var(--line);padding:16px 0;margin-top:8px}
+@media(max-width:680px){
+  main{margin:16px auto}h1{margin-top:20px}header,.settings,.criteria,.result{gap:4px}
+  .settings{gap:12px;align-items:flex-start;flex-direction:column}
+  label:first-child{display:block;width:100%}label:first-child select{width:100%;margin-top:4px}
+  .criteria,.result{align-items:flex-start;flex-direction:column}
+  small,.help,.axis,.legend,footer,header{font-size:13px}
+  .result small{text-align:left}.axis b{font-size:12px}
+}
+</style>
+<main>
+<header><a href="departures.html">← Abfahrt mit Ladestopp</a><span>Karlsruhe · Simulation · Keine Navigation</span></header>
+<h1>Welcher Stopp hält den Termin?</h1>
+<p>Abfahrt am Montag um 21:48 Uhr. Die drei fiktiven Säulen liegen an verschiedenen Straßen. Im Ausgangsfall sind alle Wege offen und es gibt keine Wartezeit.</p>
+<div class="settings">
+<label>Vergleichsfall <select id="scenario"></select></label>
+<label>Termin <select id="deadline"><option>22:00</option><option selected>22:01</option><option>22:02</option><option>22:03</option></select></label>
+<label><input id="expose" type="checkbox">Auch bei C ist Warten möglich</label>
+</div>
+<section aria-live="polite">
+<h2 id="summary"></h2>
+<p id="contrast"></p>
+<p id="breakdown" class="help"></p>
+</section>
+<p class="legend">Der Strich markiert die Ankunft im Ausgangsfall, der Punkt den Vergleichsfall. Der Balken reicht bis zur spätesten Ankunft in allen geprüften Fällen.</p>
+<div class="axis"><span>21:59</span><b id="cutoff"></b><span>22:04</span></div>
+<div id="rows"></div>
+<template id="row">
+<article>
+<div class="criteria"><strong></strong><small></small></div>
+<div class="track" aria-hidden="true"><i></i><b></b><em></em></div>
+<div class="result"><b></b><small></small></div>
+</article>
+</template>
+<footer>
+<p>Jede Wartezeit beträgt zwei Minuten. Die Sperrung betrifft die Kaiserallee (Weg 4818690). Die robuste Wahl minimiert die späteste Ankunft. Die Nähe misst die Luftlinie vom Start zum Straßenknoten. Fallzahlen sind keine Wahrscheinlichkeiten.</p>
+<p>Die Zufahrten und Ladestationen sind erfunden. Der Akku startet mit 30 von 60 kWh. Ladeziel sind 48 kWh bei konstanter Leistung. Die Strecke wird für jeden Fall neu berechnet.</p>
+<span>Straßenstand 13.09.2026 · © OpenStreetMap-Mitwirkende · ODbL 1.0</span>
+</footer>
+</main>
+<script src="karlsruhe.js"></script>
+<script src="graph.js"></script>
+<script src="journey.js"></script>
+<script src="departures.js"></script>
+<script src="failures.js"></script>
+<script>
+'use strict'
+const get=id=>document.getElementById(id)
+const study=failureStudy(region)
+const clock=t=>new Date(Math.round(t)*1000).toISOString().slice(11,19)
+const position=t=>(t-79140)/3+'%'
+const seconds=t=>Math.abs(t).toFixed(1).replace('.',',')+' s'
+const entries=study.alternatives.map(()=>{
+  const article=get('row').content.firstElementChild.cloneNode(true)
+  get('rows').append(article)
+  return article
+})
+function options(){
+  const previous=study.cases[get('scenario').value]||study.cases[4]
+  get('scenario').replaceChildren()
+  for(const [i,c] of study.cases.entries()){
+    if(c.wait.C&&!get('expose').checked)continue
+    const names=Object.keys(c.wait).filter(k=>c.wait[k]).join(', ')
+    const label=[c.closures.length?'Sperrung':'',names?'Warten bei '+names:''].filter(Boolean).join(' + ')
+    const option=new Option(label||'Ausgangsfall',String(i))
+    get('scenario').add(option)
+    if(c.closures.length===previous.closures.length&&c.wait.A===previous.wait.A&&
+       c.wait.B===previous.wait.B&&Boolean(c.wait.C)===get('expose').checked)option.selected=true
+  }
+  render()
+}
+function render(){
+  const deadline=79200+get('deadline').selectedIndex*60
+  const run=evaluateChoices(study,deadline,get('expose').checked)
+  const i=run.indexes.indexOf(Number(get('scenario').value))
+  get('cutoff').textContent=get('deadline').value
+  document.documentElement.style.setProperty('--cutoff',position(deadline))
+  if(!run.choices){
+    get('summary').textContent='Kein vollständiger Vergleich möglich.'
+    get('contrast').textContent=get('breakdown').textContent=''
+    get('rows').hidden=true
+    return
+  }
+  get('rows').hidden=false
+  const {robust,fastest,nearest}=run.choices
+  const count=run.indexes.length
+  get('summary').textContent=run.status==='covered'?
+    robust+' hält den Termin in allen '+count+' Fällen.':
+    'Kein Stopp hält den Termin in allen '+count+' Fällen.'
+  const pair=run.pairs.find(p=>p.changedCase===run.indexes[i])
+  const worst=run.byDock.find(d=>d.id===robust).worst
+  get('contrast').textContent=pair?
+    run.choices[pair.strategy]+' spart im Ausgangsfall '+seconds(pair.savedSeconds)+' gegenüber '+robust+
+    '. Im Vergleichsfall fehlen '+seconds(pair.lateSeconds)+'. '+robust+' hat noch '+seconds(pair.robustMarginSeconds)+' Puffer.':
+    'Die robuste Wahl ist '+robust+'. Im ungünstigsten der geprüften Fälle liegt die Ankunft bei '+clock(worst)+' Uhr.'
+  if(pair){
+    const labels={inbound:'Hinfahrt',wait:'Warten',charge:'Laden',outbound:'Weiterfahrt'}
+    const changes=Object.entries(pair.changeSeconds).filter(([,t])=>Math.abs(t)>=0.05)
+    get('breakdown').textContent='Änderung bei '+run.choices[pair.strategy]+' · '+
+      changes.map(([k,t])=>labels[k]+(t<0?' −':' +')+seconds(t)).join(' · ')
+  }else get('breakdown').textContent=''
+  for(const [j,row] of run.byDock.entries()){
+    const article=entries[j],find=s=>article.querySelector(s),t=row.times[i]
+    const labels=[row.id===nearest?'am nächsten':'',row.id===fastest?'zuerst im Ausgangsfall':'',
+      row.id===robust?'robuste Wahl':''].filter(Boolean)
+    find('strong').textContent=[row.id,...labels].join(' · ')
+    find('.criteria small').textContent=Math.round(row.straightMeters)+' m Luftlinie · '+study.alternatives[j].stop.powerKW+' kW'
+    article.classList.toggle('late',t>deadline)
+    find('.result b').textContent=clock(t)+' · '+seconds(t-deadline)+(t>deadline?' zu spät':' Puffer')
+    find('.result small').textContent=clock(row.reference)+' bis '+clock(row.worst)+' · '+row.misses+' von '+count+' zu spät'
+    find('.track b').style.left=position(row.reference)
+    find('.track em').style.left=position(t)
+    Object.assign(find('.track i').style,{left:position(row.reference),width:(row.worst-row.reference)/3+'%'})
+  }
+}
+get('expose').onchange=options
+get('deadline').onchange=get('scenario').onchange=render
+options()
+</script>
+</html>

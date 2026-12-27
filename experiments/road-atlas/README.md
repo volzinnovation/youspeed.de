@@ -265,3 +265,54 @@ Use `node check-journey.js` to recheck the original solver. With the Chrome
 and Playwright setup described above, `node check-departures-browser.cjs`
 checks four widths, the controls and recovery from an unknown queue.
 Two optional JPEG paths capture the desktop and phone layouts.
+
+## Second study · A3 · When does the fastest stop miss the deadline?
+
+Open [Drei Ladestopps im Vergleich](failures.html) offline. Compare a fixed
+choice of charging stop across different assumptions. Depart on Monday at
+21:48, aiming to reach node 6256 by 22:01 from node 2644. **Sperrung**
+closes OSM way 4818690 (Kaiserallee) for the entire trip. **Warten bei A**
+adds two minutes only at A. Both changes are hypothetical.
+
+| Stop | Rule in the eight cases | Node | Power | Reference | Closure alone | Latest | Missed |
+| --- | --- | ---: | ---: | --- | --- | --- | ---: |
+| A | Nearest | 324 | 140 kW | 22:00:03 | 22:00:06 | 22:02:06 | 4/8 |
+| B | Fastest | 2713 | 150 kW | 21:59:37 | 22:01:25 | 22:03:25 | 6/8 |
+| C | Robust | 5026 | 150 kW | 22:00:33 | 22:00:58 | 22:00:58 | 0/8 |
+
+- **B vs C.** With open roads and no queue, B saves 55.69 s. Closing the
+  road adds 101.40 s to B's first leg and 6.76 s of charging for the
+  extra energy used. B arrives 24.98 s late. C's second leg crosses the
+  22:00 speed change on section 4579 and arrives with 2.05 s to spare.
+- **A vs C.** A saves 29.97 s in the reference case. Adding two minutes
+  of waiting at A alone leaves A 62.54 s late and C 27.49 s early.
+- **Challenge the assumption about C.** Select **Auch bei C ist Warten
+  möglich** to add eight further cases where C also has a two-minute
+  queue. The original eight remain. The robust choice switches to A,
+  whose latest arrival is 22:02:06. All three options miss the 22:01
+  deadline in at least one case. Changing the deadline scores the same
+  choices again.
+
+The first eight cases cross the closure with independent zero or two
+minute waits at A and B. These counts describe the selected cases and
+give no probabilities. Nearest minimizes straight-line distance from
+the start to the road node. Fastest minimizes reference arrival. Robust
+minimizes the latest arrival over the selected cases. Exact ties keep
+A, B, C order. A paired failure requires an earlier reference arrival
+than the robust option, both initially on time, then a late arrival in
+a case where the robust option is on time. Compare unrounded times and
+accept arrival exactly at the deadline. The display rounds independently.
+
+Only the dock is fixed. A2 recalculates both road paths assuming knowledge
+of each case. Each invented connector takes 30 s over 80 m each way. The
+60 kWh battery starts at 30 kWh, charges to 48 kWh with a flat 150 kW
+vehicle limit and retains the A2 reserve and consumption assumptions.
+No entrance is verified. This is a deliberately constructed counterexample,
+unsuitable for navigation or estimates of real reliability.
+
+Run `node failures.js` for the scenarios, road section IDs, times and
+paired changes. `node check-failures.js` compares 48 simulations against
+graphs with the closed way removed, checks 66 deadline boundaries and
+requires abstention for incomplete comparisons. Run the A2 checks above
+for the solver and offline browser. Two additional optional JPEG paths
+to `check-departures-browser.cjs` capture the A3 desktop and phone layouts.
