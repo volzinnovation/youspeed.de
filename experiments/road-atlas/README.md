@@ -1206,3 +1206,74 @@ This is a fixed zero-idle-draw simulation with one extra permission check.
 It assumes unchanged road conditions and no additional hold after the
 checkpoint. It does not establish continuous access, physical charging
 availability, safe waiting places or driving advice.
+
+### Can a timer actually use the last checkpoint window?
+
+The [timer exercise](fork-timer.js) keeps the committed branch and the
+dock histories above. The last waiting place now has a timer. Its phase
+is visible when setting a command. Its execution error and the duration
+of the final leg are still unknown. Run the German explanation, compare
+the fixtures or replay the one-microsecond example.
+
+```sh
+node fork-timer.js --bericht
+node fork-timer.js
+node check-fork-timer.js
+node -e 'const dock=structuredClone(require("./fork-dock.json"))
+dock.histories[1].restoredUs--
+console.log(JSON.stringify({dock,stepUs:1,phaseUs:0,errorUs:1,delayUs:0}))' | node fork-timer.js --stdin
+```
+
+Even a timer with a 1 µs step cannot promise the single 199 µs hold
+if it can fire 1 µs early or late. The last command prints `timing-loss`.
+Set `errorUs` to zero and that hold works again.
+
+**Timing and travel together.** Keep only histories A and C. They
+allow arrival with 100–199 µs of extra elapsed time. With ±10 µs
+execution error and 0–20 µs additional travel time, the command must
+fall in **110–169 µs**. A 100 µs timer starting at zero misses. Shifting
+its phase to 50 µs permits a command at 150 µs. A 60 µs timer admits
+a command for every phase, provided the phase is known at the checkpoint.
+
+**A faster timer can lose options.** In the second bypass example
+the permitted holds are 0–49 and 250–299 µs. Set both uncertainties
+to zero. Every phase of a 100 µs timer lands in one of these windows.
+A 99 µs timer with phase 50 fires at 50, 149 and 248 µs before expiry.
+All miss. Phase 51 also fails. The other 97 work.
+
+**Earliest and most tolerant.** In a separate bridge history, permission
+continues without a gap. Allow up to ten extra seconds of travel. At
+one-second steps from zero, the first command tolerating a one-second
+error is at one second. A six-second command tolerates six seconds in
+either direction. The chosen branch cannot change between these checks.
+
+- Pass the existing `fork-dock.json` shape as `dock`. All timer inputs
+  are whole microseconds from 0 to 60 million. The period `stepUs` must
+  be positive. Nominal holds start at `phaseUs` in the first period and
+  advance in whole steps from there.
+- A nominal hold H with error radius E and added travel bound D must
+  fit the entire inclusive range H−E through H+E+D inside one common
+  hold window. Every intermediate value can occur. Checking only the
+  endpoints can miss a permission gap. Early execution before reaching
+  the checkpoint fails. The simulator never clips it to arrival.
+- Reduce each window from the left by `errorUs` and from the right by
+  `errorUs + delayUs`. Project each surviving interval modulo the period
+  and merge overlapping phase ranges. `everyPhase` asks whether each
+  observable phase admits some command. Different phases can require
+  different commands. The phase counts carry no probability model.
+- `grid-miss` means some phases work but the specified one fails.
+  `no-common-release` carries forward the existing dock refusal.
+  Only `scheduled` gives a plan. Its gate and dock bounds refer to the
+  earliest command and its own tolerance is `maxErrorAtHoldUs`.
+  `mostTolerantHoldUs` is the earliest command attaining
+  `maxErrorThisPhaseUs`. Increasing the error radius only removes
+  commands, so both radius limits use binary search. A null limit
+  means even zero error cannot meet that condition.
+
+The [independent check](check-fork-timer.js) walks the 301 actual
+bypass times and tests each extra travel delay against the original
+permission gaps. It compares 40,896 timer settings, including the first
+command, the most tolerant one and both error limits. All clocks share
+the same time base. Additional travel time consumes no extra energy
+in this synthetic model. It measures no device and provides no driving
+guidance. The original dock inputs and earlier reports stay unchanged.
