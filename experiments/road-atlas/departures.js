@@ -78,7 +78,12 @@ function experiment(data){
   function through(plan,paths,energy,inbound,addedKWh){
     const {stop,to,start,initialKWh,reserveKWh,capacityKWh,queueSeconds,curve}=plan
     const remaining=initialKWh-energy(inbound.meters)
-    const atDockKWh=Math.max(reserveKWh,remaining)
+    // At an exact target, subtracting road consumption can leave a binary
+    // rounding residue that would trigger an entire queue. Scale by the
+    // pre-subtraction energy. A fixed addition never uses this comparison.
+    const gap=addedKWh===null?plan.targetKWh-remaining:0
+    const roundedShort=gap>0&&gap<=4*Number.EPSILON*initialKWh
+    const atDockKWh=Math.max(reserveKWh,roundedShort?plan.targetKWh:remaining)
     const targetKWh=addedKWh===null?plan.targetKWh:atDockKWh+addedKWh
     const charge=charging(capacityKWh,atDockKWh,targetKWh,stop.powerKW,curve)
     if(!charge)return fail('unknown-charging-curve-or-power')

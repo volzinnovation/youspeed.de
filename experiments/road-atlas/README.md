@@ -574,3 +574,31 @@ outputs byte for byte.
 These margins are arithmetic probes on fixed data. The road snapshot
 cannot establish conditions en route. Neither the connectors, withdrawal
 times, energy use nor station conditions describe actual driving.
+
+### Does reaching the charge target avoid the queue?
+
+In the synthetic dry Sunday case, leave at 21:50:30 with 8.160120 kWh,
+keep 4 kWh in reserve and aim for 7.73 kWh at Ost. The shorter approach
+uses exactly 0.430120 kWh including the invented link. Subtraction gave
+7.729999999999999 kWh and triggered a five-minute wait for a rounding
+residue. The model chose the faster, longer road and missed 22:00.
+A4 now treats a positive shortfall of at most four times machine epsilon
+scaled by starting charge as a tie. A5 still adds the full requested amount.
+
+| Change to the exact case | Inbound road | Wait | Finish relative to 22:00 |
+| --- | ---: | ---: | ---: |
+| Dock validity through 355.094400 s | 2,070.6 m | 0 s | 1.264800 s early |
+| One milliWh less initially | 2,072.5 m | 300 s | 291.681144 s late |
+| Dock validity ends one microsecond earlier | 2,072.5 m | 300 s | 291.681120 s late |
+
+Run `node check-target.js` here. [The independent calculation](check-target.js)
+scans the pinned roads in integer decimetres and 210 million ticks per
+second. It checks that the fastest approach with and without the bridge
+also uses the least energy in each class, then computes the onward trip
+at its own departure time. The 864 A4 comparisons include a second tie
+on the longer approach, the closure, two queue settings and both speed
+changes. Of 504 modeled outcomes, 108 cross 06:00 and 96 cross 22:00
+inside a timed section. Another 24 A5 outage comparisons check the
+fixed 30 kWh addition and expiry. The test assumes one power band and
+the frozen Sunday conditions. These margins describe arithmetic in the
+simulation and cannot establish actual arrival times.
