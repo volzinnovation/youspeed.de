@@ -1,0 +1,28 @@
+{
+  "schema":"road-source-clearance/1",
+  "synthetic":true,
+  "energyKWh":21,
+  "withdrawnAtS":{"sim:catalog":null,"sim:one":null,"sim:two":75},
+  "timing":{
+    "schema":"road-incident-timing/1",
+    "synthetic":true,
+    "schedule":[60,76,100,110],
+    "queries":[60,74,75,76,78,79,100,110,564,565,901],
+    "messages":[
+      {"issued":60,"received":60,"source":"road","value":"open"},
+      {"issued":60,"received":60,"source":"feed","value":"holiday"},
+      {"issued":76,"received":76,"source":"road","value":"open"},
+      {"issued":76,"received":78,"source":"feed","value":"holiday"},
+      {"issued":100,"received":100,"source":"road","value":"open"},
+      {"issued":100,"received":100,"source":"feed","value":"silence"},
+      {"issued":110,"received":110,"source":"road","value":"open"},
+      {"issued":110,"received":110,"source":"feed","value":"outage"}
+    ]
+  },
+  "clearances":[
+    {"issued":60,"received":60,"basis":"both","case":"holiday","energyKWh":21},
+    {"issued":76,"received":79,"basis":"one-only","case":"holiday","energyKWh":21},
+    {"issued":100,"received":100,"basis":"one-only","case":"silence","energyKWh":21},
+    {"issued":110,"received":110,"basis":"one-only","case":"outage","energyKWh":21}
+  ]
+}

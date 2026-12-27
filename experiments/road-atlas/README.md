@@ -602,3 +602,54 @@ inside a timed section. Another 24 A5 outage comparisons check the
 fixed 30 kWh addition and expiry. The test assumes one power band and
 the frozen Sunday conditions. These margins describe arithmetic in the
 simulation and cannot establish actual arrival times.
+
+### What if only one supplier withdraws permission?
+
+The W3 response contains no permission history. A late reply can look
+identical to a permitted one. This separate [offline exercise](source-clearance.js)
+requires an explicit synthetic clearance for the feed issue, scenario,
+energy request and supplier set. The original four-body client, its
+900-second lifetime and its frozen replays are unchanged.
+
+```sh
+node source-clearance.js
+node source-clearance.js --stdin < source-clearance.json
+node check-source-clearance.js
+```
+
+[The example](source-clearance.json) compares fresh departure decisions
+on the same Sunday at 18 kWh initial charge. All times are seconds from
+the original W3 cutoff. Issuing another report never resets that clock.
+
+| Second | Evidence and consequence for a 21 kWh request |
+| ---: | --- |
+| 74 | Both sources contribute. Mitte leads. |
+| 75 | Permission for `sim:two` ends. The old comparison is withheld. |
+| 76–78 | The replacement feed arrives at 78. Its clearance is still missing. |
+| 79 | The reduced comparison is cleared. W3 abstains even though the road times alone would favor Mitte by 27.192 s. |
+| 100 | Mitte lacks coverage. The reporting gap blocks a ranking. |
+| 110 | A confirmed outage at Mitte allows comparison of the other two stops. Ost leads. |
+| 564–565 | The same outage persists. Ost misses the dock deadline at 565. |
+| 901 | The original observations have expired. All alternatives are withheld. |
+
+The invented holiday week loses six measured hours at Mitte. Its
+uncertainty rises from 65 to 129 seconds. For 21 kWh, Mitte can now take
+1,029 seconds while Ost takes 990 before adding road travel. W3 withholds
+the ranking. For a separately cleared 30 kWh request, 1,209 seconds
+still precedes 1,260. Mitte remains eligible. The outage fixture uses
+only `sim:one`, so losing `sim:two` leaves that observation intact.
+
+- A withdrawal takes effect at its stated second. Loss of the reference
+  or primary permission withholds every row. Without the second supplier,
+  the issue must be at least as recent as the withdrawal and carry a
+  matching `one-only` clearance. Conflicting clearances suspend that issue.
+  Receipt time controls visibility. A later issue needs its own clearance.
+- The [check](check-source-clearance.js) compares 320 modeled decisions
+  with the earlier fastest-leg calculations and independent charging-time
+  adjustments. Pass a trusted local Woladen `analysis/de_twin` directory
+  as its only argument to check 16 projections and 16 missing-permission
+  controls directly against W3. The reference run used `6c56a93325`.
+- All clearances are invented assertions. Nothing authenticates them.
+  Only the four synthetic scenarios and two energy requests are covered.
+  This exercise makes no claim about actual provider rights, availability,
+  road access or changes after departure.
