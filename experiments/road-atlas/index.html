@@ -62,7 +62,7 @@ button:disabled{opacity:.4;cursor:default}
 #chargeLayer summary{color:#e2bbff}
 #chargeLayer details{margin-top:10px}
 #chargeKey{color:#e2bbff}
-#junctionLink,#regionLink{display:inline-block;color:#99e9d8;font-size:14px;margin-top:8px}
+#junctionLink,#regionLink,#journeyLink{display:inline-block;color:#99e9d8;font-size:14px;margin-top:8px}
 </style>
 <main><aside><header>YOUSPEED &nbsp;/&nbsp; STRASSENATLAS</header>
 <h1>Karlsruhe</h1>
@@ -74,6 +74,7 @@ button:disabled{opacity:.4;cursor:default}
 <label for="hour">Ortszeit <output id="clock"></output></label><input id="hour" type="range" min="0" max="23" value="12">
 <nav><label for="minute">Min.</label><select id="minute" aria-label="Minute"></select><label><input type="checkbox" id="weekday" checked> Mo–Fr</label><label><input type="checkbox" id="wet"> Nässe</label></nav>
 <hr><small>Reine Modellfahrzeit</small><div aria-live="polite"><div id="result"></div><div id="impact"></div><div id="ref"></div></div>
+<a id="journeyLink" href="journey.html">Fahrzeit mit Wetter- und Zeitwechsel →</a><br>
 <a id="junctionLink" href="junctions.html">Vier Kreuzungen im Vergleich →</a>
 <section id="chargeLayer">
 <label for="charging"><input type="checkbox" id="charging">Ladestandorte vergleichen</label>

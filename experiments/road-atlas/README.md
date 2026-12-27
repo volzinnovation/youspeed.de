@@ -119,3 +119,36 @@ Freiburg has 25 permitted directions with supported time conditions. Of these, 2
 In this directory run `python3 -B extract-regions.py /path/to/source.sqlite /path/to/speeds_v3.sqlite --check` with the BW and Swiss paths documented above. This also regenerates Karlsruhe in memory and checks it byte for byte. Omit `--check` only to recreate the two new files. Together they occupy 150,465 bytes.
 
 Run `node check-regions.js` for 27,860 permitted-direction evaluations, 160 route comparisons against a separate FIFO solver with a literal time evaluator, schema rejection, geometry bounds and Swiss inventory checks. A synthetic one-direction case exercises a rejected conditional. With existing Playwright and local Chrome, `node check-regions-browser.cjs` checks both maps, a section click, all four journeys, time boundaries, zoom, switching between regions and five Swiss filters at widths 320, 390 and 1280. Set `PW_PATH` to an existing Playwright module if needed. An optional output filename saves the desktop preview.
+
+## A5 · When conditions change during a journey
+
+Open [Fahrzeit mit Wetter- und Zeitwechsel](journey.html) directly or from the Karlsruhe atlas. At the default 21:59:52 departure, step back from **02b** to **02a**. The first 56.51 m of section 4578 take place before 22:00 at 50 km/h. Only the remaining 57.89 m use the model’s 30 km/h night value. Selecting one of the three runs changes the stage list. Each row highlights its share of the directed section in white and shows its distance, speed, entry and exit times, source rule and activation state.
+
+The page compares three calculations for identical endpoints and departure. **Startweg · Startwerte** selects a path with conditions frozen at departure, matching the original atlas's fixed-minute model. **Startweg · laufende Uhr** replays exactly those sections with the clock advancing. **Neu berechnet · laufende Uhr** solves the path again from departure with the modeled changes known in advance. Comparing the second and third isolates the benefit of changing the path. On Moltkestraße at nightfall the replay costs 21.73 s more than the frozen estimate. Recomputing saves 11.78 s relative to that replay. It still takes 9.95 s longer than the frozen estimate.
+
+### Six selected examples
+
+The graph, zero-based indices, © OpenStreetMap contributors attribution and September 13, 2026 Baden-Württemberg snapshot are those of [karlsruhe.js](karlsruhe.js) documented above. Monday, the departure times and the weather changes are illustrative inputs. Each preset restores its own settings. The three columns give modeled seconds rounded independently.
+
+| Example | Nodes | Departure | Assumption | Frozen | Replay | Recomputed |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| Moltkestraße, start of night window | 5026 → 6256 | 21:59:52 | Dry | 63.64 | 85.37 | 73.59 |
+| Moltkestraße, end of night window | 5026 → 6256 | 05:59:52 | Dry | 78.92 | 71.07 | 66.84 |
+| Kanalweg | 3128 → 7791 | 06:59:56 | Dry | 11.39 | 16.32 | 16.32 |
+| B 36 | 6487 → 7604 | 12:00:00 | Wet after 8 s | 18.02 | 20.03 | 20.03 |
+| Ramp without numeric base | 1839 → 3147 | 12:00:00 | Wet after 8 s | 34.48 | 23.89 | 23.89 |
+| Ramp with unresolved weight clause | 1019 → 394 | 12:00:00 | Dry | 9.73 | 9.73 | 9.73 |
+
+Try Saturday on Kanalweg. All three times become 11.39 s. Weekday conditions are inactive, and the directional clause on section 8536 only applies in reverse. On the B 36, select a continuously wet road to get 21.63 s. The first ramp illustrates a misleading apparent gain. The assumed dry value of 30 km/h is lower than the explicit wet value of 50 km/h. On the second ramp the weight condition stays unknown. Equal times there do not establish that the clause is inactive.
+
+**Nur vollständige Werte** removes every direction with missing numeric base or unresolved clause throughout the journey, including periods with a usable conditional speed. Neither ramp then has a path in the clipped graph. The filter keeps connectivity independent of time. This is intentionally more conservative than checking the active value alone at departure.
+
+### Timing model and independent checks
+
+[The solver](journey.js) uses the existing graph inspector for directional permissions, rule parsing and fallback values. Speed is a function of local model time. A time window includes its start and excludes its end. At each relevant boundary the solver accounts for distance already traveled at the previous speed and continues with the remaining distance. It advances the weekday across midnight, using 24-hour days without holidays or daylight-saving changes. The optional weather transition applies everywhere eight seconds after departure. Only explicit wet clauses react. Unsupported clauses retain an unknown state with the same numeric fallback as the original atlas unless excluded. The optional transition, equal-time boundaries and one-nanosecond numerical tolerance are implemented entirely within this viewer.
+
+A queue revisits improved node arrivals. Every included arc has positive speed at every time. Two travelers on the same arc experience the same future speeds, so the earlier entrant has a nonnegative distance lead and cannot arrive later. The earliest label per node suffices in this model. Earlier labels could fail with different assumptions about turn restrictions, time-varying access or speeds fixed only at each arc's entrance. Ties need not select a unique path. The restricted geography, inferred junctions, omission of traffic, immediate speed changes and other atlas limitations still apply. The experiment is unsuitable for navigation. It leaves the original atlas, fixed-minute trace, native apps and shared policy unchanged.
+
+Run `node check-journey.js` here. An independent reference reads the literal tags, integrates distance in one-second bins with fractional endpoints and exhausts simple paths on small synthetic graphs. All supported changes in the tests occur on whole seconds. A separate minimum-label search checks the six pairs on the full graph. The 1,096 small-graph checks and 264 Karlsruhe checks include fixed and advancing clocks. The test verifies the replay and its stage times separately, including simultaneous events, direction asymmetry, weekday rollover, overnight windows, unreachable targets and arrival exactly at a boundary. Run `node check.js`, `node check-charging.js`, `node check-junctions.js` and `node check-regions.js` for the preceding work.
+
+With existing Chrome and Playwright, `node check-journey-browser.cjs` opens local files offline at widths 320, 390, 820 and 1280 and checks every preset, all three runs, stage controls, day and time changes, four weather settings and missing paths. Set `PW_PATH` to an existing Playwright module if needed. An optional output filename saves the desktop view.
