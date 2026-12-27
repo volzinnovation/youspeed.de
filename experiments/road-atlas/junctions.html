@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kreuzungen im Vergleich · Straßenatlas Karlsruhe</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--base:#ffc776;--new:#79ebd3;--dim:#b3c7cf;--line:#364c58}
+body{margin:0;background:#0c1a21;color:#edf5f5;font:15px/1.5 system-ui,sans-serif}
+main{max-width:1440px;margin:auto;padding:20px clamp(14px,3vw,48px)}
+header,.options,.legend,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+a{color:var(--new);text-underline-offset:4px}header{font-weight:600;letter-spacing:.08em;font-size:13px}
+header span,footer,small{color:var(--dim)}h1{font-size:clamp(28px,3vw,42px);line-height:1.16;letter-spacing:-.04em;margin:16px 0}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+button{color:inherit;background:#132832;border:1px solid var(--line);border-radius:5px;padding:10px 12px;font:inherit;cursor:pointer;text-align:left}
+button[aria-pressed=true]{color:var(--new);border-color:var(--new);background:#143534}
+button:focus-visible,button:hover{outline:2px solid white;outline-offset:2px}
+nav span{font-size:12px;margin-right:8px;opacity:.8}
+article{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(330px,1fr);gap:clamp(20px,3vw,46px);margin-top:22px}
+figure{margin:0;min-width:0}
+#frame{height:clamp(410px,58vh,680px);position:relative;background:#10232d;border-radius:6px;overflow:hidden}
+canvas{width:100%;height:100%;display:block}
+#zoom{position:absolute;top:10px;right:10px;background:#0c1a21eb;font-size:13px;padding:7px 10px}
+.legend{justify-content:flex-start;font-size:13px;margin:10px 0}
+i{display:inline-block;width:20px;height:4px;margin-right:6px;vertical-align:middle;background:currentColor}
+.ring{width:12px;height:12px;border:2px solid white;border-radius:50%;background:none}
+section{min-width:0}
+h2{font-size:24px;line-height:1.23;letter-spacing:-.025em;margin:0 0 8px;overflow-wrap:anywhere}
+p{margin:8px 0 12px}
+#change{color:var(--dim)}
+.options{border-bottom:1px solid var(--line);border-top:1px solid var(--line);padding:11px 0;gap:10px;font-size:14px;justify-content:flex-start}
+label{cursor:pointer}input{accent-color:var(--new);vertical-align:-2px;margin:0 6px 0 0}
+.times{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:13px}
+.times div{display:grid;font-size:14px;font-weight:600}
+b{font-size:clamp(21px,2.1vw,30px);letter-spacing:-.035em;font-weight:650;font-variant-numeric:tabular-nums}
+small{font-size:13px;font-weight:400}.old{color:var(--base)}.new{color:var(--new)}
+#effect{font-weight:650;margin-top:12px}
+#why{font-size:14px;line-height:1.55;border-left:3px solid var(--new);padding-left:12px}
+details{border-top:1px solid var(--line);padding-top:10px;font-size:13px;color:var(--dim);overflow-wrap:anywhere}
+summary{cursor:pointer;color:#edf5f5}footer{margin-top:15px;padding-top:12px;border-top:1px solid var(--line);font-size:12px}
+@media(max-width:850px){article{grid-template-columns:1fr;gap:12px}#frame{height:42vh;min-height:240px}nav{grid-template-columns:1fr 1fr}nav button{padding:9px 7px;font-size:14px}.legend{gap:9px;font-size:12px}h2{font-size:22px}header{font-size:11px;gap:6px}}
+@media(max-width:380px){nav span{display:none}.legend i{width:10px;margin-right:3px}.legend{font-size:11px}}
+</style>
+<main>
+<header><a href="index.html">← Straßenatlas Karlsruhe</a><span>Simulation · Keine Navigation</span></header>
+<h1>Wo darf das Modell abbiegen?</h1>
+<nav aria-label="Fall wählen">
+<button><span>01</span>Über dem Tunnel</button>
+<button><span>02</span>Tunnelportal</button>
+<button><span>03</span>Einmündung</button>
+<button><span>04</span>Unklare Abbiegung</button>
+</nav>
+<article>
+<figure>
+<div id="frame">
+<canvas id="map" aria-label="Streckenvergleich von A nach B"></canvas>
+<button id="zoom">Knoten vergrößern</button>
+</div>
+<figcaption class="legend"><span class="old"><i></i>Atlas</span><span class="new"><i></i>Gedankenversuch</span><span><i class="ring"></i>Prüfstelle</span></figcaption>
+</figure>
+<section>
+<h2 id="title"></h2>
+<p id="change"></p>
+<div class="options">
+<label><input type="checkbox" id="reverse">Rückfahrt</label>
+<label><input type="checkbox" id="noReturn">Ohne sofortiges Wenden</label>
+</div>
+<div aria-live="polite">
+<div class="times">
+<div class="old">Atlas<b id="before"></b><small id="oldLength"></small></div>
+<div class="new">Gedankenversuch<b id="after"></b><small id="newLength"></small></div>
+</div>
+<p id="effect"></p>
+<p id="why"></p>
+</div>
+<details id="details"><summary>Quellen und Modellgrenzen</summary>
+<p id="evidence"></p>
+<p>Der Endpunktindex verknüpft gleiche Koordinaten an Wegenden. Ein OSM-Knoten zeigt eine gemeinsame Stelle. Ob ein bestimmtes Abbiegemanöver erlaubt ist, bleibt hier offen.</p>
+<p>„Ohne sofortiges Wenden“ schließt in beiden Rechnungen die unmittelbare Rückfahrt auf demselben Abschnitt aus. Andere Schleifen bleiben möglich. Der Versuch ändert nur die markierte Verbindung. Ampeln, Abbiegezeiten und vollständige Zugangsregeln fehlen.</p></details>
+</section>
+</article>
+<footer><span>© OpenStreetMap-Mitwirkende · ODbL 1.0 · Stand 13.09.2026</span><span>Karlsruhe · Werktag Mo–Fr · 12 Uhr · trocken</span></footer>
+</main>
+<script src="karlsruhe.js"></script>
+<script src="graph.js"></script>
+<script src="junction-data.js"></script>
+<script src="junction.js"></script>
+<script>
+'use strict'
+const $=id=>document.getElementById(id)
+const study=makeJunctionStudy(region, makeGraph)
+const examples=[
+  ['Karoline-Luise-Tunnel × Lammstraße',
+   'Was passiert, wenn zwei Linien allein durch ihre Kreuzung auf der Karte verbunden werden?',
+   'Die erste Straße verläuft im Tunnel. Die beiden Wege haben keinen gemeinsamen Stützpunkt. Nur im Versuch entsteht am Schnittpunkt ein künstlicher Übergang.'],
+  ['Litzenhardtstraße',
+   'Wir trennen die Einfahrt in den Tunnel allein wegen des wechselnden Tunnelmerkmals.',
+   'Am Portal treffen sich beide Wegenden am selben OSM-Knoten. Die Quelldaten bestätigen hier eine eindeutige Fortsetzung. Eine pauschale Trennung zerschneidet den Verlauf.'],
+  ['Klosestraße → Gutschstraße',
+   'Wir lassen diesen Übergang aus, weil der Endpunktindex ihn nicht führt.',
+   'Die Klosestraße mündet mitten in den anderen Weg. Beide teilen einen OSM-Knoten. Der Index erfasst nur Verbindungen zwischen zwei Wegenden.'],
+  ['Siegfried-Kühn-Straße → Steinhäuserstraße',
+   'Ein Hinweis auf Einschränkungen lässt die genaue Abbiegerichtung offen. Wir sperren probeweise nur diesen einen Übergang.',
+   'Die Wege sind verknüpft. Beide tragen einen Hinweis auf eine Beschränkung, auch der Knoten ist markiert. Daraus folgt kein konkretes Abbiegeverbot.']
+]
+let selected=0, focus=false, view
+const fmt=(n,d=2)=>n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d})
+const tabs=[...document.querySelectorAll('nav button')]
+tabs.forEach((b,i)=>b.onclick=()=>{selected=i;focus=false;render()})
+$('reverse').onchange=$('noReturn').onchange=render
+$('zoom').onclick=()=>{focus=!focus;draw()}
+function render(){
+  const item=junctionData.cases[selected]
+  const reverse=$('reverse').checked, noReturn=$('noReturn').checked
+  view=study.compare(item,reverse,noReturn)
+  tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===selected)))
+  const [title,change,reason]=examples[selected]
+  $('title').textContent=title
+  $('change').textContent=change
+  for (const [k,length] of [['before','oldLength'],['after','newLength']]){
+    const r=view[k]
+    $(k).textContent=r ? fmt(r.seconds)+' s' : 'Kein Weg'
+    $(length).textContent=r ? fmt(r.meters,1)+' m' : 'im Ausschnitt'
+  }
+  const {before,after}=view
+  const difference=after && after.seconds-before.seconds
+  $('effect').textContent=!after ? 'Das Ziel ist im Modell nicht mehr erreichbar.' :
+    Math.abs(difference)<1e-7 ? 'Die Modellzeit bleibt gleich.' :
+    fmt(Math.abs(difference))+' s '+(difference>0?'länger':'kürzer')+' im Versuch'
+  const reversal=after?.reversals[0]
+  let observation=''
+  if (reverse) observation=' Die Rückfahrt vertauscht Start und Ziel. Der Eingriff bleibt an derselben Stelle und in derselben Richtung.'
+  else if (reversal) observation=' Das Modell fährt '+fmt(region.edges[reversal.edge][8],1)+' m weiter und sofort zurück. Probiere den Vergleich ohne sofortiges Wenden.'
+  else if (noReturn && selected===3) observation=' Ohne direkte Kehrtwende fährt das Modell einen Bogen durch die Nebenstraßen.'
+  $('why').textContent=reason+observation
+  const node=item.sourceNode ? 'OSM-Knoten '+item.sourceNode : 'Kein gemeinsamer OSM-Knoten'
+  const link=item.linkKey ? 'Endpunktlink vorhanden' : 'kein Endpunktlink'
+  const next=item.successor==='stop' ? 'Keine eindeutige Fortsetzung bestätigt.' :
+    item.successor==='certified' ? 'Fortsetzung bestätigt.' : 'Zusätzlicher Knoten nur im Versuch.'
+  $('evidence').textContent='OSM-Wege '+item.ways.join(' und ')+'. '+node+', '+link+'. '+next
+  draw()
+}
+const canvas=$('map'), ctx=canvas.getContext('2d')
+const roads=region.edges.map(e=>study.geometry(region,e))
+function draw(){
+  const w=canvas.clientWidth,h=canvas.clientHeight,ratio=Math.min(2,devicePixelRatio||1)
+  canvas.width=w*ratio;canvas.height=h*ratio
+  ctx.scale(ratio,ratio)
+  const {before,after,point,from,to}=view
+  const all=[...before.paths,...(after?.paths||[]),[point]].flat()
+  const x=all.map(p=>p[0]),y=all.map(p=>p[1])
+  const bounds=a=>[Math.min(...a),Math.max(...a)]
+  const [l,r]=bounds(x),[top,bottom]=bounds(y)
+  const scale=focus ? Math.min(w,h)/[75,100,150,22][selected] :
+    Math.min((w-74)/Math.max(r-l,25),(h-106)/Math.max(bottom-top,25))
+  const center=focus ? point : [(l+r)/2,(top+bottom)/2]
+  const pos=([x,y])=>[w/2+(x-center[0])*scale,h/2+12+(y-center[1])*scale]
+  function stroke(paths,color,width){
+    ctx.beginPath()
+    for (const path of paths){
+      ctx.moveTo(...pos(path[0]))
+      for(let i=1;i<path.length;i++)ctx.lineTo(...pos(path[i]))
+    }
+    ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke()
+  }
+  ctx.lineJoin=ctx.lineCap='round'
+  stroke(roads,'#364f5c',2)
+  stroke(junctionData.cases[selected].sections.map(i=>roads[i]),'#8099a6',4)
+  stroke(before.paths,'#ffc776',8)
+  if (after) stroke(after.paths,'#79ebd3',4)
+  const [px,py]=pos(point)
+  ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(px,py,10,0,Math.PI*2);ctx.stroke()
+  ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.textBaseline='middle'
+  for (const [label,id] of [['A',from],['B',to]]){
+    const [x,y]=pos(region.nodes[id])
+    if (x<14||y<14||x>w-14||y>h-14) continue
+    const overlap=Math.hypot(x-px,y-py)<28
+    const tx=overlap ? x+(label==='A'?-30:30) : x
+    if(overlap){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(tx,y);ctx.stroke()}
+    ctx.fillStyle='#edf5f5';ctx.beginPath();ctx.arc(tx,y,12,0,Math.PI*2);ctx.fill()
+    ctx.fillStyle='#10232d';ctx.fillText(label,tx,y)
+  }
+  const meters=[500,200,100,50,20,10,5,2,1].find(m=>m*scale<w*.23)||1
+  ctx.fillStyle='#e2edef';ctx.textAlign='left';ctx.fillRect(15,h-15,meters*scale,2)
+  ctx.fillText(meters+' m',15,h-27)
+  $('zoom').textContent=focus?'Ganze Strecke':'Prüfstelle vergrößern'
+  canvas.setAttribute('aria-label',examples[selected][0]+'. '+$('effect').textContent)
+}
+render()
+new ResizeObserver(draw).observe(canvas)
+</script>
+</html>

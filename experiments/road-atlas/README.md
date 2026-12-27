@@ -62,3 +62,30 @@ The maximum positive rating per record uses provider-reported point ratings. Reg
 Station positions and power evidence come from Bundesnetzagentur and Mobilithek publications by Eco-Movement, EnBW AG, Hamburger Energienetze GmbH, LichtBlick eMobility GmbH, vaylens GmbH and Wirelane GmbH. [The projection](charging-sites.js) retains the source keys, publication titles, publishers and URLs for these seven sources. Keep the original open snapshot's attribution and license records for any later distribution review.
 
 Run `node check-charging.js` alongside `node check.js` offline. The charging checks include geometry boundaries and ties, direction-dependent conditions, disconnections, filters, closures and speed caps. A separate FIFO implementation checks 32 all-node distance arrays against the heap search using the same speed inspector. To verify the projection byte for byte, run `python3 -B extract-charging.py /path/to/open_static.sqlite3 --check`. Omit `--check` only to regenerate the projection.
+
+## A3 · Four junctions where assumptions change the answer
+
+Open [Vier Kreuzungen im Vergleich](junctions.html) from the atlas. Select **Unklare Abbiegung**, then toggle **Ohne sofortiges Wenden**. The first experiment removes a single turn. The model still gets around it by traveling 2.2 m along an adjoining section and immediately reversing. Removing those reversals increases the modeled difference from 0.53 to 18.62 seconds. This is a sensitivity test. The actual legality of this turn is unresolved.
+
+The four selected examples use the same dated Karlsruhe roads, dry weekday noon and the original speed solver. Each row changes one connection. Values in seconds round independently. The final column repeats the edit with immediate reversals disabled on both sides of the comparison. Baseline times happen to stay unchanged for these four pairs.
+
+| Case and zero-based atlas sections | Evidence from the snapshot | Hypothetical edit | Atlas → edited | Edited without immediate reversals |
+| --- | --- | --- | ---: | ---: |
+| Karoline-Luise-Tunnel × Lammstraße, 8739 / 6025 | Tunnel tag on the first way, interior crossing in projection, no common source vertex or endpoint link | Insert a shared node at the crossing | 194.03 → 26.81 | 26.81 |
+| Litzenhardtstraße, 9395 / 724 | Shared node 24938195 at both endpoints, explicit link and certified continuation into a tunnel | Disconnect this forward transition on a change of tunnel tag | 8.39 → 233.68 | 233.68 |
+| Klosestraße → Gutschstraße, 302 / 1 | Shared node 14581144 inside the second way, absent from the endpoint index | Suppress the selected turn for lack of an endpoint link | 25.75 → 38.59 | Unreachable |
+| Siegfried-Kühn-Straße → Steinhäuserstraße, 103 / 6223 | Shared node 1697635723, explicit link, node and both ways flagged for review | Suppress this single unresolved turn | 14.36 → 14.89 | 32.98 |
+
+The first case deliberately creates a spurious shortcut across apparent grades. The unmodified atlas does not insert it. No elevation survey was used. The portal shows why a change of tunnel tag alone is also a poor reason to remove a transition. At the Klosestraße junction the model travels 53.5 m along Gutschstraße and the same distance back. “Unreachable” applies only to the clipped graph under those assumptions. **Rückfahrt** reverses the endpoints and retains the edit. In all four examples each return time matches its unedited return time, with or without immediate reversals.
+
+### What the data establish
+
+[The extractor](extract-junctions.py) verifies the same SQLite hash as the road extract and records the graph and source PBF hashes in [junction-data.js](junction-data.js). It checks the incoming endpoint, shared geometry and source node IDs where applicable. These are selected counterexamples, with no estimate of their frequency in the whole network.
+
+- The source builder in `scripts/map/build_spatialite_v3.py` creates `way_links` by matching **endpoint coordinates**. A missing row can occur at an internal junction. An explicit link alone supplies no pairwise turn permission.
+- The builder in `scripts/map/build_upcoming_path.py` uses source OSM node IDs, incidence capped at three and conservative access and restriction flags. A certified successor identifies an unbranched continuation under that algorithm. A stop withholds that proof. A flagged node may indicate access tags or a restriction relation. A flagged way can participate in a restriction elsewhere. The tables here do not resolve the precise maneuver.
+- [The experiment](junction.js) splits crossing sections in proportion to lengths along their projected polylines, conserving recorded length and directions. For turn tests it uses a separate arrival state per directed section. This preserves other approaches and permits a slower arrival if it unlocks a better onward route. Optional suppression of immediate reversals excludes consecutive traversals of the same section. Longer loops remain possible. No app, shared policy, baseline road data or charging calculation changes.
+
+### Offline verification
+
+Run `python3 -B extract-junctions.py /path/to/source.sqlite --check` with the original open snapshot documented above. Omit `--check` only to regenerate the four evidence records. Run `node check-junctions.js`, `node check.js` and `node check-charging.js` here. A FIFO solver independently keeps the last section at each node, shares the speed inspector and checks 32 route outcomes including unreachable cases. Synthetic fixtures cover a one-way crossing, touching and multiply intersecting lines, and a slower arrival needed for a permitted exit. With an existing Playwright installation and local Chrome, `node check-junctions-browser.cjs` exercises the offline page at widths 320, 390 and 1280. Set `PW_PATH` to an existing Playwright module if needed. An optional output filename saves the desktop view.
