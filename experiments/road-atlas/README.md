@@ -1004,3 +1004,61 @@ reads the printed numbers, rounds forward, searches possible commitments
 for six million exact pairs and groups the outcomes by each of 12,000
 single observations. The exercise applies only to these synthetic cases.
 It changes no routes, reports or device behavior.
+
+### Which clock makes one inspection useful?
+
+Use the [German instructor follow-up](fork-gauge.js) after the six votes.
+It reveals the first two solutions. The delivery delay and the old printout
+stay fixed. Only a **second** reading of one stamp has measurement error.
+The question is whether a common rule exists for the two possible runs.
+
+```sh
+node fork-gauge.js
+node fork-gauge.js --json
+node fork-gauge.js --pruefen B vor 1000 999 0 603419999
+node fork-gauge.js --pruefen B offen 1 0 0 603419499
+node check-fork-gauge.js
+```
+
+The inspection takes B or U, the stage (`vor` before the delay, `nach`
+after it, `offen` if lost), step, phase, maximum error J and displayed
+value. All quantities are integer microseconds. Add any error from −J
+through J, then round to the nearest grid label, ties to the later one.
+Labels are phase plus an integer multiple of the step. The exercise
+accepts steps 1–1,000, phases 0 through step minus one and J from 0
+through 1,000. The decision timer keeps its original exact clock.
+
+**Minimum information.** At 501 µs no inspection is necessary. At
+502 µs even the earliest U receipt misses the decision. Both checkpoint
+limits still hold. Only the last possible B stamp, L = 603419499 µs,
+fails. Distinguishing L from L−1 therefore needs at least two outcomes.
+A single threshold bit suffices. Inspecting U cannot help. Losing the
+clock label also matters. An exact display of L can mean L before the
+delay (failure) or L−502 before the delay (success).
+
+For step q and phase p, a rounding boundary falls exactly at L when
+`L + floor(q/2) − p` is divisible by q. For a clock after the delay
+use L+502 instead. Among unshifted steps through 1 ms, the coarsest
+working steps are 553 µs before and 193 µs after. Even 10 µs fails
+before the delay. Of the original decimal steps only 1 µs works.
+With selectable phase a full millisecond works. One millisecond is
+the search cap. Wider grids can also put a boundary at L.
+
+**How much error?** Count true B stamps whose every admissible reading
+settles the question. With J ≥ 1 the late stamp can give the same
+unrounded reading L−J as any earlier stamp from L−2J through L−1 in
+the printed interval. No measurement of this value alone can guarantee
+a decision for those stamps. At most `max(0, 999 − 2J)` stamps remain.
+Set the boundary at L−J to attain that bound. Every earlier stamp below
+L−2J produces a reading strictly below the boundary even in the worst
+case. The late stamp cannot do so. At J = 1 keeping the old phase 999
+guarantees zero decisions. Moving to phase 998 guarantees 997.
+
+For an already observed 603419000 µs on a 1 µs grid, J = 498 still
+excludes L. Starting with that true stamp, a reading can itself be
+J higher, so only J ≤ 249 guarantees a decision for every reading.
+The [independent check](check-fork-gauge.js) rounds forward from the
+handout, tests 4,000 grids, enumerates every error for the illustrated
+instruments and checks the bound at all 1,001 supported error radii.
+These counts carry no probability model. This private synthetic exercise
+measures no device, changes no path and supplies no driving guidance.
