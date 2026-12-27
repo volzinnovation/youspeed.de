@@ -523,3 +523,54 @@ the original open-road boundary of 564 returns. At West under closure
 the new search also retains a slower outbound path with 4.03408 kWh
 remaining. These margins are invented arithmetic tests. They cannot
 establish real battery range, access or navigation safety.
+
+### Can the comparison still stand at the moment of departure?
+
+```sh
+node commitment.js
+node commitment.js --stdin < commitment.json
+node check-commitment.js
+```
+
+[The offline replay](commitment.js) joins the A4 reserve search to the
+paired A5 reports. Each query is a new decision before departure. The
+[example](commitment.json) starts at 4.430120 kWh and keeps 4 kWh in
+reserve. At second 541 the closure report is still missing. At 542 it
+arrives. The only qualifying approach to Ost reaches the invented dock
+at exactly **899.715200 s** with exactly 4 kWh. At 543 that option expires
+and West alone cannot establish a ranking. A complete new issue at 544
+favors Mitte. Withdrawal of road evidence at 545 suspends the comparison
+even when another complete issue arrives at 546. Each surviving
+alternative reports its inbound road distance, dock charge and earliest
+and latest arrival seconds from the cutoff in `arrivalS`.
+
+- The existing issue and delivery rules apply. Clocks start at the frozen
+  W3 cutoff. `roadThroughS` includes the given decision second. The road
+  state at that second is held fixed for this hypothetical comparison.
+  `feedThroughUs` must cover dock entry and can shorten the 900 s limit.
+  `withdrawnAtS` records when withdrawal becomes visible, or null. It
+  blocks that channel at that second and thereafter, including simultaneous
+  arrivals. Earlier decisions remain in the synthetic history for review.
+- `initialMilliWh` is an integer from zero through 30,000,000. The 60 kWh
+  battery must have room for the full W3 addition of 30 kWh. Each approach
+  uses its own arrival charge. A single power band makes the dwell time
+  independent of approach distance for a given wait. Both wait endpoints
+  must agree on the approach. A search limit blocks the ranking.
+- At the inclusive dock boundary, adding the connector previously yielded
+  357.71520000000007 s and wrongly discarded the exact 357.715200 s tie.
+  The reserve comparison now allows four times machine epsilon scaled by
+  duration. A one-microsecond reduction still excludes the approach.
+
+[The independent check](check-commitment.js) bounds remaining distances
+backwards on the pinned Karlsruhe edges, then walks every directed path
+to Ost within 2,072.5 m. It uses integer decimetres and 70,000 ticks per
+second. Only two paths fit. The faster one needs 4.430500 kWh and reaches
+the dock in 335.368800 s. The shorter one needs 4.430120 kWh and takes
+357.715200 s. Across 180 combinations of departure, closure, energy and
+expiry, 57 retain Ost. Taking away one milliWh or one microsecond at the
+double boundary removes it. Tests also compare the previous three CLI
+outputs byte for byte.
+
+These margins are arithmetic probes on fixed data. The road snapshot
+cannot establish conditions en route. Neither the connectors, withdrawal
+times, energy use nor station conditions describe actual driving.

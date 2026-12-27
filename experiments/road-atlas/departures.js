@@ -31,7 +31,7 @@ function experiment(data){
   const validNode=n=>Number.isInteger(n)&&n>=0&&n<data.nodes.length
   const fail=(reason,status='abstain')=>({synthetic:true,status,reason})
 
-  function run(plan,dockBy){
+  function run(plan,dockBy,addedKWh=null){
     const {from,to,stop,start,day,wet,flip,closures,initialKWh,capacityKWh,
       targetKWh,reserveKWh,whPerKm,queueSeconds}=plan
     if(stop?.kind!=='synthetic-connector'||stop.evidence==='proximity_only')
@@ -43,9 +43,10 @@ function experiment(data){
        typeof wet!=='boolean'||(flip!==null&&(!Number.isInteger(flip)||flip<=0)))
       return fail('unknown-clock-or-weather')
     if(!Array.isArray(closures)||!closures.every(id=>ways.has(id)))return fail('unknown-closure')
-    if(![capacityKWh,initialKWh,reserveKWh,targetKWh,whPerKm].every(Number.isFinite)||
+    const upperTarget=addedKWh===null?targetKWh:initialKWh+addedKWh
+    if(![capacityKWh,initialKWh,reserveKWh,upperTarget,whPerKm].every(Number.isFinite)||
        capacityKWh<=0||whPerKm<=0||reserveKWh<0||reserveKWh>capacityKWh||
-       Math.min(initialKWh,targetKWh)<0||Math.max(initialKWh,targetKWh)>capacityKWh)
+       Math.min(initialKWh,upperTarget)<0||Math.max(initialKWh,upperTarget)>capacityKWh)
       return fail('unknown-battery')
     if(!Number.isFinite(queueSeconds)||queueSeconds<0)return fail('unknown-queue')
     const clock={day,start,wet,flip,closedWays:new Set(closures)}
@@ -60,19 +61,25 @@ function experiment(data){
     const energy=meters=>(meters+stop.eachWayMeters)*whPerKm/1e6
     const viable=incoming.filter(p=>initialKWh-energy(p.meters)>=reserveKWh-1e-9)
     if(!viable.length)return fail('reserve-before-charge','infeasible')
-    const timely=viable.filter(p=>dockBy===null||p.seconds+stop.eachWaySeconds<=dockBy)
+    // Adding the connector can place an exact decimal tie one binary
+    // rounding step beyond the inclusive limit. Allow only arithmetic noise.
+    const timely=viable.filter(p=>{
+      const dock=p.seconds+stop.eachWaySeconds
+      return dockBy===null||dock<=dockBy||dock-dockBy<=4*Number.EPSILON*dock
+    })
     if(!timely.length)return fail('stale-at-dock')
-    const outcomes=timely.map(inbound=>through(plan,paths,energy,inbound))
+    const outcomes=timely.map(inbound=>through(plan,paths,energy,inbound,addedKWh))
     if(outcomes.some(row=>row.reason==='search-limit'))return fail('search-limit')
     const feasible=outcomes.filter(row=>row.status==='modeled')
     return feasible.sort((a,b)=>a.seconds-b.seconds)[0]??
       outcomes.find(row=>row.status==='abstain')??outcomes[0]
   }
 
-  function through(plan,paths,energy,inbound){
-    const {stop,to,start,initialKWh,reserveKWh,capacityKWh,targetKWh,queueSeconds,curve}=plan
+  function through(plan,paths,energy,inbound,addedKWh){
+    const {stop,to,start,initialKWh,reserveKWh,capacityKWh,queueSeconds,curve}=plan
     const remaining=initialKWh-energy(inbound.meters)
     const atDockKWh=Math.max(reserveKWh,remaining)
+    const targetKWh=addedKWh===null?plan.targetKWh:atDockKWh+addedKWh
     const charge=charging(capacityKWh,atDockKWh,targetKWh,stop.powerKW,curve)
     if(!charge)return fail('unknown-charging-curve-or-power')
     const wait=charge.addedKWh>0?queueSeconds:0
@@ -106,6 +113,16 @@ function experiment(data){
     return run(plan,dockBy)
   }
 
+  // A5 requests a fixed *addition*, so the target must follow each
+  // inbound path. A single power band makes dwell independent of distance.
+  function addEnergy(plan,dockBy,addedKWh){
+    if(!Number.isFinite(dockBy)||dockBy<0)return fail('unknown-dock-limit')
+    if(!Number.isFinite(addedKWh)||addedKWh<=0||
+       !Array.isArray(plan.curve)||plan.curve.length!==1||plan.curve[0]?.[0]!==1)
+      return fail('unsupported-addition')
+    return run(plan,dockBy,addedKWh)
+  }
+
   // Enumerate the chosen cases. No interpolation or probability assumptions.
   function sample(base,departures,cases){
     if(!Array.isArray(departures)||!departures.length||!Array.isArray(cases)||!cases.length)
@@ -117,7 +134,7 @@ function experiment(data){
         arrivalRange:arrivals.length===cases.length?[Math.min(...arrivals),Math.max(...arrivals)]:null}
     })
   }
-  return {simulate,sample,reserve}
+  return {simulate,sample,reserve,addEnergy}
 }
 
 function demonstration(data){

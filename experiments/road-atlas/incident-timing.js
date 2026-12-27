@@ -41,6 +41,20 @@ function latest(messages, source, age) {
     value:conflict ? null : first.value, conflictedAt:conflict?.received ?? null}
 }
 
+// Called only for a validated input and one of its scheduled queries.
+function evidenceAt(input,age) {
+  const expected = input.schedule.filter(t => t <= age).at(-1) ?? null
+  const feed = latest(input.messages,'feed',age)
+  const road = latest(input.messages,'road',age)
+  const frame = {age,expected,feed,road}
+  if (expected === null)
+    return {...frame, selected:null, reason:'before-first-issue'}
+  const waiting = ['feed','road'].filter(k => frame[k]?.issued !== expected)
+  if ([feed,road].some(row => row && row.conflictedAt !== null))
+    return {...frame, selected:null, reason:'conflicting-evidence', waiting}
+  return waiting.length ? {...frame, selected:null, reason:'awaiting-evidence', waiting} : frame
+}
+
 function createTimingReplay() {
   const {roads,plan,way} = loadStudy()
   const crosses = run => [...run.inbound.sections,...run.outbound.sections]
@@ -59,32 +73,21 @@ function createTimingReplay() {
   return function replay(input) {
     validate(input)
     const history = input.queries.map(age => {
-      const expected = input.schedule.filter(t => t <= age).at(-1) ?? null
-      const feed = latest(input.messages,'feed',age)
-      const road = latest(input.messages,'road',age)
-      const frame = {age,expected,feed,road}
-      if (expected === null)
-        return {...frame, selected:null, reason:'before-first-issue'}
-      const waiting = ['feed','road'].filter(k => frame[k]?.issued !== expected)
-      if ([feed,road].some(row => row && row.conflictedAt !== null))
-        return {...frame, selected:null, reason:'conflicting-evidence', waiting}
-      if (waiting.length) {
-        const held = {...frame, selected:null, reason:'awaiting-evidence', waiting}
-        // Record only the error a carry-forward rule would make, never a fallback route.
-        if (feed && road) {
-          const stale = compare(age,feed,road)
-          held.discardedCarryForward = {wouldSelect:stale.selected, usesBridge:stale.usesBridge}
-        }
-        return held
+      const frame = evidenceAt(input,age)
+      const {feed,road} = frame
+      // Record only the error a carry-forward rule would make, never a fallback route.
+      if (frame.reason === 'awaiting-evidence' && feed && road) {
+        const stale = compare(age,feed,road)
+        frame.discardedCarryForward = {wouldSelect:stale.selected, usesBridge:stale.usesBridge}
       }
-      return {...frame, ...compare(age,feed,road)}
+      return frame.reason ? frame : {...frame, ...compare(age,feed,road)}
     })
     return {schema:input.schema, synthetic:true, asOf:bodies.holiday.as_of_exclusive,
       fictionalBridgeWay:way, history}
   }
 }
 
-module.exports = { createTimingReplay, validate }
+module.exports = { createTimingReplay, validate, evidenceAt }
 if (require.main === module) {
   const args = process.argv.slice(2)
   if (args.length && (args.length !== 1 || args[0] !== '--stdin')) throw RangeError('Expected --stdin')
