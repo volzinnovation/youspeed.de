@@ -1277,3 +1277,72 @@ command, the most tolerant one and both error limits. All clocks share
 the same time base. Additional travel time consumes no extra energy
 in this synthetic model. It measures no device and provides no driving
 guidance. The original dock inputs and earlier reports stay unchanged.
+
+## A5 · Can the desk issue one tick number before the reading arrives?
+
+The previous timer knows its phase. Suppose the Ost desk can see only a
+range of phases. The clock starts on arrival. The desk can issue a single
+tick number immediately or pay for a more precise reading while the
+timer keeps running. Tick 0 occurs at the true phase. A reading reports
+which of the requested phase ranges contains that phase.
+
+Run the German walkthrough and the independent comparison. The third
+command prints a decision card for a delayed reply.
+
+```sh
+node fork-release.js --bericht
+node check-fork-release.js
+node -e 'const dock=structuredClone(require("./fork-dock.json"))
+dock.histories.splice(1,1)
+console.log(JSON.stringify({dock,stepUs:60,firstUs:0,lastUs:59,errorUs:10,delayUs:20,readUs:101}))' | node fork-release.js --karte
+```
+
+With a 60 µs period every phase works individually. The 110–169 µs
+nominal window still rules out a single tick number. A reply within
+100 µs permits a single yes/no question. Is the phase below 50 µs?
+If yes, tick 2 lands at 120–169 µs. Otherwise tick 1 lands at 110–119 µs.
+At phase 50 the earliest firing of tick 1 is 100 µs. A 101 µs reply
+can miss it, and tick 2 already lies outside the window. The card
+withholds the entire promise. With a 30 µs period and no phase reading,
+tick 4 works throughout and allows 10 µs of extra symmetric error.
+
+Use `--stdin` instead of `--karte` for JSON. Supply the previous timer
+inputs, replacing `phaseUs` with an inclusive, nonwrapping `firstUs`
+through `lastUs` within one period. Add `readUs` from 0 to 60 million.
+All times are integer microseconds. The reply is exact and available
+by that time from arrival. A command can take effect at that same instant.
+No additional time for processing, drift or energy draw is modeled.
+
+- `issue` returns the single `command` valid for the full input range.
+- `read` withholds the command until the reading selects one row of
+  `afterRead`. A late or uncertain reading invalidates the table.
+  `maxReadUs` is the latest feasible duration **with replanning**.
+- `withhold` returns no command or conditional rows. `missingUs` gives
+  the first impossible phase, either immediately or after waiting.
+  A null `maxReadUs` means a reading is unnecessary or cannot help.
+- Each row gives the chosen zero-based tick, the nominal hold interval
+  and the maximum extra symmetric error for that band under the stated
+  timing bounds. An earlier tick wins a tie.
+
+**Why a saved table can expire early.** Keep the 60 µs period, remove
+timing and travel errors and allow just 0–29 and 90–149 µs of hold.
+With instant readback the two rows select ticks 0 and 1. Just 1 µs
+later, phase 0 can no longer use tick 0. Recomputing switches the first
+row to tick 2. That table lasts through 90 µs. At 91 µs even a new
+table fails at phase 30. The test replays these four decisions.
+
+For any tick the whole phase band must fit in one surviving hold window.
+Clip each window to ensure even the earliest firing follows the reply.
+From the first uncovered phase, the first usable tick in each window
+covers its longest possible prefix. Taking the longest across windows
+minimizes the number of contiguous answer ranges. Any shorter prefix
+can be extended and covered portions of later ranges dropped. The best
+margin on each resulting band occurs on a tick nearest the centre of
+the allowed shift interval. A binary search for the read deadline works
+because waiting only removes ticks.
+
+[The check](check-fork-release.js) directly scores original arrival times
+and uses dynamic programming over all possible tick numbers to minimize
+changes of command. It compares 3,840 bypass cases and checks the bridge
+across a million possible phases. This is a private synthetic exercise
+without navigation or device integration.
