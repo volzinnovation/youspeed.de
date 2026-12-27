@@ -653,3 +653,48 @@ only `sim:one`, so losing `sim:two` leaves that observation intact.
   Only the four synthetic scenarios and two energy requests are covered.
   This exercise makes no claim about actual provider rights, availability,
   road access or changes after departure.
+
+### Can an earlier road comparison travel with the source clearance?
+
+At second 524 the same synthetic holiday clearance for 21 kWh gives
+Mitte on the open road and Ost after a closure. With an outage at Mitte,
+**both** road states favor Ost. Reusing the open-road result would still
+cross the closed section and understate travel time by 22.3464 seconds.
+The [review](route-review.js) checks a saved calculation against a fresh
+one, including the losing alternatives and both onward paths per stop.
+
+```sh
+node route-review.js --prepare < route-review.json
+node check-route-review.js
+```
+
+Provide a JSON object with `request` and `reviewed` to
+`node route-review.js --verify` on standard input. Supply the current
+[request](route-review.json) independently and retain the full output
+from `--prepare` as `reviewed`. The two commands use the same local model.
+A changed decision context or result withholds all paths. A fresh review
+can explain a missed reserve, an expired dock limit or an overlap while
+source access remains valid. Verification never returns a stale explanation.
+If the trip is still eligible, prepare a new comparison. The equality check
+cannot authenticate a reviewer or establish the truth of either input.
+
+- Use one decision second in the source replay. The first receipt of
+  each report and clearance matters. Retransmissions and future messages
+  cannot rewrite the review. An expired road report, a withdrawn source
+  or a missing current issue leaves no route to carry forward.
+- The road horizon includes departure. The feed horizon must
+  include arrival at the invented dock. The charge, receipt clocks and
+  horizons are part of the review even when the winner stays the same.
+  The original 4 kWh reserve and 80 m fictional links still apply.
+- Only node pairs 2644–6256, 5026–6256 and 5026–2644 are modeled. Starting
+  at 5026 still requires both access legs for Ost. For 30 kWh from 5026
+  to 6256 the nominal gap between Mitte and Ost is 88.4472 seconds. With
+  65 seconds of uncertainty Mitte leads. With 129 seconds the road times
+  overlap and the result is withheld despite a ranked source comparison.
+- The [check](check-route-review.js) uses separate integer road scans at
+  70,000 ticks per second for 192 dry Sunday holiday comparisons. Of these,
+  114 have a distinct winner and 12 have overlapping road times. Separate
+  controls shorten the dock horizon by one microsecond or reduce charge by
+  one milliWh. Trips, conditions and permissions are hypothetical. The
+  pinned Karlsruhe road graph stays fixed after departure. This is an
+  offline consistency check only.

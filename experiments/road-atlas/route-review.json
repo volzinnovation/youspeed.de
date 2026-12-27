@@ -1,0 +1,29 @@
+{
+  "schema":"road-route-review/1",
+  "synthetic":true,
+  "from":2644,
+  "to":6256,
+  "initialMilliWh":18000000,
+  "feedThroughUs":900000000,
+  "roadThroughS":900,
+  "roadWithdrawnAtS":null,
+  "source":{
+    "schema":"road-source-clearance/1",
+    "synthetic":true,
+    "energyKWh":21,
+    "withdrawnAtS":{"sim:catalog":null,"sim:one":null,"sim:two":null},
+    "timing":{
+      "schema":"road-incident-timing/1",
+      "synthetic":true,
+      "schedule":[500],
+      "queries":[524],
+      "messages":[
+        {"issued":500,"received":501,"source":"feed","value":"holiday"},
+        {"issued":500,"received":502,"source":"road","value":"open"}
+      ]
+    },
+    "clearances":[
+      {"issued":500,"received":503,"basis":"both","case":"holiday","energyKWh":21}
+    ]
+  }
+}
