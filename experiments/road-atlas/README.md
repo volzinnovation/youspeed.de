@@ -751,3 +751,45 @@ continuous monitoring or assurance that the hypothetical prefix or pause
 is safe or permitted. The 80 m links, charging conditions and energy
 debits are invented. The boundary values describe simulation arithmetic
 only. This supplies no navigation guidance.
+
+### Can a late closure change the record of an earlier crossing?
+
+At second 700 the latest report says the fictional bridge is open.
+A delayed message received at that instant says it was closed from
+second 658 until the reopening at 659. Both observations are consistent.
+The [fixed Ost example](enroute-review.json) would occupy section 1989
+from **657.640800 s to 659.628000 s** including the effect of the earlier
+pause. One second of the 1.987200 s passage overlaps the reported closure.
+
+```sh
+node crossing-review.js
+node crossing-review.js --stdin < crossing-review.json
+node check-crossing-review.js
+```
+
+The [retrospective check](crossing-review.js) reconstructs the passage
+from the pinned roads and the previous comparison. The [additional
+reports](crossing-review.json) concern only the fictional bridge after
+the pause. Times are integer microseconds since the same cutoff.
+
+- `scheduleUs` lists all effective instants in strictly increasing order.
+  Each begins a new state that ends at the next instant. The initial open
+  state applies until the first change. The exercise assumes this schedule
+  is complete and known independently of message receipt.
+- A message takes effect at `issuedUs` and becomes visible at `receivedUs`.
+  An earlier closure ending exactly at entry and a new one starting at
+  exit both contribute zero. A missing or contradictory report touching
+  the passage withholds the duration. Each span shows the first visible
+  receipt time for each value in `firstReceiptUs`. Repeated observations
+  in a different order preserve these times.
+- Each instant in `queriesUs` gets its own history entry. No assessment
+  appears before exit. At exit the 658 s report is missing. At 700 s its
+  arrival fills the gap. The road evidence expires just after 900 s.
+
+The [independent check](check-crossing-review.js) reads directed section
+lengths and speeds, then tests 1,024 combinations of five spans, including
+the first and last microsecond. Of 32 complete and consistent histories,
+31 report some overlap. The remaining 992 lack evidence or contain a
+conflict. These counts describe the constructed cases only. The original
+route comparison stays unchanged. This check cannot prove the path was
+traveled, establish why a road closed or advise a driver.
