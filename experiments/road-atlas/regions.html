@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Freiburg und Basel · Straßenatlas</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--teal:#79ebd3;--orange:#ffc776;--pink:#ff9daf;--muted:#bad0d7;--line:#354d58}
+body{margin:0;color:#eaf3f7;background:#0c1a21;font:15px/1.48 system-ui,sans-serif}
+main{max-width:1460px;margin:auto;padding:20px clamp(14px,3vw,48px)}
+a{color:var(--teal);text-underline-offset:4px}
+header,footer,.controls,nav,figcaption,.title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+header,footer{font-size:13px;color:var(--muted)}
+h1{font-size:clamp(30px,3.8vw,48px);line-height:1.15;letter-spacing:-.04em;margin:0}
+.title{margin:18px 0}
+h2{font-size:21px;line-height:1.24;margin:0 0 8px;letter-spacing:-.02em}
+button,select{background:#152934;border:1px solid #53656e;border-radius:4px;color:inherit;padding:9px 10px;font:inherit;cursor:pointer}
+button[aria-pressed=true]{color:var(--teal);border-color:var(--teal);background:#143534}
+button:hover,select:hover,:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+nav{gap:7px}nav button{min-width:125px}
+input{accent-color:var(--teal);margin:0 6px 0 0;vertical-align:-2px}
+article{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(340px,1fr);gap:clamp(18px,3vw,44px)}
+figure,aside{margin:0;min-width:0}
+#frame{height:clamp(480px,66vh,760px);position:relative;background:#10232d;border-radius:6px;overflow:hidden}
+canvas{display:block;width:100%;height:100%;cursor:crosshair}
+#zoom{position:absolute;top:10px;right:10px;background:#0c1a21ee;font-size:13px}
+figcaption{justify-content:flex-start;font-size:13px;gap:14px;margin:9px 0}
+i{display:inline-block;width:16px;height:4px;vertical-align:middle;background:currentColor;margin-right:5px}
+p{margin:6px 0 12px}
+small,.hint,details{color:var(--muted);font-size:13px}
+label{cursor:pointer;font-size:14px}
+label[for]{display:block;margin:10px 0 5px}
+select{max-width:100%;width:100%;text-overflow:ellipsis}
+#hour{width:auto;margin-left:6px}
+.controls{margin:10px 0 12px;justify-content:flex-start}
+.readings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;font-size:14px;padding-top:12px;border-top:1px solid var(--line);font-weight:600}
+b,small{display:block}b{font-variant-numeric:tabular-nums;font-size:clamp(21px,2.1vw,30px);letter-spacing:-.03em}
+small{font-weight:400}.strict{color:var(--teal)}.fallback{color:var(--orange)}.unknown{color:var(--pink)}
+#change{font-weight:600;margin:10px 0 4px}#summary{font-size:14px;color:var(--muted)}
+#inspect,details,footer{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+#inspect label{margin-top:0;font-weight:600}#evidence{overflow-wrap:anywhere;font-size:14px}
+#raw{overflow-wrap:anywhere;font:13px/1.5 ui-monospace,monospace}
+#network{font-size:14px;line-height:1.7;color:var(--muted)}
+summary{cursor:pointer;color:#eaf3f7}details{overflow-wrap:anywhere}
+[hidden]{display:none!important}
+@media(max-width:860px){article{grid-template-columns:1fr}#frame{height:44vh;min-height:255px}.title{margin:12px 0}main{padding-top:13px}nav button{min-width:0;padding:7px 10px}figcaption{gap:8px;font-size:12px}header{font-size:12px;gap:6px}h2{font-size:19px}}
+</style>
+<main>
+<header><a href="index.html">← Straßenatlas Karlsruhe</a><span>Lokale Simulation · Keine Navigation</span></header>
+<div class="title">
+<h1 id="city">Freiburg</h1>
+<nav aria-label="Ausschnitt wählen"><button id="de" aria-pressed="true">Freiburg · DE</button><button id="ch" aria-pressed="false">Basel · CH</button></nav>
+</div>
+<article>
+<figure>
+<div id="frame"><canvas id="map" aria-label="Straßen im gewählten Ausschnitt"></canvas><button id="zoom">Gesamter Ausschnitt</button></div>
+<figcaption id="legend"></figcaption>
+<small>Eine Straße auf der Karte anklicken oder in der Liste auswählen.</small>
+</figure>
+<aside>
+<section id="routes">
+<h2>Wie wirken sich Datenlücken aus?</h2>
+<p class="hint">Wir vergleichen dieselbe Fahrt mit und ohne Ersatzwerte für unbekannte Bedingungen und fehlende Geschwindigkeiten.</p>
+<label for="pair">Modellfahrt</label><select id="pair"></select>
+<div class="controls"><label>Ortszeit<select id="hour"></select></label><label><input id="weekday" type="checkbox" checked>Mo–Fr</label></div>
+<div aria-live="polite">
+<div class="readings">
+<div class="fallback">Mit Ersatzwerten<b id="fallback"></b><small id="m1"></small></div>
+<div class="strict">Ohne Ersatzwerte<b id="strict"></b><small id="m2"></small></div>
+</div>
+<p id="change"></p><p id="summary"></p>
+</div>
+</section>
+<section id="inventory" hidden>
+<h2>Was steht im Kartenauszug?</h2>
+<p>Die Schweizer Tabelle enthält Straßenverläufe und einzelne Tempowerte. Fahrtrichtung und Bedingungen bleiben unbekannt. Für Basel berechnen wir keine Route.</p>
+<div class="readings">
+<div>OSM-Wege<b id="total"></b></div>
+<div class="unknown">Ohne Tempowert<b id="unknown"></b></div>
+</div>
+<label for="filter">Nach Kartenwert filtern</label>
+<select id="filter"><option value="all">Alle Wege</option><option value="unknown">Ohne Wert</option><option>20</option><option>30</option><option>50</option></select>
+<p id="breakdown" aria-live="polite"></p>
+</section>
+<section id="inspect">
+<label for="road">Kartenwert prüfen</label>
+<select id="road"></select>
+<div id="evidence" aria-live="polite"></div><p id="raw"></p>
+</section>
+<details><summary>Datenstand und Grenzen</summary>
+<p id="network"></p><p id="method"></p><p id="source"></p>
+</details>
+</aside>
+</article>
+<footer><span>© OpenStreetMap-Mitwirkende · ODbL 1.0 · openstreetmap.org/copyright</span><span id="date"></span></footer>
+</main>
+<script src="freiburg.js"></script>
+<script src="basel.js"></script>
+<script src="graph.js"></script>
+<script src="regions.js"></script>
+<script src="region-view.js"></script>
+</html>

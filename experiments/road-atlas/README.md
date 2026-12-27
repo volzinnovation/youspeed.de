@@ -89,3 +89,33 @@ The first case deliberately creates a spurious shortcut across apparent grades. 
 ### Offline verification
 
 Run `python3 -B extract-junctions.py /path/to/source.sqlite --check` with the original open snapshot documented above. Omit `--check` only to regenerate the four evidence records. Run `node check-junctions.js`, `node check.js` and `node check-charging.js` here. A FIFO solver independently keeps the last section at each node, shares the speed inspector and checks 32 route outcomes including unreachable cases. Synthetic fixtures cover a one-way crossing, touching and multiply intersecting lines, and a slower arrival needed for a permitted exit. With an existing Playwright installation and local Chrome, `node check-junctions-browser.cjs` exercises the offline page at widths 320, 390 and 1280. Set `PW_PATH` to an existing Playwright module if needed. An optional output filename saves the desktop view.
+
+## A4 · Freiburg routes and Basel road inventory
+
+Open [Freiburg und Basel](regions.html) directly or follow **Weitere Ausschnitte** in the Karlsruhe atlas. Try **Merzhauser Straße** at noon and select an orange section to inspect its evidence. On **Kronenstraße**, switch from 21:59 to 22:00. In **Basel**, choose **Ohne Wert** to isolate 30 ways with missing speed tags. Click a line on either map or choose one from the list. These are small, separately projected samples. Neither supports navigation.
+
+### Two distinct data contracts
+
+- [Freiburg](freiburg.js) uses the **September 13, 2026** Baden-Württemberg open road database already pinned above. The rectangle spans 7.832–7.853°E and 47.984–48.001°N. The same geometry and highway filter as Karlsruhe gives 948 ways, 890 graph nodes, 1,004 sections and 1,393 permitted directions. The adapter checks conditional tags against the road speed source table. No sign inventory is used.
+- [Basel](basel.js) uses the existing Swiss national OSM-derived V3 database at `mapdata/dist-v3/switzerland/speeds_v3.sqlite` in the original YouSpeed checkout, SHA-256 `44176ac7aee8620c1b1ef8197b28629386c02bb943ca9226dc9570a259614a9b`. Its metadata says `switzerland-latest.osm.pbf`. The source date is unknown. The rectangle spans 7.582–7.601°E and 47.549–47.559°N. Of 379 ways, 49 report 20, 144 report 30, 156 report 50 and 30 lack a value. The Swiss table provides no directional or conditional evidence. All 379 retain unknown direction and conditions. The adapter exposes no route calculation. A raw tag is insufficient evidence of an applicable limit.
+
+Both regional files preserve © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0, source fingerprints and projected bounds. Both source databases report schema version 1. The extractors separately check country, digest, vertex policy and presence of the direction table. The viewer uses distinct schema names, checks their source identity and keeps node indices local. Each projection stores the grid origin as integer longitude and latitude in ten-millionths of a degree, followed by the eastward and southward metre factors per unit. Both retain Karlsruhe’s whole-way selection rule and 0.1 m rounding. There is no cross-region routing, data join, charging layer or completion of missing Swiss values from German observations.
+
+### Consequences of unknown speed evidence
+
+Freiburg has 25 permitted directions with supported time conditions. Of these, 21 have a daily overnight clause and four have weekday intervals. A further **114 directions** have `30 @ (00:00-06:00,22:00-24:00)`. The existing parser cannot evaluate this two-interval expression. Its activity stays unknown at every test time. Another 51 directions lack numeric base speeds. The remaining 1,203 carry a mapped value without a condition.
+
+**Mit Ersatzwerten** uses the existing simulator's fallback for unresolved clauses and absent speeds. **Ohne Ersatzwerte** removes each direction that would need a fallback, keeping the other direction independently. Both calculations use the same endpoints, dry roads and fixed departure minute. Neither result proves real access or travel time. The table shows modeled seconds at weekday noon.
+
+| Example | Local nodes | With fallback | Without fallback | Observation |
+| --- | --- | ---: | ---: | --- |
+| Merzhauser Straße | 649 → 88 | 82.32 | 158.65 | Two of 32 original sections have unresolved conditions. |
+| Kronenstraße | 317 → 363 | 167.35 | 167.35 | At 22:00 the selected path changes and both times become 193.08 s. |
+| Eschholzstraße | 426 → 505 | 55.25 | Unreachable | Losing connections in the clipped graph leaves no path under this filter. |
+| Helligestraße | 105 → 788 | 18.03 | 48.86 | The first route uses one assumed value. Unchecking Mo–Fr changes the two times to 12.05 and 42.88 s. |
+
+### Replay
+
+In this directory run `python3 -B extract-regions.py /path/to/source.sqlite /path/to/speeds_v3.sqlite --check` with the BW and Swiss paths documented above. This also regenerates Karlsruhe in memory and checks it byte for byte. Omit `--check` only to recreate the two new files. Together they occupy 150,465 bytes.
+
+Run `node check-regions.js` for 27,860 permitted-direction evaluations, 160 route comparisons against a separate FIFO solver with a literal time evaluator, schema rejection, geometry bounds and Swiss inventory checks. A synthetic one-direction case exercises a rejected conditional. With existing Playwright and local Chrome, `node check-regions-browser.cjs` checks both maps, a section click, all four journeys, time boundaries, zoom, switching between regions and five Swiss filters at widths 320, 390 and 1280. Set `PW_PATH` to an existing Playwright module if needed. An optional output filename saves the desktop preview.

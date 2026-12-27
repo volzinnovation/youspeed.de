@@ -1,4 +1,4 @@
-"""Prepare a local Karlsruhe research extract. Inputs are never changed."""
+"""Prepare a local research extract. Karlsruhe is the default. Inputs are never changed."""
 import argparse
 import collections
 import hashlib
@@ -7,26 +7,34 @@ import math
 from pathlib import Path
 import sqlite3
 
+FILTER = """
+WHERE r.min_lon > ? AND r.max_lon < ? AND r.min_lat > ? AND r.max_lat < ?
+AND w.highway IN ('primary','secondary','tertiary','residential','unclassified',
+'living_street','primary_link','secondary_link','tertiary_link','trunk','trunk_link')
+ORDER BY w.way_id
+"""
+
 QUERY = """
 SELECT w.way_id, w.street_name, w.ref, w.highway, d.forward_allowed,
        d.backward_allowed, d.maxspeed_forward, d.maxspeed_backward,
        d.lane_tags_json, g.points_json
 FROM ways_rtree r JOIN ways w USING(way_id)
 JOIN traffic_sign_way_direction d USING(way_id) JOIN way_geom g USING(way_id)
-WHERE r.min_lon > 8.34 AND r.max_lon < 8.48 AND r.min_lat > 48.96 AND r.max_lat < 49.045
-AND w.highway IN ('primary','secondary','tertiary','residential','unclassified',
-'living_street','primary_link','secondary_link','tertiary_link','trunk','trunk_link')
-ORDER BY w.way_id
-"""
+""" + FILTER
 
 
 def speed(value):
     return int(value) if value and value.isdigit() and 0 < int(value) <= 150 else 0
 
 
-def extract(db):
+def position(pt, grid):
+    x, y, dx, dy = grid
+    return [round((pt[0]-x)*dx,1), round((y-pt[1])*dy,1)]
+
+
+def extract(db, bounds=(8.34,8.48,48.96,49.045), grid=(84100000,490000000,0.00730,0.01112)):
     nodes, arcs, counts, ways = {}, [], collections.Counter(), []
-    for wid, name, ref, road, fw, bw, a, b, raw, geom in db.execute(QUERY):
+    for wid, name, ref, road, fw, bw, a, b, raw, geom in db.execute(QUERY, bounds):
         if not (fw or bw):
             continue
         coords = [(round(lon*1e7), round(lat*1e7)) for lat, lon in json.loads(geom)]
@@ -39,7 +47,7 @@ def extract(db):
     def node(pt):
         return nodes.setdefault(pt,len(nodes))
     def pos(pt):
-        return [round((pt[0]-84100000)*0.00730,1), round((490000000-pt[1])*0.01112,1)]
+        return position(pt, grid)
     for wid,name,road,fw,bw,a,b,cond,points in ways:
         start=0
         for j in range(1,len(points)):
