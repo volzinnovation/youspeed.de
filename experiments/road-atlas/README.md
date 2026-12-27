@@ -840,3 +840,70 @@ It verifies both sides of each limit for every whole watt from 0 to 3,600,
 giving 14,404 comparisons. These are arithmetic tests of invented waiting
 places, links, messages and energy use. They establish neither safe stopping
 locations nor road access. They do not rank stops or provide directions.
+
+### Can one rule work without knowing which bulletin will arrive?
+
+The original bypass needs no bridge update. Leaving on it immediately
+already covers both bridge outcomes in that example. To isolate the cost
+of uncertainty, the [new exercise](fork-policy.json) adds a fictional
+second checkpoint **on the bypass** after its first two exclusive sections.
+It keeps the two paths, fork time, reserve and dock deadline unchanged.
+One terminal bulletin issued at second 600 clears exactly one checkpoint
+through the deadline. The other stays blocked. Either approach may be
+entered before receipt. A positive bulletin is required to pass its
+checkpoint, even if the outcome can be deduced earlier.
+
+```sh
+node fork-policy.js
+node fork-policy.js --stdin < fork-policy.json
+node check-fork-policy.js
+```
+
+At zero additional draw, both histories in the [fixture](fork-policy.json)
+are feasible separately. An observer with advance knowledge of the branch
+could leave at 601.766400 s. The bulletin at 603.420001 s would precede
+either checkpoint and allow dock entry at 876 s or 898.346400 s.
+
+| Change to the bulletin times | Common rule at the fork | Worst extra time over advance knowledge |
+| --- | --- | ---: |
+| Neither changes | None. The observations still match at the last viable fork instant | — |
+| Only the bridge bulletin arrives 1 µs earlier | At 603.420000 s the bridge branch on receipt, the bypass on silence | 1.653600 s |
+| Only the bypass bulletin arrives 1 µs earlier | At 603.420000 s the bypass on receipt, the bridge branch on silence | 1.653600 s |
+
+These are mutually exclusive synthetic histories. A receipt at the timeout
+is visible before the choice. The inability to distinguish the two histories
+is separate from a missing bulletin or a receipt too late for its checkpoint.
+For example, the bypass checkpoint is reached at 604.142400 s without waiting.
+The last acceptable receipt there is 605.796000 s with zero idle draw.
+
+#### Why the limit is exact in this model
+
+The [calculation](fork-policy.js) assumes the supplied set of 1–64 histories
+is exhaustive. Each specifies the sole cleared branch and receipt time in
+integer microseconds, or null if never received. No other observations,
+route changes or reversals are possible. Waiting is permitted at the fork
+and at either checkpoint. The same 0–3,600 W idle power applies at both.
+Round the combined debit up once to whole mWh.
+
+1. For each history check the earliest possible dock entry, including
+   mandatory waiting at the checkpoint. A missing or too late bulletin
+   makes even this attempt infeasible.
+2. Before any receipt all possibilities look identical. Any deterministic
+   rule on that silent history has a first departure time and one branch.
+   After a receipt, leaving immediately can only help. For a proposed
+   fallback the earliest possible timeout is the last receipt clearing
+   the opposite branch, bounded below by arrival at the fork.
+3. At the first branch deadline either all remaining silent histories
+   agree on a branch or two still require opposite choices. In the latter
+   case `witness.indices` identifies such a pair by zero-based input index.
+   In the former, waiting longer cannot improve the worst arrival delay.
+   Compare both possible fallbacks and retain the least worst extra time.
+
+The [independent check](check-fork-policy.js) enumerates departure decisions
+at fork arrival and at every distinct receipt for every nonempty subset of
+ten specified histories at three draw levels. Of 3,069 sets, 229 admit a
+rule, 216 have indistinguishable histories requiring opposite commitments,
+and 2,624 include an infeasible history. These counts describe the examples
+only. Silence carries information only under the assumed exhaustive set.
+The checkpoints and permission to wait are invented. The output cannot
+establish actual road access, safe stopping locations or travel advice.

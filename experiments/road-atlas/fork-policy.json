@@ -1,0 +1,9 @@
+{
+  "schema": "road-fork-policy/1",
+  "synthetic": true,
+  "idleWatts": 0,
+  "histories": [
+    {"clear": "bridge", "receivedUs": 603420001},
+    {"clear": "bypass", "receivedUs": 603420001}
+  ]
+}

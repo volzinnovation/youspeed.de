@@ -50,12 +50,13 @@ function fixedPaths() {
   const deadlineUs = departure.feedThroughUs
   const window = (path,atUs)=>({atUs,dockUs:path.dockUs,atDockMilliWh:path.atDockMilliWh,
     lastByTimeUs:atUs+deadlineUs-path.dockUs})
-  return {sharedSections:index,deadlineUs,roadIssueUs,bypass:window(bypass,forkUs),
+  const paths = {sharedSections:index,deadlineUs,roadIssueUs,bypass:window(bypass,forkUs),
     bridge:window(direct,bridgeUs)}
+  return {paths,bypassCheckpointUs:at(bypass.steps[index+2])}
 }
 
 function createForkWindow() {
-  const paths = fixedPaths()
+  const {paths} = fixedPaths()
   return function review(input) {
     const time = t=>Number.isSafeInteger(t) && t>=roadIssueUs && t<86400e6
     if (!input || input.schema!==schema || input.synthetic!==true || Object.keys(input).length!==7 ||
@@ -98,7 +99,7 @@ function createForkWindow() {
   }
 }
 
-module.exports = { createForkWindow }
+module.exports = { createForkWindow, fixedPaths }
 if (require.main===module) {
   const args = process.argv.slice(2)
   if (args.length && (args.length!==1 || args[0]!=='--stdin')) throw RangeError('Expected --stdin')
