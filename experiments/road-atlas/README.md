@@ -1346,3 +1346,96 @@ and uses dynamic programming over all possible tick numbers to minimize
 changes of command. It compares 3,840 bypass cases and checks the bridge
 across a million possible phases. This is a private synthetic exercise
 without navigation or device integration.
+
+### What if the timer period itself is uncertain?
+
+The [private shift exercise](fork-shift.js) gives the dispatcher a
+German decision card for the fixed Ost bypass. A single hidden integer
+period applies throughout one trial. The measurement reports a group
+of possible phases. Its number is the phase divided by the group width,
+rounded down. The pulse index starts at zero.
+
+Run these examples from this directory. The four arguments to `--karte`
+are the shortest and longest possible period, group width and latest
+reply time, in microseconds.
+
+```sh
+node fork-shift.js --bericht
+node fork-shift.js --karte 56 57 5 51
+node fork-shift.js --karte 56 57 5 51 1-2 51
+node fork-shift.js --karte 56 57 5 51 0-1 51
+node fork-shift.js --karte 56 57 4 51
+node fork-shift.js --karte 57 58 1 51
+node fork-shift.js --karte 31 40 1 69
+node fork-shift.js --karte 31 40 1 70
+node check-fork-shift.js
+```
+
+Append a **group number** or inclusive range of groups, then the
+elapsed time when the answer can be used. Keep the four original
+settings. With the five-unit groups above, numbers 1 and 2 both select
+pulse 1. The predicted arrival is 100–152 µs after 899.999700 s.
+An answer spanning groups 0 and 1 is ambiguous. A late reply also
+stops the lookup. A different measurement must be arranged before
+the trial. No second reading or extra time is available.
+
+| Period, observation and timing | Decision in the exercise |
+| --- | --- |
+| 56–57, five-unit groups, reply by 51 | Group 0 selects index 2. Every other group selects index 1. |
+| 56–57, four-unit groups, reply by 51 | Group 1 mixes phases 4 and 5. Decline. An alternative question asks if the phase is below 5. |
+| 57–58, exact phase, reply by 51 | Phase 3 needs different indices at the two periods. Only a source that can distinguish the cases can help. |
+| 31–40, exact phase, reply by 69 | Choose another measurement in advance. Even a calibrated source needs three distinct replies. |
+| 31–40, reply by 70 | No guarantee even with both exact values. Replan before relying on the stop. |
+
+**How the arrival window is obtained.** The [fork planner](fork-provider.js)
+checks the same replacement at 49, 50 and 51 µs after the bridge
+bulletin. Assume the desk verified both parts together at one of these
+times. The timer operator cannot tell which. Use the first and third
+[futures](fork-dock.json), leaving a common entry window of
+899.999800–899.999899 s inclusive. All three starts remain possible
+with either future. With pulse error ±10 µs and 0–20 µs additional
+travel, nominal holds from 61 through 118 µs survive. The earliest
+firing must also allow for the answer time. These calculations assume
+aligned clocks, zero extra energy use and no additional processing.
+Check the actual permission again on arrival.
+
+For a fixed phase and period, admissible pulse indices form an interval.
+Intersect those intervals across every state giving the same reply.
+When the intersection is empty the card shows the incompatible bounds.
+It first considers whether exact phase would suffice. If even that fails,
+an alternative assumes an independent observer who can predict pulse
+times from both hidden values ahead of time. Simply waiting to see those
+pulses would miss the deadline.
+
+**Why three replies can be necessary.** For the 69 µs case the earliest
+nominal time is 79. At period 31 and phase 0 only index 3 works. At
+period 40 and phase 0 only index 2 works. At period 40 and phase 39
+only index 1 works. A yes/no reply cannot distinguish all three. The
+calibrated alternative repeatedly selects the smallest remaining upper
+endpoint and removes the intervals containing it. Each interval forcing
+a new choice lies strictly beyond the previous selection. They are
+disjoint, proving that no smaller set of replies suffices. The observer
+identifies the first selected index whose nominal time reaches the
+lower bound. Without such evidence the original refusal stands.
+
+For a private batch, pass one object or an array of 1–8,000 to
+`node fork-shift.js --stdin`. This input selects the first case above.
+
+```json
+{"synthetic":true,"lowUs":56,"highUs":57,"widthUs":5,"readyUs":51}
+```
+
+Periods are integers from 31 to 58, width 0–58 and readiness 0–300.
+Width zero hides the phase. `supported` tests the requested observation
+after waiting the specified duration. `decision` first checks for a
+single immediate choice, then a reliable measurement and otherwise
+withholds. An immediate choice can remain available even if waiting
+would be too late. Input measurements and elapsed times are assumed
+trustworthy. The exercise cannot authenticate a reading, detect a
+change in period or ensure physical availability.
+
+The [check](check-fork-shift.js) pins both original JSON fixtures,
+replays every integer error and delay, and tries all possible pulse
+indices and subsets of replies in 40,600 configurations. It also checks
+587 reported arrival ranges. There are no device commands, live feeds
+or changes to the earlier route exercises.
