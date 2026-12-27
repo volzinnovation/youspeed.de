@@ -698,3 +698,56 @@ cannot authenticate a reviewer or establish the truth of either input.
   one milliWh. Trips, conditions and permissions are hypothetical. The
   pinned Karlsruhe road graph stays fixed after departure. This is an
   offline consistency check only.
+
+### Can an outage update arrive in time to keep two choices?
+
+The [synthetic example](enroute-review.json) starts at second 564 with
+4.430500 kWh and a 21 kWh request. Mitte leads the original holiday
+comparison. A new road report arrives at second 570, an outage report
+for Mitte at 575 and matching clearance at 580. Restarting at the origin
+at 580 double counts the distance already covered and rules out Ost.
+
+```sh
+node enroute-review.js
+node enroute-review.js --stdin < enroute-review.json
+node check-enroute-review.js
+```
+
+The [comparison](enroute-review.js) samples hypothetical progress along
+the original approach at successive junctions. It uses the first junction
+with complete replacement evidence, then checks again after a stationary
+pause. Permission, expiry and conflicts matter at both instants. Only
+previously reviewed paths sharing every traveled section can compete.
+An outage removes Mitte. At least two continuations and strictly separated
+arrival intervals are required for a winner.
+
+| Change from the example | Result with the same reviewed paths |
+|---|---|
+| None | At 580.3512 s, seven sections are complete. Ost leads West and reaches the synthetic dock at 900 s with 4 kWh. |
+| Clearance at 581 s | Eight sections are complete. West has been passed. Ost alone remains unranked. |
+| Pause of 631,201 µs | Ost misses the inclusive feed limit by 1 µs. West alone remains unranked. |
+| Pause draws 1 mWh | Ost would reach the dock with 3,999,999 mWh, below reserve. |
+| Clearance at 659 s | The last junction before the fictional Mitte connector has already passed. |
+
+Supply a pause of 0–60 seconds in microseconds and its energy cost in
+milliwatt-hours. The example deliberately assumes zero draw over 631,200 µs.
+An unknown cost (`null`) withholds the comparison. The [check](check-enroute-review.js)
+independently walks directed road sections with an integer clock. Across
+85 clearance seconds and three pause durations it finds 12 ranked outcomes,
+156 with only Ost, six with only West, 78 with neither and three with no
+complete update before the connector.
+
+With the example's fixed receipt times, only **one of 67 whole-second
+departures** from 503 through 569 retains both choices. Start at 563 and
+the vehicle would already have passed West. Start at 565 and Ost would
+miss the feed limit. This observation requires knowing when clearance
+actually arrived and cannot be used to select a departure in advance.
+
+This exercise covers one update on the open, dry Sunday approach from
+2644 toward Mitte, bound for 6256. Road eligibility applies through the
+comparison and the original feed limit through dock entry. A changed road
+or supplier basis requires separate review. There is no new path search,
+continuous monitoring or assurance that the hypothetical prefix or pause
+is safe or permitted. The 80 m links, charging conditions and energy
+debits are invented. The boundary values describe simulation arithmetic
+only. This supplies no navigation guidance.
