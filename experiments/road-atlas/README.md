@@ -31,3 +31,34 @@ This is an isolated graph experiment. It does not modify either mobile client, t
 Run `node check.js` here for offline verification. Run `python3 -B extract.py /path/to/source.sqlite` only when intentionally rebuilding the local extract with Python SQLite RTree support. The source path under the original YouSpeed checkout is `mapdata/build/packed-v4-2026-11-17-conditional-bw/baden-wuerttemberg/work/source.sqlite`, SHA-256 `e973d279de2803b13037b9e87132be72f28a22d8f9c9bbef79d73093772b1849`. Its source metadata names the September 13, 2026 Baden-Württemberg PBF. The generation directory date is not a map freshness claim.
 
 Road geometry and attributes © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. Preserve provenance and review source and downstream license obligations before any distribution. This prototype stays local.
+
+## A2 · Passing near a charging site
+
+Enable **Ladestandorte vergleichen** to overlay 192 station records. The table compares the same records before and after the road intervention. Choose a maximum extra travel time and an optional power threshold. Pick a record to see its candidate street, segment distance from the reported location, provider evidence and extra model time. **Auf Karte zeigen** centers the white ring on that record. For a unique match the line points to the nearest point of the section. **Übersicht** restores the whole map. The PNG includes the overlay if enabled. GeoJSON remains a road trace.
+
+At noon on a dry weekday, with all records and a two-minute allowance, each preset closes the entire OSM way of the longest section on the initial journey. Times are the fastest modeled A–B times in seconds. The first comparison grants two extra minutes over each journey’s fastest time. The last column holds the original deadline fixed for both routes.
+
+| Journey | Closed way | Seconds before → after | Within 120 s before → after | Entered / left | Within original deadline before → after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Westen → Durlach | 364582537 | 606.64 → 672.44 | 10 → 22 | 13 / 1 | 10 → 8 |
+| Moltkestraße → Ostring | 813683742 | 492.94 → 519.55 | 22 → 21 | 0 / 1 | 22 → 18 |
+| Weiherfeld → Nordstadt | 450125420 | 549.04 → 616.56 | 13 → 15 | 2 / 0 | 13 → 10 |
+| Weststadt → Rintheim | 540029308 | 500.53 → 514.56 | 14 → 14 | 0 / 0 | 14 → 13 |
+
+The first closure makes even the fastest trip about 66 seconds slower. The two-minute cutoff therefore moves from 726.64 to 792.44 seconds. More sites can fall inside the allowance even though the absolute time via any fixed section can only stay the same or increase. Holding the original cutoff of 726.64 seconds fixed leaves eight records, down from ten. The map uses the relative allowance. The fixed comparison is unavailable if no baseline route exists.
+
+### What qualifies
+
+- Project each station point onto every eligible polyline segment in the local grid. Exclude trunk roads, all link classes and sections with no permitted direction. Keep the closest section per OSM way within 75 m, breaking ties by section index. Of 192 records, **17** have no candidate and **104** have a second distinct way inside the radius within 10 m of the closest distance. Exclude both groups from the travel calculation. A split street with different OSM way IDs can trigger this conservative ambiguity rule.
+- Keep the remaining **71** associations fixed across scenarios. For each permitted direction, add the fastest time from A to the section entry, the full section time and the fastest time from its exit to B. The minimum gives the time via that section. Incoming arcs retain their original direction's speed and conditions when computing times to B. Repeated nodes and turns at endpoints are allowed. The model requires a full traversal even if the nearest point is at one end. For all four comparisons **1** of the 71 is unreachable before and after, leaving 70 records split between the two time categories.
+- This measures proximity to a traversed street. A parking entrance, driveway, crossing, barrier or actual access route can change the answer. The thresholds are illustrative. No time for entering the site, waiting or charging is included. Geometry gaps, clipping and differing source dates also affect the counts. Records may share a physical location. The layer provides no navigation, live status, compatibility or performance guarantee.
+
+### Charging data and checks
+
+The German data are dated October 20, 2026 in the October 30 open SQLite assembly. The local source under the analytics checkout is `output/estonia-activation-2026-10-30/release-67d470bf004d/public/open_static.sqlite3`. Its SHA-256 is `8ca4fe0948f93c191a20a934c21efaa509c6022eb9d6e54f47b5ff691bd23f79`. The extractor verifies the digest before opening the database read-only. It uses German stations strictly inside the road rectangle and the same approximate 0.1 m grid. Station keys are used only for grouping and order. The displayed record numbers are local to this projection.
+
+The maximum positive rating per record uses provider-reported point ratings. Register-derived rows can repeat the whole site's power, so they contribute no rating. There are 123 records without a provider rating. Of the 69 with ratings, 38 reach 50 kW and 32 reach 150 kW. The unfiltered view retains all 192.
+
+Station positions and power evidence come from Bundesnetzagentur and Mobilithek publications by Eco-Movement, EnBW AG, Hamburger Energienetze GmbH, LichtBlick eMobility GmbH, vaylens GmbH and Wirelane GmbH. [The projection](charging-sites.js) retains the source keys, publication titles, publishers and URLs for these seven sources. Keep the original open snapshot's attribution and license records for any later distribution review.
+
+Run `node check-charging.js` alongside `node check.js` offline. The charging checks include geometry boundaries and ties, direction-dependent conditions, disconnections, filters, closures and speed caps. A separate FIFO implementation checks 32 all-node distance arrays against the heap search using the same speed inspector. To verify the projection byte for byte, run `python3 -B extract-charging.py /path/to/open_static.sqlite3 --check`. Omit `--check` only to regenerate the projection.

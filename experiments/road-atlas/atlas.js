@@ -46,6 +46,7 @@ function draw(){
     ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle='#112029';ctx.stroke()
     ctx.restore()
   }
+  if(chargingResult)drawSites()
   for(const [name,index] of [['A',from],['B',to]]){
     const [x,y]=point(nodes[index])
     ctx.fillStyle='#f9fff9';ctx.beginPath();ctx.arc(x,y,12,0,Math.PI*2);ctx.fill()
@@ -75,6 +76,7 @@ function compute(){
     return evidence==='assumed'||evidence==='unresolved'
   }).length
   $('ref').textContent=(normal?'Ohne Eingriff '+time(normal.seconds)+' · '+km(normal.meters):'Keine Ausgangsroute')+(updated?' · '+missing+' Abschnitte mit Näherung oder offener Bedingung':'')
+  refreshCharging(config)
   refreshInspector()
 }
 function preset(){
@@ -266,7 +268,8 @@ $('saveTrace').onclick=()=>{
 $('saveMap').onclick=()=>{
   const image=document.createElement('canvas')
   const ratio=canvas.width/w
-  const band=114
+  const sources=Object.values(chargingSites.sources).map(source=>source.publisher)
+  const band=chargingResult?189:114
   image.width=Math.max(canvas.width,680*ratio)
   image.height=canvas.height+band*ratio
   const c=image.getContext('2d')
@@ -282,8 +285,121 @@ $('saveMap').onclick=()=>{
     'Prüfung '+(focus===undefined?'–':'OSM '+edges[focus][2]+' · Abschnitt '+focus)+' · Simulation, keine Navigation',
     '© OpenStreetMap-Mitwirkende · ODbL 1.0 · openstreetmap.org/copyright · 13.09.2026'
   ]
+  if(chargingResult)captions.push(
+    $('chargeKey').textContent+' · '+$('power').selectedOptions[0].text+' · ohne Zufahrt und Ladezeit',
+    'Ladestandorte · 20.10.2026 · Mobilithek · '+sources.slice(0,3).join(' · '),
+    sources.slice(3).join(' · '))
   c.fillStyle='#e5ebe8'
   captions.forEach((v,i)=>c.fillText(v,15,h+22+25*i,image.width/ratio-30))
   image.toBlob(blob=>saveAs(blob,'karlsruhe-karte.png'))
 }
+
+// The station layer reads the road model without changing route selection.
+const marks={
+  within:['●','Im Zeitrahmen','#e2bbff'],
+  over:['●','Länger','#8eaab7'],
+  unreachable:['×','Unerreichbar','#ff857c'],
+  ambiguous:['○','Mehrdeutig','#edbc7e'],
+  far:['×','Über 75 m','#92a2a7']
+}
+let associations,chargingResult
+function chosenSite(){
+  return chargingResult?.rows.find(row=>row.site.id===+$('record').value)
+}
+function drawSites(){
+  ctx.save()
+  const tiny=w<600
+  for(const status of Object.keys(marks).reverse()){
+    const color=marks[status][2]
+    for(const row of chargingResult.rows){
+      if(row.status!==status)continue
+      const [x,y]=point([row.site.x,row.site.y])
+      const r=(tiny?2:3)+(status==='within'?1.5:0)
+      ctx.strokeStyle=color
+      ctx.lineWidth=status==='unreachable'?2.4:1.2
+      ctx.beginPath()
+      if(status==='far'||status==='unreachable'){
+        ctx.moveTo(x-r,y-r);ctx.lineTo(x+r,y+r)
+        ctx.moveTo(x+r,y-r);ctx.lineTo(x-r,y+r)
+      }else{
+        ctx.arc(x,y,r,0,Math.PI*2)
+        if(status!=='ambiguous'){
+          ctx.fillStyle=color;ctx.fill()
+          ctx.strokeStyle='#112029'
+        }
+      }
+      ctx.stroke()
+    }
+  }
+  const picked=chosenSite()?.site
+  if(picked){
+    const [x,y]=point([picked.x,picked.y])
+    ctx.lineWidth=2;ctx.strokeStyle='#fff'
+    ctx.beginPath();ctx.arc(x,y,9,0,Math.PI*2);ctx.stroke()
+    if(picked.status==='unique'){
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(...point(picked.first.foot));ctx.stroke()
+    }
+  }
+  ctx.restore()
+}
+const extraLabel=row=>Number.isFinite(row.extra)?'+'+Math.round(row.extra)+' s':marks[row.status][1]
+function explainSite(){
+  const item=chosenSite()
+  $('locate').disabled=!item
+  const info=$('siteInfo')
+  if(!item){info.textContent='Kein Standort im Filter.';return}
+  const {site,old}=item
+  const road=r=>edges[r.edge][3]+' (OSM '+r.way+', '+r.meters.toLocaleString('de-DE',{maximumFractionDigits:1})+' m)'
+  const match=site.status==='far'?'Kein geeigneter Weg im Radius':
+    site.status==='ambiguous'?road(site.first)+' oder '+road(site.second):
+    road(site.first)+' · Umweg '+extraLabel(old)+' → '+extraLabel(item)
+  const sources=[...new Set([site.origin,...site.providers])].map(key=>chargingSites.sources[key].publisher)
+  info.textContent=match+' · '+(site.kw?site.kw+' kW':'Keine Anbieterleistung')+' · '+sources.join(', ')
+}
+function refreshCharging(config){
+  const show=$('charging').checked
+  $('chargePanel').hidden=$('chargeKey').hidden=$('chargeCredit').hidden=!show
+  if(!show){chargingResult=undefined;return}
+  if(!associations){
+    associations=associateSites(region,chargingSites.sites)
+    for(const source of Object.values(chargingSites.sources))
+      describe($('publishers'),'p',source.publisher+' · '+source.source)
+  }
+  const budget=+$('budget').value
+  chargingResult=compareSites(graph,associations,from,to,config,settings,+$('power').value,budget)
+  const {before,after,rows,gained,lost,fixed}=chargingResult
+  $('recordCount').textContent=rows.length+' Standorte'
+  $('chargeCounts').replaceChildren()
+  for(const [key,[symbol,label,color]] of Object.entries(marks)){
+    const row=$('chargeCounts').insertRow()
+    const cell=row.insertCell()
+    describe(cell,'span',symbol)
+    cell.firstChild.style.color=color
+    cell.append(' '+label)
+    row.insertCell().textContent=before.counts[key]
+    row.insertCell().textContent=after.counts[key]
+  }
+  $('chargeKey').textContent='● ≤ '+budget/60+' min Umweg · '+before.counts.within+' → '+after.counts.within+' Standorte'
+  $('changes').textContent=gained+' neu im Zeitrahmen · '+lost+(lost===1?' fällt':' fallen')+' heraus. Umweg je Fahrt berechnet.'
+  $('fixedWindow').textContent=fixed?
+    'Bei gleicher Gesamtzeit von höchstens '+time(fixed.ceiling)+' bleiben '+before.counts.within+' → '+fixed.within+' Standorte im Zeitrahmen.':
+    'Ohne Ausgangsroute fehlt eine gemeinsame Zeitgrenze.'
+  const picker=$('record'),previous=picker.value
+  picker.replaceChildren()
+  const order=Object.keys(marks)
+  for(const row of [...rows].sort((a,b)=>order.indexOf(a.status)-order.indexOf(b.status)||a.extra-b.extra)){
+    const site=row.site
+    const name=site.first&&site.status==='unique'?' · '+edges[site.first.edge][3]:''
+    picker.add(new Option('#'+site.id+' · '+extraLabel(row)+name,site.id))
+  }
+  if(rows.some(row=>String(row.site.id)===previous))picker.value=previous
+  explainSite()
+}
+$('record').onchange=()=>{explainSite();draw()}
+$('locate').onclick=()=>{
+  const {site}=chosenSite()
+  center=[site.x,site.y];zoom=8;draw()
+  if(window.innerWidth<=820)$('scene').scrollIntoView()
+}
+for(const id of ['charging','power','budget'])$(id).onchange=compute
 select('edge');preset()

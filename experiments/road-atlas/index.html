@@ -45,7 +45,23 @@ button:disabled{opacity:.4;cursor:default}
 #minute{width:64px;margin:0 8px 0 0;padding:4px}
 #saveMap,#saveTrace{font-size:14px}
 #legend{max-width:calc(100% - 24px)}
-@media(max-width:820px){main{display:flex;flex-direction:column}aside{padding:15px}h1{font-size:27px;margin-bottom:6px}#scene{position:relative;min-height:350px;height:53vh;order:-1}#legend{font-size:11px;gap:6px}#tools{bottom:56px}label,h2{margin-top:8px}}
+@media(max-width:820px){main{display:flex;flex-direction:column}aside{padding:15px}h1{font-size:27px;margin-bottom:6px}#scene{position:relative;min-height:350px;height:53vh;order:-1}#legend{font-size:11px;gap:6px}#tools{bottom:72px}footer{font-size:11px;padding:5px 8px}label,h2{margin-top:8px}}
+#chargeLayer{margin-top:16px;border-top:1px solid #53656e}
+#chargeLayer label{margin:10px 0 5px}
+#chargeLayer label[for=charging]{color:#e2bbff;font-size:16px;cursor:pointer}
+#charging{width:17px;height:17px;vertical-align:-3px;margin:0 6px 0 0;accent-color:#e2bbff}
+#chargeSettings{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#chargeLayer select,#locate{font-size:14px}
+#chargeLayer table{width:100%;margin:12px 0 6px;font-size:14px;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#chargeLayer th,#chargeLayer td{text-align:right;padding:3px 0}
+#chargeLayer th{font-weight:500;color:#b0c1ca;font-size:12px}
+#chargeLayer :is(th,td):first-child{text-align:left}
+#chargeLayer tbody tr:first-child{color:#e2bbff;font-weight:650;font-size:16px}
+#chargeLayer details,#chargeLayer small{display:block;overflow-wrap:anywhere}
+#chargeLayer small{margin:6px 0}
+#chargeLayer summary{color:#e2bbff}
+#chargeLayer details{margin-top:10px}
+#chargeKey{color:#e2bbff}
 </style>
 <main><aside><header>YOUSPEED &nbsp;/&nbsp; STRASSENATLAS</header>
 <h1>Karlsruhe</h1>
@@ -56,6 +72,24 @@ button:disabled{opacity:.4;cursor:default}
 <label for="hour">Ortszeit <output id="clock"></output></label><input id="hour" type="range" min="0" max="23" value="12">
 <nav><label for="minute">Min.</label><select id="minute" aria-label="Minute"></select><label><input type="checkbox" id="weekday" checked> Mo–Fr</label><label><input type="checkbox" id="wet"> Nässe</label></nav>
 <hr><small>Reine Modellfahrzeit</small><div aria-live="polite"><div id="result"></div><div id="impact"></div><div id="ref"></div></div>
+<section id="chargeLayer">
+<label for="charging"><input type="checkbox" id="charging">Ladestandorte vergleichen</label>
+<div id="chargePanel" hidden>
+<small>Wie viel länger dauert die Fahrt über die Straße beim Standort? Ohne Zufahrt und Ladezeit.</small>
+<div id="chargeSettings">
+<div><label for="power">Leistung</label><select id="power"><option value="0">Alle Standorte</option><option value="50">Ab 50 kW</option><option value="150">Ab 150 kW</option></select></div>
+<div><label for="budget">Max. Umweg</label><select id="budget"><option value="60">1 Minute</option><option value="120" selected>2 Minuten</option><option value="300">5 Minuten</option></select></div>
+</div>
+<table aria-label="Standortvergleich" aria-live="polite"><thead><tr><th id="recordCount"></th><th>Vorher</th><th>Szenario</th></tr></thead><tbody id="chargeCounts"></tbody></table>
+<small id="changes"></small><small id="fixedWindow" aria-live="polite"></small>
+<label for="record">Standort im Szenario</label><select id="record"></select>
+<small id="siteInfo"></small><button id="locate">Auf Karte zeigen ↑</button>
+<details><summary>Zuordnung und Quellen</summary>
+<p>Der nächste geeignete OSM-Weg im Umkreis von 75 m zählt. Liegt ein weiterer Weg im Kreis höchstens 10 m weiter entfernt, bleibt die Zuordnung offen. Wir prüfen, ob eine Fahrt von A über den ganzen Abschnitt nach B möglich ist. Schnellstraßen der Klasse trunk und Verbindungsrampen zählen bei der Zuordnung nicht.</p>
+<p>Der Umweg bezieht sich jeweils auf die schnellste Modellfahrt. Auch bei einer längeren Fahrt können mehr Standorte im Zeitrahmen liegen. Die zweite Rechnung hält die Grenze der Ausgangsroute für beide Fahrten fest. Sie entspricht der ursprünglichen Fahrzeit plus dem gewählten Umweg. Die Karte zeigt die erste Rechnung. „Ab 50/150 kW“ erfordert eine Anbieterangabe für einen Ladepunkt.</p>
+<p>Offene Bestandsdaten vom 20.10.2026. Keine Prüfung von Zufahrt, Verfügbarkeit oder Leistung vor Ort. Keine Navigation.</p>
+<div id="publishers"></div></details>
+</div></section>
 <section id="inspect" aria-label="Abschnitt prüfen">
 <h2>Abschnitt prüfen</h2>
 <select id="inspectSource" aria-label="Abschnitt wählen">
@@ -81,8 +115,8 @@ button:disabled{opacity:.4;cursor:default}
 <p>Richtungen und Kartenwerte aus dem regionalen Straßennetz. Jeder Eingriff gilt für den ganzen markierten OSM-Weg. Zeitfenster und Nässe werden am Fahrtbeginn ausgewertet. Für unbekannte Werte gelten 30 km/h, im verkehrsberuhigten Bereich 7 km/h.</p>
 <p>Keine Abbiegeverbote, Signallaufzeiten, Verkehrslage oder vollständige Zugangsprüfung. Kreuzungen aus gemeinsamen Koordinaten. Die Modellrechnung ist keine Navigation.</p></details>
 </aside><section id="scene"><canvas id="atlas" aria-label="Karlsruher Straßennetz mit zwei Routen, Start und Ziel"></canvas>
-<div id="legend"><span><i style="background:#ffc776"></i>Ausgangsroute</span><span><i style="background:#79ebd3"></i>Szenario</span><span><i style="background:#ff7164"></i>Eingriff</span><span><i style="background:#fff"></i>Prüfung → OSM vorwärts</span></div>
+<div id="legend"><span><i style="background:#ffc776"></i>Ausgangsroute</span><span><i style="background:#79ebd3"></i>Szenario</span><span><i style="background:#ff7164"></i>Eingriff</span><span><i style="background:#fff"></i>Prüfung → OSM vorwärts</span><span id="chargeKey" hidden></span></div>
 <div id="tools"><button id="zoomIn" aria-label="Vergrößern">+</button> <button id="zoomOut" aria-label="Verkleinern">−</button> <button id="fit">Übersicht</button></div>
 <button id="focusTag" hidden aria-label="Quellwerte des markierten Abschnitts öffnen"></button>
-<footer>© OpenStreetMap-Mitwirkende · ODbL 1.0 · Ausschnitt vom 13.09.2026 · Simulation</footer></section></main>
-<script src="karlsruhe.js"></script><script src="graph.js"></script><script src="trace.js"></script><script src="atlas.js"></script></html>
+<footer>© OpenStreetMap-Mitwirkende · ODbL 1.0 · Ausschnitt vom 13.09.2026 · Simulation<span hidden id="chargeCredit"> · BNetzA und Mobilithek</span></footer></section></main>
+<script src="karlsruhe.js"></script><script src="graph.js"></script><script src="trace.js"></script><script src="charging-sites.js"></script><script src="charging.js"></script><script src="atlas.js"></script></html>

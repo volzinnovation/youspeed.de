@@ -1,9 +1,9 @@
 // Standalone research model. The apps and their approved runtime policy are untouched.
 function makeGraph({nodes,edges}) {
-  const adjacency=nodes.map(()=>[])
+  const adjacency=nodes.map(()=>[]), incoming=nodes.map(()=>[])
   edges.forEach(([a,b,,,,f,r],i)=>{
-    if(f>=0) adjacency[a].push([i,b,f])
-    if(r>=0) adjacency[b].push([i,a,r])
+    if(f>=0){adjacency[a].push([i,b,f]);incoming[b].push([i,a,f])}
+    if(r>=0){adjacency[b].push([i,a,r]);incoming[a].push([i,b,r])}
   })
   // The trace, inspector and solver use the same decision. Keep source evidence
   // separate from hypothetical limits, even when both result in the same speed.
@@ -47,7 +47,8 @@ function makeGraph({nodes,edges}) {
     return {edge:index,way:e[2],name:e[3],road:e[4],from:e[0],to:e[1],meters:e[8],tags:e[7],
       forward:resolve(index,e[5],settings,'forward'),backward:resolve(index,e[6],settings,'backward')}
   }
-  function route(from,to,settings) {
+  function route(from,to,settings,reverse=false) {
+    const arcs=reverse?incoming:adjacency
     const queue=[],best=new Float64Array(nodes.length).fill(Infinity),prev=[]
     // Minimum binary heap ordered by travel seconds.
     function push(pair){
@@ -78,16 +79,17 @@ function makeGraph({nodes,edges}) {
       const [elapsed,a]=pop()
       if(elapsed>best[a])continue
       if(a===to)break
-      for(const [i,b,k] of adjacency[a]){
-        const v=evaluate(i,k,settings,a===edges[i][0]?'forward':'backward')
+      for(const [i,b,k] of arcs[a]){
+        const v=evaluate(i,k,settings,(reverse?b:a)===edges[i][0]?'forward':'backward')
         if(!v)continue
         const score=elapsed+edges[i][8]*3.6/v.kmh
         if(score>=best[b])continue
         best[b]=score
-        prev[b]={edge:i,from:a,to:b,...v}
+        if(to!==undefined)prev[b]={edge:i,from:a,to:b,...v}
         push([score,b])
       }
     }
+    if(to===undefined)return best
     if(!isFinite(best[to]))return null
     const steps=[]
     for(let i=to;i!==from;i=prev[i].from)steps.push(prev[i])
@@ -101,6 +103,8 @@ function makeGraph({nodes,edges}) {
     })
     return id
   }
-  return {route,nearest,evaluate,inspect}
+  // Incoming arcs retain the original direction's cost, including conditions.
+  const distances=(origin,settings,reverse=false)=>route(origin,undefined,settings,reverse)
+  return {route,nearest,evaluate,inspect,distances}
 }
 if(typeof module!=='undefined') module.exports=makeGraph
