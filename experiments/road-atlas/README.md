@@ -793,3 +793,50 @@ the first and last microsecond. Of 32 complete and consistent histories,
 conflict. These counts describe the constructed cases only. The original
 route comparison stays unchanged. This check cannot prove the path was
 traveled, establish why a road closed or advise a driver.
+
+### Can a bridge report arrive in time to change the outcome?
+
+Move the departure and the outage issue 24 seconds earlier in the
+[Ost example](enroute-review.json). The synthetic trip now starts at
+second 540. The same 631,200 µs pause follows section seven. Two fixed
+approaches to the same fictional dock share their first 15 sections.
+At second 600 a scheduled bridge update suspends the earlier open status.
+Neither approach uses a new path search in response to a message.
+
+```sh
+node fork-window.js
+node fork-window.js --stdin < fork-window.json
+node check-fork-window.js
+```
+
+The [experiment](fork-window.js) compares two mutually exclusive histories.
+Every row asks what would happen if the extra wait ended at that instant.
+The times below use the original cutoff and assume zero draw while waiting.
+
+| History | Reaches checkpoint | Dock without extra wait | Last release for dock entry by 900 s | Energy above 4 kWh at dock |
+| --- | ---: | ---: | ---: | ---: |
+| Held at the fork, then bypass | 601.766400 s | 898.346400 s | 603.420000 s | 380 mWh |
+| Left the fork immediately, then held before the bridge | 633.640800 s | 876.000000 s | 657.640800 s | 0 mWh |
+
+In the [example](fork-window.json), the closure reaches the observer at
+603.420000 s. The bypass still fits if the vehicle waited at the fork.
+It would already have passed that turn in the second history. The bridge
+reopens at 657 s, but the observer learns this only at 657.640800 s.
+That leaves exactly enough time in the second history. A notice one
+microsecond later misses the corresponding limit.
+
+- `road` describes only messages received by `asOfUs`. A null receipt
+  means no message. The bypass avoids the bridge even before the closure
+  is known. The bridge requires a received reopening, assumed final
+  through dock entry. An older closure arriving later cannot undo it.
+- `idleWatts` applies only to the extra wait. The calculation rounds the
+  energy debit up to whole mWh. `lastWithinLimitsUs` includes the energy
+  constraint independently of message receipt. At 828 W the latest fork
+  release advances to 603.418573 s. Any positive draw rules out an extra
+  wait at the bridge.
+
+The [check](check-fork-window.js) walks both directed paths independently.
+It verifies both sides of each limit for every whole watt from 0 to 3,600,
+giving 14,404 comparisons. These are arithmetic tests of invented waiting
+places, links, messages and energy use. They establish neither safe stopping
+locations nor road access. They do not rank stops or provide directions.

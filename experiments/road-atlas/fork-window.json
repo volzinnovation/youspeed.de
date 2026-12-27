@@ -1,0 +1,9 @@
+{
+  "schema":"road-fork-window/1",
+  "synthetic":true,
+  "closedReceivedUs":603420000,
+  "reopenedUs":657000000,
+  "openReceivedUs":657640800,
+  "idleWatts":0,
+  "queriesUs":[601766400,603419999,603420000,603420001,633640800,657640799,657640800,657640801]
+}
