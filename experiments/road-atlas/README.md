@@ -1439,3 +1439,72 @@ replays every integer error and delay, and tries all possible pulse
 indices and subsets of replies in 40,600 configurations. It also checks
 587 reported arrival ranges. There are no device commands, live feeds
 or changes to the earlier route exercises.
+
+### A5 · One letter for two reply times
+
+A calibrated reader sees the exact integer period `p` (31–58 µs) and
+phase `f` (0 through `p−1`). It sends one fixed letter. Only the receiver
+learns whether that letter arrived at 51 or 52 µs. Both times remain
+possible for every setting. This exercise asks for a decision **after**
+the reply. No additional reading, early command or timing signal is
+available. All other assumptions of the Ost shift exercise still apply.
+
+Run either reader, then give only its letter and the elapsed time to
+the receiver. For period 57 and phase 4 the smaller alphabet sends B.
+The earliest-pulse version sends D and saves a whole period at 51 µs.
+
+```sh
+node fork-code.js --bericht
+node fork-code.js --lesen 57 4
+node fork-code.js --frueh 57 4
+node fork-code.js --antwort D 51
+node fork-code.js --antwort D 52
+node fork-code.js --antwort C 52
+node fork-code.js --json
+node check-fork-code.js
+```
+
+| Reader's observation | Letter | Reply at 51 µs | Reply at 52 µs |
+| --- | --- | --- | --- |
+| `p+f ≥ 62` | A | Pulse 1 | Pulse 1 |
+| `p+f ≤ 60` | B | Pulse 2 | Pulse 2 |
+| Period 58, phase 3 | C | Pulse 1 | Decline |
+| `p+f = 61`, period below 58 | B or D with `--frueh` | Pulse 2 or 1 respectively | Pulse 2 |
+
+A nominal pulse must fall between the reply time plus 10 µs and 118 µs
+inclusive. At (58, 3) pulse 1 can fire at 51. Pulse 2 nominally falls
+at 119 and can arrive exactly at the next loss of permission. Even an
+exact reading cannot save this late reply. A blanket guarantee would
+require restricting the settings in advance. Here the desk serves all
+2,491 feasible timed cases and declines just that one. The earlier
+[shift planner](fork-shift.js) still requires a complete table.
+
+**Why three letters cost time.** Settings (57, 0), (57, 5) and (58, 3)
+force B, A and C respectively. Any three-letter solution therefore
+has these same three response pairs, up to renaming. At every remaining
+setting with `p+f = 61` only B works at both times. Simply reusing the
+51 µs choice would miss 27 feasible stops at 52 µs. Always choosing B
+there instead incurs a one-period wait on those 27 early replies, up to
+57 µs of nominal time. D removes all 27 waits. Both three and four
+letters fit in two fixed bits. If the reader itself knew the reply
+time, separate earliest-pulse codebooks would need only two letters
+at 51 µs and three at 52 µs. Each possible receiver action is then
+forced by at least one input and can be sent directly.
+
+| Scope and objective | Minimum joint letters | Minimum independent period × phase labels | Extra waits in this split table |
+| --- | ---: | ---: | ---: |
+| 31–57 µs guaranteed in advance, keep the stop | 2 | 5 × 6 | 259 |
+| 31–58 µs, serve whenever feasible | 3 | 6 × 8 | 258 |
+| 31–58 µs, always take the earliest feasible pulse | 4 | 28 × 29 | 0 |
+
+In the split version two observers each see only one setting. The JSON
+gives inclusive band starts, one string of response letters per period
+band in phase-band order, and witnesses for each lower bound. For every
+two period witnesses the [check](check-fork-code.js) finds a common
+phase and reply time at which they need different decisions. It does the
+same for phases at a common period. This also covers noncontiguous
+labels. The check independently replays the physical timing and verifies
+every table cell. The split waits count timed cases delayed relative to
+the earliest feasible pulse for these specific partitions. Other minimum
+partitions could have different waits. These are synthetic cases with
+trusted inputs, no evidence of delivery or actual charger access.
