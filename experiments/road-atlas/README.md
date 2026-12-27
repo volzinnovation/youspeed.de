@@ -213,3 +213,55 @@ ODbL 1.0. The optional SQLite inspection verifies the road database digest
 before opening it read-only. Tests compare all section IDs, distances and
 directions against the existing JavaScript model and exercise synthetic
 vertex ties, orientation, zero-length legs and projected crossings.
+
+## Second study · A2 · Charging across a speed change
+
+Open [Abfahrt mit Ladestopp](departures.html) offline. The selected Monday
+21:40 departure starts with 30 kWh, uses the stepped curve and has no wait.
+The second road leg crosses 22:00 on section 4578. Switching to constant
+power moves the modeled arrival from 22:01:09 to 21:56:10. Choose
+**Unbekannt** for the queue to withhold the selected result. The bars still
+show the 16 explicit model cases for each departure.
+
+| Departure | Earliest modeled arrival | Latest modeled arrival |
+| --- | --- | --- |
+| 21:40 | 21:50:46 | 22:06:13 |
+| 21:45 | 21:55:46 | 22:11:13 |
+| 21:50 | 22:00:50 | 22:16:13 |
+| 21:55 | 22:06:01 | 22:21:13 |
+
+Each row crosses two starting energies (30 or 39 kWh), two charging curves,
+two waits (zero or five minutes) and two states of OSM way 334699573
+(open or closed in both directions for the trip). These are discrete
+experiments. Other times, weather or queue lengths could lie outside the
+displayed range.
+
+- The road legs run from 2644 to 5026 and from 5026 to 6256 in the dated
+  Karlsruhe graph. Both ignore arcs with missing or unresolved speed rules.
+  The second leg uses the original clock including any fractional second,
+  queue and dwell. A weather shift during charging applies on departure.
+  The model retains the 24-hour days and routing limitations of A5 above.
+- The charger, the 80 m link taking 30 s each way and every vehicle input
+  are invented. The stop has no association with the 71 records in A1.
+  A proximity-only stop is rejected. This model cannot establish access.
+- Consumption is 200 Wh/km including both connector legs. The 60 kWh
+  battery must retain at least 4 kWh. At the stop the target is 48 kWh
+  for a hypothetical longer onward journey. Net charging power is capped
+  at 100 kW. The stepped vehicle accepts 110 kW up to 60%, 60 kW to 80%
+  and 30 kW thereafter. Charging time sums energy divided by effective
+  power per band. A target already met adds no energy or queue time.
+  Auxiliary consumption and charging losses are omitted.
+- The [model](departures.js) takes the fastest supported path per leg.
+  A reserve failure applies only to that path. No energy-optimal search is
+  attempted. Missing inputs or unsupported paths produce an abstention.
+  A window containing even one abstention or infeasible case has no
+  overall arrival range. Individual outcomes retain their reasons.
+
+Run `node departures.js` here for the private JSON replay. Times use seconds
+from midnight on the departure day, with elapsed times relative to the
+original departure. Run `node check-departures.js` for charge-band, unknown,
+closure, weather, reserve, 324 independent timing and 64 Karlsruhe checks.
+Use `node check-journey.js` to recheck the original solver. With the Chrome
+and Playwright setup described above, `node check-departures-browser.cjs`
+checks four widths, the controls and recovery from an unknown queue.
+Two optional JPEG paths capture the desktop and phone layouts.

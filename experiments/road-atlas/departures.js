@@ -1,0 +1,116 @@
+'use strict'
+// Offline scenario model. The dock and both access legs are wholly invented.
+
+function charging(capacity,arrival,target,power,curve){
+  if(![capacity,arrival,target,power].every(Number.isFinite)||capacity<=0||power<=0||
+     Math.min(arrival,target)<0||Math.max(arrival,target)>capacity||
+     !Array.isArray(curve)||!curve.length)return null
+  let lower=0,seconds=0
+  const bands=[]
+  for(const band of curve){
+    if(!Array.isArray(band)||band.length!==2)return null
+    const [upper,limit]=band
+    if(!Number.isFinite(upper)||!Number.isFinite(limit)||upper<=lower||upper>1||limit<=0)return null
+    const kWh=Math.min(target,upper*capacity)-Math.max(arrival,lower*capacity)
+    if(kWh>0){
+      const kW=Math.min(power,limit)
+      const duration=kWh*3600/kW
+      bands.push({kWh,kW,seconds:duration})
+      seconds+=duration
+    }
+    lower=upper
+  }
+  if(lower!==1||!Number.isFinite(seconds))return null
+  return {bands,seconds,addedKWh:Math.max(target-arrival,0)}
+}
+
+function experiment(data){
+  const net=typeof module==='undefined'?timedNetwork(data,makeGraph):
+    require('./journey.js').timedNetwork(data,require('./graph.js'))
+  const ways=new Set(data.edges.map(row=>row[2]))
+  const validNode=n=>Number.isInteger(n)&&n>=0&&n<data.nodes.length
+  const fail=(reason,status='abstain')=>({synthetic:true,status,reason})
+
+  function simulate(plan){
+    const {from,to,stop,start,day,wet,flip,closures,initialKWh,capacityKWh,
+      targetKWh,reserveKWh,whPerKm,queueSeconds,curve}=plan
+    if(stop?.kind!=='synthetic-connector'||stop.evidence==='proximity_only')
+      return fail('unverified-entrance')
+    if(![from,to,stop.node].every(validNode))return fail('unknown-node')
+    if(![stop.eachWayMeters,stop.eachWaySeconds].every(x=>Number.isFinite(x)&&x>0))
+      return fail('unknown-connector')
+    if(!Number.isInteger(start)||start<0||start>=86400||!Number.isInteger(day)||day<0||day>6||
+       typeof wet!=='boolean'||(flip!==null&&(!Number.isInteger(flip)||flip<=0)))
+      return fail('unknown-clock-or-weather')
+    if(!Array.isArray(closures)||!closures.every(id=>ways.has(id)))return fail('unknown-closure')
+    if(![capacityKWh,initialKWh,reserveKWh,targetKWh,whPerKm].every(Number.isFinite)||
+       capacityKWh<=0||whPerKm<=0||reserveKWh<0||reserveKWh>capacityKWh||
+       Math.min(initialKWh,targetKWh)<0||Math.max(initialKWh,targetKWh)>capacityKWh)
+      return fail('unknown-battery')
+    if(!Number.isFinite(queueSeconds)||queueSeconds<0)return fail('unknown-queue')
+    const clock={day,start,wet,flip,closedWays:new Set(closures)}
+    const inbound=net.leg(from,stop.node,clock)
+    if(!inbound)return fail('no-supported-inbound-path')
+    const energy=meters=>(meters+stop.eachWayMeters)*whPerKm/1e6
+    const remaining=initialKWh-energy(inbound.meters)
+    if(remaining<reserveKWh-1e-9)return fail('reserve-before-charge','infeasible')
+    const atDockKWh=Math.max(reserveKWh,remaining)
+    const charge=charging(capacityKWh,atDockKWh,targetKWh,stop.powerKW,curve)
+    if(!charge)return fail('unknown-charging-curve-or-power')
+    const wait=charge.addedKWh>0?queueSeconds:0
+    const resume=inbound.seconds+2*stop.eachWaySeconds+wait+charge.seconds
+    if(!Number.isFinite(resume)||resume>86400)return fail('stop-outside-one-day-model')
+    const outbound=net.leg(stop.node,to,clock,resume)
+    if(!outbound)return fail('no-supported-outbound-path')
+    if(resume+outbound.seconds>86400)return fail('journey-outside-one-day-model')
+    const remainingAfter=atDockKWh+charge.addedKWh-energy(outbound.meters)
+    if(remainingAfter<reserveKWh-1e-9)return fail('reserve-after-charge','infeasible')
+    const finalKWh=Math.max(reserveKWh,remainingAfter)
+    const describe=leg=>({
+      seconds:leg.seconds,meters:leg.meters,sections:leg.steps.map(s=>s.arc.edge),
+      changes:leg.steps.flatMap(s=>s.parts.slice(1).map(p=>({
+        section:s.arc.edge,elapsed:p.enter,kmh:p.kmh
+      })))
+    })
+    return {synthetic:true,status:'modeled',seconds:resume+outbound.seconds,
+      arrival:start+resume+outbound.seconds,atDockKWh,finalKWh,charge,wait,
+      connectorSeconds:2*stop.eachWaySeconds,resume,
+      inbound:describe(inbound),outbound:describe(outbound)}
+  }
+
+  // Enumerate the chosen cases. No interpolation or probability assumptions.
+  function sample(base,departures,cases){
+    if(!Array.isArray(departures)||!departures.length||!Array.isArray(cases)||!cases.length)
+      throw RangeError('Missing departure or scenario')
+    return departures.map(start=>{
+      const outcomes=cases.map(options=>simulate({...base,...options,start}))
+      const arrivals=outcomes.filter(row=>row.status==='modeled').map(row=>row.arrival)
+      return {start,outcomes,modeled:arrivals.length,
+        arrivalRange:arrivals.length===cases.length?[Math.min(...arrivals),Math.max(...arrivals)]:null}
+    })
+  }
+  return {simulate,sample}
+}
+
+function demonstration(data){
+  const base={from:2644,to:6256,day:0,wet:false,flip:null,capacityKWh:60,targetKWh:48,
+    reserveKWh:4,whPerKm:200,
+    stop:{kind:'synthetic-connector',node:5026,powerKW:100,eachWayMeters:80,eachWaySeconds:30}}
+  const cases=[]
+  for(const initialKWh of [30,39])for(const queueSeconds of [0,300])
+    for(const curve of [[[1,100]],[[0.6,110],[0.8,60],[1,30]]])
+      for(const closures of [[],[334699573]])
+        cases.push({initialKWh,queueSeconds,curve,closures})
+  const departures=[40,45,50,55].map(minute=>21*3600+minute*60)
+  return {synthetic:true,warning:'Simulation only. No verified entrance or navigation.',
+    source:data.source,roadSha256:data.sha256,attribution:'© OpenStreetMap contributors, ODbL 1.0',
+    base,cases,windows:experiment(data).sample(base,departures,cases)}
+}
+
+if(typeof module!=='undefined'&&require.main===module){
+  const raw=require('node:fs').readFileSync(require('node:path').join(__dirname,'karlsruhe.js'),'utf8')
+  const data=JSON.parse(raw.trim().replace(/^const region = /,'').replace(/;$/,''))
+  console.log(JSON.stringify(demonstration(data),null,2))
+}
+
+if(typeof module!=='undefined')module.exports={charging,experiment,demonstration}

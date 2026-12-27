@@ -71,28 +71,29 @@ function timedNetwork(data,makeGraph){
     return t
   }
 
-  function replay(path,options,frozen){
-    let seconds=0,meters=0
+  function replay(path,options,frozen,offset=0){
+    let seconds=offset,meters=0
     const steps=path.map(arc=>{
       const parts=[],enter=seconds
       seconds=traverse(arc,enter,options,frozen,parts)
       meters+=arc.meters
       return {arc,enter,exit:seconds,parts}
     })
-    return {steps,seconds,meters}
+    return {steps,seconds:seconds-offset,meters}
   }
 
   // Positive, clock-dependent speeds give a FIFO network. Each earlier arrival
   // dominates every later arrival at the same node. Revisit improved labels.
-  function solve(from,to,options,frozen){
+  function solve(from,to,options,frozen,offset=0){
     const best=new Float64Array(adj.length).fill(Infinity)
     const prev=[],queue=[from],pending=new Uint8Array(adj.length)
-    best[from]=0
+    best[from]=offset
     for(let i=0;i<queue.length;i++){
       const u=queue[i]
       pending[u]=0
       if(best[u]>=best[to])continue
       for(const arc of adj[u]){
+        if(options.closedWays?.has(data.edges[arc.edge][2]))continue
         if(options.strict&&(arc.missing||arc.unknown))continue
         const end=traverse(arc,best[u],options,frozen)
         if(end>=best[arc.to])continue
@@ -107,14 +108,27 @@ function timedNetwork(data,makeGraph){
     if(!Number.isFinite(best[to]))return null
     const path=[]
     for(let v=to;v!==from;v=prev[v].from)path.push(prev[v])
-    return replay(path.reverse(),options,frozen)
+    return replay(path.reverse(),options,frozen,offset)
   }
 
-  function compare(from,to,{day=0,start,wet=false,flip=null,strict=false}){
+  function validate(from,to,{day,start,wet,flip,strict}){
     if(![from,to,day,start].every(Number.isInteger)||!adj[from]||!adj[to]||
        day<0||day>6||start<0||start>=86400||typeof wet!=='boolean'||typeof strict!=='boolean'||
        flip!==null&&(!Number.isInteger(flip)||flip<=0))throw RangeError('Invalid trip settings')
+  }
+
+  // Steps keep the original departure clock. The leg duration excludes the offset.
+  function leg(from,to,{day,start,wet,flip,closedWays},offset=0){
+    const options={day,start,wet,flip,closedWays,strict:true}
+    validate(from,to,options)
+    if(!Number.isFinite(offset)||offset<0||!(closedWays instanceof Set))
+      throw RangeError('Invalid elapsed time or closures')
+    return solve(from,to,options,false,offset)
+  }
+
+  function compare(from,to,{day=0,start,wet=false,flip=null,strict=false}){
     const options={day,start,wet,flip,strict}
+    validate(from,to,options)
     const fixed=solve(from,to,options,true)
     // Strict exclusions are independent of time, so reachability is identical.
     if(!fixed)return {fixed:null,same:null,timed:null}
@@ -122,6 +136,6 @@ function timedNetwork(data,makeGraph){
     const timed=solve(from,to,options,false)
     return {fixed,same,timed}
   }
-  return {compare}
+  return {compare,leg}
 }
 if(typeof module!=='undefined')module.exports={timedNetwork,journeyPairs}
