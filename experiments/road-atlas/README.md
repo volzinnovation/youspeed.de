@@ -368,6 +368,74 @@ sections at one-second resolution, check the two original A3 outbound
 alternatives at the new times and enumerate every whole-second queue to
 check the calculated limits. The comparison covers those paths only.
 
+### A3/A5 · Which caller can afford to wait?
+
+Run these German examples from this directory. The two deadline arguments
+are seconds after 22:00, so `59 60` means 22:00:59 and 22:01:00.
+
+```sh
+node queue-pair.js --probe offen 23 6 59 60
+node queue-pair.js --probe offen 23 6 59 60 33
+node queue-pair.js --probe offen 23 6 59 60 29
+node queue-pair.js --fenster offen 6 59 60
+```
+
+The pair uses two separate copies of the previous A3 trip, each starting
+at 21:48. They share the assumptions and never compete for the same dock.
+After the road state come the delay at the origin, the new B queue bound,
+both deadlines and optionally the A queue bound (default 120). Use integer
+seconds from 0 to 120. `--fenster` omits the delay and scans all 121 values.
+`--bericht` prints seven examples. `--json` includes the alternatives,
+discard reasons and all four assignments of fresh replies.
+
+Before learning which answer will arrive, choose **S** for immediate
+departure or **W** for waiting. In `WS` only the first caller waits.
+A response intended for someone who already left cannot be passed on.
+A waiting caller either receives fresh B evidence at the specified time
+or takes the timeout branch. As above, each branch picks the stop with
+the earliest upper arrival bound, using A, B, C order for ties. Recheck
+each deadline against the actual modeled bounds. For example, C after
+24 seconds misses 22:01 but meets 22:01:01. A late best bound remains
+in the comparison with `selected: null`. Expired B never qualifies.
+
+**Exactly one fresh reply, recipient unknown.** Keep B's new bound at
+6 s. Here `WW` means both callers wait. Each margin uses the worst
+assignment for that caller. The combined gain uses a single assignment.
+
+| Delay | A bound | WW margin 1 | WW margin 2 | Worst combined gain | Best with both deadlines |
+| ---: | ---: | ---: | ---: | ---: | --- |
+| 22 s | 120 s | +1.609 s | +2.609 s | +2.807 s | WW |
+| 23 s | 120 s | −0.057 s | +0.943 s | +0.141 s | SS |
+| 23 s | 33 s | +0.463 s | +1.463 s | +0.661 s | WW |
+| 23 s | 34 s | −0.057 s | +0.943 s | +0.141 s | SS |
+| 23 s | 29 s | +4.463 s | +5.463 s | −55.281 s | SS |
+
+At 23 seconds in the second row, reply to caller 2 and caller 1 misses
+the deadline by 57 ms. Reversing the recipient keeps both on time with
+the **same** combined gain. If the recipient is known in advance, only
+that caller has to wait. If silence for both is possible, immediate
+departure protects both deadlines here.
+
+**A change in bounds can overstate a benefit.** In the last row,
+immediate A might have no queue. Comparing just the two latest arrivals
+suggests a combined gain of 2.719 s. Instead, compare against the earliest
+realization of each chosen immediate trip. A later departure may face
+the full queue. Repeating the very same stop at the same time uses the
+same realization. This accounts for a possible 58 s swing across two trips.
+
+`bestTotal` maximizes the minimum combined gain among policies meeting
+**both** deadlines for every allowed assignment. `bestNoLater` also
+requires no individual loss. Ties use SS, SW, WS, WW order. A null result
+means no policy qualifies. In the first four rows `bestNoLater` chooses
+SS. For the default A bound, both waiting improves the sum through 23 s,
+keeps both deadlines with that gain through 22 s and protects both
+individual arrival times only at zero delay.
+
+`node check-queue-pair.js` replays the A2 solver directly and enumerates
+joint queue endpoints and reply assignments. The schedules are hypothetical.
+A commercial admission, quota balance or old receipt alone provides no
+fresh route evidence. No service is contacted or real trip advised.
+
 ## Second study · A4 · An independent routing comparison
 
 Run `node check-reference.js` here first. The [small-network reference](path-reference.js)
