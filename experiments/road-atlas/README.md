@@ -416,3 +416,65 @@ An open-road control at exactly the same age with the same outage still
 selects Ost and arrives 22.35 s sooner. The delay compares travel times
 only when both choices match. Never subtract departure times from
 different snapshots to estimate the causal effect of the closure.
+
+### A5 follow-up · when the road and charger reports arrive separately
+
+At second 524, carrying the last open-road report forward would send
+the model to Mitte via fictional bridge way 4818690. The closure notice
+is still in transit. With the closure known at the same second, Mitte
+would be reached at age **900.4016 s**, beyond the 900 s evidence limit.
+The complete comparison would select Ost. The delayed replay withholds
+the choice until second 528. This is a synthetic failure case. It offers
+no road or charging advice.
+
+```sh
+node incident-timing.js
+node incident-timing.js --stdin < incident-timing.json
+node check-incident-timing.js
+```
+
+[The portable input](incident-timing.json) separates the preannounced
+issue schedule, actual message arrivals and decision times. All clocks
+are integer seconds from the frozen W3 cutoff at midnight in Berlin.
+An issue selects a scenario. It does not refresh the original observations.
+[The replay](incident-timing.js) checks every departure independently,
+including queries at which no message arrives. The earlier `incident.js`
+command and its input format remain available unchanged.
+
+- Each scheduled issue requires a complete road report and a complete
+  feed report. At decision time, only messages already received count.
+  A report arriving exactly then is visible. There is no assumed open road.
+- The latest scheduled issue must be present on **both** channels. Even
+  when both old reports agree, a missed issue suspends the decision.
+  `discardedCarryForward` records a rejected comparison for diagnosis.
+  While waiting for a pair, the replay returns no stop or alternatives.
+- Repeating the same report keeps its first receipt time. Conflicts block
+  a decision from the moment they become visible. A newer complete issue
+  replaces earlier reports. Delayed older reports cannot reverse it.
+
+| Second | Evidence and consequence |
+| ---: | --- |
+| 523–527 | The feed arrives before the closure. The old open road would still favor Mitte. |
+| 528 | Both reports for issue 523 are present. Only Ost and West remain comparable. |
+| 542–543 | With the bridge closed and an outage at Mitte, Ost reaches the dock at 899.7152 s, then 900.7152 s. West alone cannot support a ranking. |
+| 550–562 | Reopening takes 12 s to arrive. At receipt, Ost is still eligible. |
+| 563–566 | The feed is late. Carrying the old outage forward would select Ost at 564. The incoming report instead shows lost coverage. |
+| 620–621 | A complete open-road pair restores Mitte. The old closure issued at 546 finally arrives at 621 and has no effect. |
+| 625–626 | Mitte crosses from 899.9968 s to 900.9968 s without a new message. The model abstains. |
+
+[The checks](check-incident-timing.js) replay every decision with future
+messages removed. They also isolate the two road changes without later
+updates. For a closure issued at 523, immediate arrival still permits a
+Mitte detour. Delays of 1–19 s leave Ost, and 20–24 s leave no ranking.
+For reopening at 550 with the outage unchanged, delivery by 564 permits
+Ost. One more second removes it. At 564, replacing just the outage with
+silence also removes the choice despite the eligible open-road path.
+
+A separate calculation reads the pinned directed edges and relaxes them
+repeatedly at 70,000 integer ticks per second. It applies the dry Sunday
+night conditions and adds the fictional link time. It checks all four
+Mitte and Ost dock boundaries without using the timed route solver. This
+control covers only the short inbound window on this fixture. It does
+not verify entrances, forecast future closures or model changes en route.
+The paired schedule is an experimental assumption. Independent real feeds
+would need their own evidence of completeness and compatible clocks.

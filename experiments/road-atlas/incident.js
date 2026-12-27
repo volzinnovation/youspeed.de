@@ -43,11 +43,15 @@ function pinned(name, digest) {
   return raw.toString('utf8')
 }
 
-function createReplay() {
+function loadStudy() {
   const raw = pinned('karlsruhe.js','c90b0633fee6618c1629ba393d6ca18bf7669aa0f34bd4293ca4a02eacbb82d1')
   pinned('fleet-samples.js','9590a779c058247737bbc62df9d173e365eadc472eda08dec9e1f5ecd8b05215')
   const roads = JSON.parse(raw.trim().replace(/^const region = /,'').replace(/;$/,''))
-  const plan = study(roads)
+  return {roads, plan:study(roads), way:WAY}
+}
+
+function createReplay() {
+  const {roads,plan} = loadStudy()
   function sections(run) {
     return [...run.inbound.sections,...run.outbound.sections]
   }
@@ -86,7 +90,7 @@ function createReplay() {
       fictionalBridgeWay:WAY, history, openControl:control, nominalDelayS:delayS}
   }
 }
-module.exports = { createReplay, ordered }
+module.exports = { createReplay, ordered, loadStudy }
 if (require.main === module) {
   const args = process.argv.slice(2)
   requireFact(!args.length || (args.length === 1 && args[0] === '--stdin'), 'Expected --stdin')
