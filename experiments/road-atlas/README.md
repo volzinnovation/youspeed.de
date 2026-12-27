@@ -1139,3 +1139,70 @@ afterward. The issuer, scope and two terminal road histories are inventions.
 There is no authentication or live data, and no search for a different
 stop after the fork. No physical waiting place or actual arrival follows
 from the arithmetic. Prior reports, routes and device behavior stay fixed.
+
+### After commitment, do pairwise checks justify a promise?
+
+The [dock exercise](fork-dock.js) starts with a successful version of the
+preceding comparison. Move the replacement clearance to the bridge
+bulletin at 603.419700 s. The synthetic vehicle has committed to the bypass
+on silence. The later road bulletin confirms the bypass before its
+checkpoint. There is no return to the fork. The last modeled place to
+wait is this checkpoint, reached at 605.795700 s.
+
+```sh
+node fork-dock.js --bericht
+node fork-dock.js
+node fork-dock.js --stdin < fork-dock.json
+node check-fork-dock.js
+```
+
+This experiment adds one condition. Using the comparison again at dock
+entry requires current permission. The [three possible futures](fork-dock.json)
+are identical through the latest checkpoint release at 605.796000 s.
+With no additional hold, the dock is reached at 899.999700 s. The inclusive
+900 s deadline leaves **301** possible arrival ticks.
+
+| Future | Permission lost at dock time | Replacement usable from | Permitted ticks |
+|---|---:|---:|---:|
+| A | 899.999700 s | 899.999800 s | 201 |
+| B | 899.999800 s | 899.999900 s | 201 |
+| C | 899.999900 s | None | 200 |
+
+Each pair admits a release. A and B together allow the last 101 ticks.
+A and C allow the middle 100. B and C allow the first 100. **No tick
+survives all three.** By the time any of those gaps becomes visible the
+last checkpoint is behind the vehicle. Retrying there would rewrite
+the journey. The exercise withholds the promise.
+
+Change only B's `restoredUs` to `899999899`. Exactly one release now works.
+An additional 199 µs of waiting gives a checkpoint release at 605.795899 s
+and a dock entry at 899.999899 s. That choice depends on knowing the
+possible futures in advance, without knowing which one occurs.
+
+- Supply `bridge` or `bypass` for the already committed branch. Each of
+  1–64 alternative histories is either `null` for uninterrupted access or
+  one interval from `lostUs` inclusive to `restoredUs` exclusive. A null
+  restoration means no replacement. Each loss must be strictly after
+  every permitted checkpoint release. A restoration assumes independently
+  checked new evidence supporting the same stop.
+- Subtract the remaining travel time from each blocked interval and
+  intersect it with the possible checkpoint times. The complement of their
+  union gives `common.windows`, with both ends included. The earliest
+  common release yields `plan`. Without one, `common.witness` lists a
+  smallest set of histories, using zero-based indices, that rules out
+  every time. A single such history forces refusal even with foresight.
+- To obtain a smallest witness, consider the first tick still uncovered.
+  Any cover needs an interval containing it. Replacing that interval with
+  the one reaching furthest preserves all later coverage. Repeat on the
+  remaining suffix. This argument relies on one gap per history.
+
+The [independent check](check-fork-dock.js) tests authorization at each
+of 301 arrivals for every nonempty subset of eleven histories. Among
+2,047 sets, 575 admit a common release, 1,024 contain a history that
+forces refusal and 448 fail only in combination. It also enumerates
+subsets to verify minimum witness sizes and tests both branches at expiry.
+
+This is a fixed zero-idle-draw simulation with one extra permission check.
+It assumes unchanged road conditions and no additional hold after the
+checkpoint. It does not establish continuous access, physical charging
+availability, safe waiting places or driving advice.
