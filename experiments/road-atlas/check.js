@@ -108,6 +108,9 @@ for (const [i, edge] of edges.entries()) {
         for (const wet of [false, true]) {
           const cfg = {hour, weekday, wet}
           const actual = graph.evaluate(i, speed, cfg, reverse ? 'backward' : 'forward')
+          const inspected = graph.inspect(i, cfg)[reverse ? 'backward' : 'forward']
+          assert.equal(inspected.kmh, actual.kmh)
+          assert.equal(inspected.sourceEvidence, actual.evidence)
           assert.equal(actual.kmh, expectedSpeed(edge, reverse, cfg),
                        JSON.stringify({way: edge[2], reverse, cfg}))
           conditionalChecks++
@@ -206,3 +209,97 @@ for (const [x, y, u, v] of presets) {
   }
 }
 console.log(`PASS: directional, time, weather and reachability fixtures. ${conditionalChecks} conditional speed checks. ${comparisons} independent route comparisons across ${presets.length} Karlsruhe presets, including ${closures} closures.`)
+
+// Evidence parity and transport checks for the isolated atlas.
+const trace = require('./trace.js')
+const directional = edges.map((e,i)=>[e,i]).filter(([e])=>
+  !e[7]['maxspeed:conditional'] && (e[7]['maxspeed:forward:conditional'] || e[7]['maxspeed:backward:conditional']))
+assert.deepEqual(directional.map(([e])=>e[2]),[1026124744,1026124745])
+for(const [e,i] of directional){
+  const restricted=e[2]===1026124744?'backward':'forward'
+  const other=restricted==='forward'?'backward':'forward'
+  for(const [hour,minute,weekday,active] of [[6,59,true,false],[7,0,true,true],[16,59,true,true],
+    [17,0,true,false],[9,0,false,false]]){
+    const settings={...day,hour,minute,weekday}
+    const report=graph.inspect(i,settings)
+    assert.equal(report[restricted].rule.active,active)
+    assert.equal(report[restricted].rule.source,'maxspeed:'+restricted+':conditional')
+    assert.equal(report[restricted].kmh,active?30:50)
+    assert.equal(report[other].kmh,50)
+    assert.equal(report[other].rule.kind,'none')
+    const capped=graph.inspect(i,{...settings,way:e[2],limit:20})
+    assert.equal(capped[restricted].beforeKmh,active?30:50)
+    assert.equal(capped[restricted].kmh,20)
+    const closed=graph.inspect(i,{...settings,way:e[2],limit:0})
+    assert.equal(closed[restricted].kmh,null)
+    assert.equal(closed[restricted].rule.active,active)
+  }
+}
+const one = (tags,f=0,r=50,road='primary') => makeGraph({
+  nodes:[[0,0],[1,1]],edges:[fixture(0,1,1,f,r,1,tags,road)]
+})
+const unresolved=one({'maxspeed:conditional':'30 @ (hgv AND maxweight>7.5)'},0,-1,'living_street').inspect(0,day)
+assert.equal(unresolved.backward.evidence,'forbidden')
+assert.equal(unresolved.backward.kmh,null)
+assert.equal(unresolved.forward.rule.kind,'unresolved')
+assert.equal(unresolved.forward.assumed,true)
+assert.equal(unresolved.forward.fallbackKmh,7)
+const mixed=one({'maxspeed:conditional':'50 @ wet','maxspeed:forward:conditional':'20 @ (22:15-06:45)'})
+for(const [hour,minute,active] of [[22,14,false],[22,15,true],[6,44,true],[6,45,false]]){
+  const r=mixed.inspect(0,{hour,minute,wet:true})
+  assert.equal(r.forward.rule.active,active)
+  assert.equal(r.forward.rule.overnight,true)
+  assert.equal(r.forward.kmh,active?20:30)
+  assert.equal(r.backward.kmh,50)
+}
+for (const raw of ['80 @ (25:00-03:00)','0 @ wet','30 @ (Mo-Fr 22:00-06:00)']){
+  assert.equal(one({'maxspeed:conditional':raw}).inspect(0,day).forward.rule.kind,'unresolved')
+}
+let exported=0
+for(const [x,y,u,v] of presets){
+  const from=nearest(x,y),to=nearest(u,v)
+  const normal=graph.route(from,to,day)
+  const focus=normal.steps[0].edge
+  const settings={...day,way:edges[focus][2],limit:20}
+  const updated=graph.route(from,to,settings)
+  const before=JSON.stringify(edges[focus])
+  const file=JSON.parse(JSON.stringify(trace(region,graph,{from,to,normal,updated,settings,focus})))
+  assert.equal(file.type,'FeatureCollection')
+  assert.equal(file.source.sourceDatabaseSha256,region.sha256)
+  assert.equal(file.inspected.way,settings.way)
+  assert.equal(JSON.stringify(edges[focus]),before)
+  assert.equal(file.features.length,normal.steps.length+updated.steps.length)
+  for(const [journey,path] of [['baseline',normal],['scenario',updated]]){
+    let elapsed=0,meters=0,last
+    const features=file.features.filter(f=>f.properties.journey===journey)
+    assert.equal(features.length,path.steps.length)
+    features.forEach(({geometry,properties:p},i)=>{
+      const step=path.steps[i]
+      const e=edges[step.edge]
+      assert.equal(p.sequence,i+1)
+      assert.equal(p.direction,step.from===e[0]?'forward':'backward')
+      assert.equal(p.kmh,step.kmh)
+      assert.equal(geometry.coordinates.length,e[9].length+2)
+      if(last)assert.deepEqual(geometry.coordinates[0],last)
+      last=geometry.coordinates.at(-1)
+      for(const [at,n] of [[0,step.from],[-1,step.to]]){
+        const [lon,lat]=geometry.coordinates.at(at)
+        assert.ok(Math.abs((lon-8.41)*73000-nodes[n][0])<0.01)
+        assert.ok(Math.abs((49-lat)*111200-nodes[n][1])<0.01)
+      }
+      close(p.startSeconds,elapsed,'elapsed')
+      close(p.startMeters,meters,'traveled')
+      elapsed+=p.seconds
+      meters+=p.meters
+      close(p.endSeconds,elapsed,'end seconds')
+      exported++
+    })
+    close(elapsed,path.seconds,'route seconds')
+    close(meters,path.meters,'route meters')
+  }
+}
+const empty=trace(region,graph,{from:0,to:0,normal:graph.route(0,0,day),updated:null,settings:day})
+assert.equal(empty.journeys.baseline.reachable,true)
+assert.equal(empty.journeys.scenario.reachable,false)
+assert.deepEqual(empty.features,[])
+console.log('PASS: both Kanalweg directions, minute boundaries, unresolved and blocked cases, '+exported+' ordered GeoJSON sections.')

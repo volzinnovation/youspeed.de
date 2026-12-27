@@ -5,26 +5,47 @@ function makeGraph({nodes,edges}) {
     if(f>=0) adjacency[a].push([i,b,f])
     if(r>=0) adjacency[b].push([i,a,r])
   })
-  function evaluate(index,speed,settings,direction){
+  // The trace, inspector and solver use the same decision. Keep source evidence
+  // separate from hypothetical limits, even when both result in the same speed.
+  function resolve(index,speed,settings,direction){
     const [, ,id,,road,,,tags]=edges[index]
-    const raw=tags["maxspeed:"+direction+":conditional"]||tags["maxspeed:conditional"]
-    let kmh=speed|| (road==='living_street'?7:30)
-    let evidence=speed?'mapped':'assumed'
+    const key='maxspeed:'+direction+':conditional'
+    const source=tags[key]?key:tags['maxspeed:conditional']?'maxspeed:conditional':null
+    const raw=source?tags[source]:null
+    const allowed=speed>=0
+    const fallback=allowed?(speed|| (road==='living_street'?7:30)):null
+    let kmh=fallback, evidence=speed?'mapped':'assumed'
+    const rule={source,raw,kind:raw?'unresolved':'none',active:null}
     const match=raw?.match(/^(\d+) @ \((Mo-Fr )?(\d\d):(\d\d)-(\d\d):(\d\d)\)$/)
     if(match){
       const [,value,week,startHour,startMin,endHour,endMin]=match
       const start=startHour*60+Number(startMin),end=endHour*60+Number(endMin)
-      const now=settings.hour*60
+      const now=settings.hour*60+(settings.minute??0)
       const within=start>end ? now>=start||now<end : now>=start&&now<end
-      if(within&&(!week||settings.weekday)){kmh=Number(value);evidence='time'}
-    } else if(raw&&/^\d+ @ wet$/.test(raw)){
-      if(settings.wet){kmh=parseInt(raw,10);evidence='wet'}
-    } else if(raw) evidence='unresolved'
-    if(id===settings.way){
-      if(settings.limit===0)return null
-      kmh=Math.min(kmh,settings.limit); evidence='scenario'
+      if(+value>0 && +startHour<24 && +endHour<24 && +startMin<60 && +endMin<60 && start!==end && !(week && start>end)){
+        Object.assign(rule,{kind:'time',startMinute:start,endMinute:end,weekdayOnly:!!week,
+          overnight:start>end,active:within&&(!week||settings.weekday),kmh:+value})
+      }
+    } else if(raw&&/^\d+ @ wet$/.test(raw)&&parseInt(raw,10)>0){
+      Object.assign(rule,{kind:'wet',active:settings.wet,kmh:parseInt(raw,10)})
     }
-    return {kmh,evidence}
+    if(rule.active){kmh=rule.kmh;evidence=rule.kind}
+    if(rule.kind==='unresolved')evidence='unresolved'
+    const cap=id===settings.way&&settings.limit>=0?settings.limit:null
+    const effective=(!allowed||cap===0)?null:cap===null?kmh:Math.min(kmh,cap)
+    return {direction,allowed,baseKmh:speed>0?speed:null,fallbackKmh:fallback,assumed:speed===0,
+      rule,sourceEvidence:allowed?evidence:'forbidden',beforeKmh:allowed?kmh:null,
+      interventionKmh:cap,kmh:effective,
+      evidence:!allowed?'forbidden':cap===0?'closed':cap!==null?'scenario':evidence}
+  }
+  function evaluate(index,speed,settings,direction){
+    const {kmh,evidence}=resolve(index,speed,settings,direction)
+    return kmh===null?null:{kmh,evidence}
+  }
+  function inspect(index,settings){
+    const e=edges[index]
+    return {edge:index,way:e[2],name:e[3],road:e[4],from:e[0],to:e[1],meters:e[8],tags:e[7],
+      forward:resolve(index,e[5],settings,'forward'),backward:resolve(index,e[6],settings,'backward')}
   }
   function route(from,to,settings) {
     const queue=[],best=new Float64Array(nodes.length).fill(Infinity),prev=[]
@@ -80,6 +101,6 @@ function makeGraph({nodes,edges}) {
     })
     return id
   }
-  return {route,nearest,evaluate}
+  return {route,nearest,evaluate,inspect}
 }
 if(typeof module!=='undefined') module.exports=makeGraph
