@@ -4,8 +4,9 @@
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
+const {createHash,randomUUID} = require('node:crypto')
 const {setup,timings,inspect,review,cancel,retry} = require('./freiburg-receipt')
-const {attempt,attribution} = require('./freiburg-restart')
+const {attempt,attribution,schedule} = require('./freiburg-restart')
 const check = ok=>{if (!ok) throw RangeError('Beide Aufträge getrennt prüfen')}
 
 function files(folder,initial) {
@@ -14,46 +15,102 @@ function files(folder,initial) {
   return {file:path.join(folder,'authority.db'),driver:path.join(folder,'driver.db'),initial}
 }
 
-function read({file,driver,initial}) {
-  const view = inspect(file,driver,initial)
+function read({file,driver,initial},terms) {
+  const view = inspect(file,driver,initial,terms)
   check(view.state!=='unknown')
   return view
 }
 
+function termsOf(input) {
+  const fields = ['deadlineUs','withdrawUs','reserveUs']
+  check(input && Object.getPrototypeOf(input)===Object.prototype &&
+    Reflect.ownKeys(input).length===fields.length &&
+    fields.every(key=>Object.hasOwn(input,key) && 'value' in Object.getOwnPropertyDescriptor(input,key)))
+  const {deadlineUs,withdrawUs,reserveUs} = input
+  schedule(deadlineUs,withdrawUs,reserveUs)
+  check(!Object.is(deadlineUs,-0))
+  return {deadlineUs,withdrawUs,reserveUs}
+}
+
+// Keep the operator's copy separately. The checksum catches accidental
+// edits in this local exercise. It does not authenticate the operator.
+function slip(id,request,terms) {
+  const checksum = createHash('sha256').update(JSON.stringify({id,request,terms})).digest('hex')
+  return JSON.stringify({id,terms,checksum})
+}
+
+function approve(folder,original,request,terms) {
+  const {file,driver} = files(folder,original)
+  check(retry(file,driver,original,request)==='cancelled')
+  return slip(randomUUID(),request,termsOf(terms))
+}
+
+function plan(request,change) {
+  if (!change.length) return JSON.parse(request).prior.job
+  check(change.length===2)
+  const terms = termsOf(change[0]), approval = change[1]
+  check(typeof approval==='string' && approval.length<=512)
+  let id
+  try {id = JSON.parse(approval)?.id} catch {throw RangeError('Ungültige Freigabe')}
+  check(typeof id==='string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id))
+  check(approval===slip(id,request,terms))
+  return terms
+}
+
+// Keep the fixed directory as a second barrier to duplicate creation.
+// In the new exercise, crossing two approval slips for identical terms
+// must still fail even if the corresponding link was also replaced.
+function successor(folder,approval,create) {
+  const second = path.join(folder,'second')
+  if (create) fs.mkdirSync(second,{mode:0o700})
+  if (approval===undefined) return second
+  const s = fs.lstatSync(second)
+  check(s.isDirectory() && !(s.mode & 0o077))
+  const saved = path.join(second,JSON.parse(approval).id) // Validated in plan.
+  if (create) fs.mkdirSync(saved,{mode:0o700})
+  return saved
+}
+
 // Only an explicit operator decision reserves the single slot. A crash
 // during creation leaves it occupied for examination, never free to retry.
-function reissue(folder,original,request) {
+function reissue(folder,original,request,...change) {
   const {file,driver} = files(folder,original)
   const answer = retry(file,driver,original,request)
   if (answer==='too-late') return null
   check(answer==='cancelled')
-  const {deadlineUs,withdrawUs,reserveUs} = JSON.parse(request).prior.job
+  const {deadlineUs,withdrawUs,reserveUs} = plan(request,change)
   const link = path.join(folder,'successor')
   const fd = fs.openSync(link,'wx',0o600)
   try {
-    const next = path.join(folder,'second')
-    fs.mkdirSync(next,{mode:0o700})
+    const next = successor(folder,change[1],true)
     const {initial} = setup(next,deadlineUs,withdrawUs,reserveUs)
     check(JSON.parse(initial).job!==JSON.parse(original).job)
-    fs.writeFileSync(fd,JSON.stringify({request,initial}))
+    fs.writeFileSync(fd,JSON.stringify({request,initial,approval:change[1]}))
     fs.fsyncSync(fd)
   } finally {fs.closeSync(fd)}
-  return reopen(folder,original,request)
+  return reopen(folder,original,request,...change)
 }
 
-function reopen(folder,original,request) {
+function reopen(folder,original,request,...change) {
   const {file,driver} = files(folder,original)
   check(retry(file,driver,original,request)==='cancelled')
+  const terms = plan(request,change)
   const link = path.join(folder,'successor')
   const s = fs.lstatSync(link)
   check(s.isFile() && !(s.mode & 0o077) && s.size>0 && s.size<=8192)
   const saved = fs.readFileSync(link,'utf8')
   const {initial} = JSON.parse(saved)
-  check(saved===JSON.stringify({request,initial}))
-  const next = files(path.join(folder,'second'),initial)
-  read(next)
+  check(saved===JSON.stringify({request,initial,approval:change[1]}))
+  const next = files(successor(folder,change[1],false),initial)
+  read(next,terms)
   check(JSON.parse(initial).job!==JSON.parse(original).job)
   return next
+}
+
+function claim(folder,original,request,terms,approval,team,clock) {
+  const agreed = termsOf(terms)
+  const {file,driver,initial} = reopen(folder,original,request,agreed,approval)
+  return attempt(file,initial,team,clock,driver,agreed)
 }
 
 function history(folder,clocks) {
@@ -108,7 +165,7 @@ function report({rows,attribution}) {
     attribution].join('\n')
 }
 
-module.exports={reissue,reopen,exercise,report}
+module.exports={reissue,reopen,exercise,report,approve,claim}
 if (require.main===module) {
   const [mode='--bericht',...rest] = process.argv.slice(2)
   if (rest.length || !['--bericht','--json'].includes(mode)) throw RangeError('Nur --bericht oder --json')

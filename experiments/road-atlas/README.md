@@ -1037,6 +1037,52 @@ These checks assume current private files on one local filesystem.
 Copying or jointly rewinding the entire directory can still allow a
 second release. No power-loss guarantee, actual trip or charge.
 
+### A3/A5 · A new deadline after cancellation
+
+Run `node freiburg-terms.js --bericht` for the [German exercise](freiburg-terms.js)
+or `node freiburg-terms.js --json` for ten independent histories. The
+original attempt at 4 s lacks a current answer and the desk cancels it.
+Each new job starts its own clock. North tries first. South can try one
+microsecond later only if the receipt shows the first attempt failed.
+
+| Cases | What changes for the replacement | Result |
+| --- | --- | --- |
+| 1–3 | A would arrive at 8 s. The deadline is exact, 1 µs earlier or 1 µs later. | Only case 2 misses. |
+| 4–5 | A is withdrawn at 4.244000 or 4.244001 s. There is no B. | The earlier withdrawal blocks both attempts. The later one allows North. |
+| 6 | A is withdrawn at the first check. B becomes available 1 µs later. | South can use B. |
+| 7–8 | B is already available when A is withdrawn. | B meets 8.864000 s exactly and misses 8.863999 s. |
+| 9 | Both have support at North's check. | A arrives first. |
+| 10 | Same events as case 6. North waits until 4.38 s. | B's evidence covers arrival at 9 s exactly. |
+
+Use the [reissue module](freiburg-reissue.js) with the original sheet
+and exact cancellation request. The operator calls
+`approve(folder,original,request,terms)` after a confirmed cancellation.
+Keep that private approval string separately. Supply all three fields
+in `terms` as integer microseconds. Use explicit `null` for absent events.
+
+```js
+const terms = {deadlineUs:9000000,withdrawUs:4244000,reserveUs:4244001}
+const approval = approve(folder,original,request,terms)
+const params = [folder,original,request,terms,approval]
+reissue(...params)
+claim(...params,'north',()=>4244000)
+const next = reopen(...params)
+```
+
+Only `reissue` occupies the shared slot. A competing old-style issue
+with unchanged terms can still win that race. On restart use `reopen`
+with the same inputs and check both records. For new attempts use
+`claim` so all three fields are compared again under the write lock.
+The ordinary desk sheet omits both event times. An `open` result can
+mean both teams have already tried and neither obtained a release.
+
+Run `node check-freiburg-terms.js` for 115 schedules checked against
+road lengths and speeds, crossed approvals, altered event records, an
+interrupted installation, a process exiting without its answer and three
+writers competing for one slot. These synthetic checks assume the trusted
+operator and current files above. Checksums cannot establish identity or
+detect complete rollback. No navigation, actual dispatch or charge.
+
 ## Second study · A5 · Woladen handoff
 
 Open [Wenn der Ladestopp ausfällt](woladen.html) from disk. Switch from

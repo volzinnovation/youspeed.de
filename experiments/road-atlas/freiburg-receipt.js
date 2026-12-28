@@ -183,10 +183,11 @@ function retry(file,driver,copy,request) {
   })
 }
 
-function inspect(file,driver,copy) {
+function inspect(file,driver,copy,terms=undefined) {
   try {
     return transaction(file,driver,true,(db,book)=>{
-      const {view,rows,cancellation} = book.verify(db,copy)
+      const {job,view,rows,cancellation} = book.verify(db,copy)
+      if (terms!==undefined) lab.checkSchedule(job,terms)
       const outcomes = ['north','south'].map(team=>rows.find(r=>r.team===team)?.reason??null)
       const result = {state:view.state,outcomes}
       if (cancellation) result.cancellation = cancellation.decision

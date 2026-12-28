@@ -46,6 +46,13 @@ function schedule(deadlineUs,withdrawUs,reserveUs) {
   check(reserveUs===null || (time(reserveUs) && reserveUs>firstUs && reserveUs<=9000000))
 }
 
+// The desk sheet omits both event times. Check all three fields against
+// the approved terms inside the same transaction as the read or claim.
+function checkSchedule(job,terms) {
+  check(job.deadlineUs===terms.deadlineUs && job.withdrawUs===terms.withdrawUs &&
+    job.reserveUs===terms.reserveUs)
+}
+
 function setup(folder,deadlineUs=8000000,withdrawUs=null,reserveUs=null) {
   schedule(deadlineUs,withdrawUs,reserveUs)
   const file = path.join(folder,'authority.db')
@@ -68,7 +75,7 @@ function setup(folder,deadlineUs=8000000,withdrawUs=null,reserveUs=null) {
 
 // Both teams have one claim after the change from driver 1 to 2. Acquire
 // the register first. A waiting worker cannot use the time it joined the queue.
-function attempt(file,copy,team,clock,driver=null) {
+function attempt(file,copy,team,clock,driver=null,terms=undefined) {
   check(teams.includes(team) && typeof clock==='function' && fs.lstatSync(file).isFile())
   if (driver!==null) check(!(fs.lstatSync(file).mode & 0o077))
   const db = new DatabaseSync(file)
@@ -84,6 +91,7 @@ function attempt(file,copy,team,clock,driver=null) {
     const rows = db.prepare('SELECT * FROM log ORDER BY n').all()
     check(jobs.length===1 && rows.every((r,i)=>r.n===i+1))
     const [job] = jobs
+    if (terms!==undefined) checkSchedule(job,terms)
     const prefixes = rows.map(r=>sheet(job,rows.slice(0,r.n)))
     check(copy===sheet(job,[]) || prefixes.includes(copy))
     const send = result=>{
@@ -176,4 +184,4 @@ if (require.main===module) {
   const result = exercise()
   console.log(mode==='--json'?JSON.stringify(result):report(result))
 }
-module.exports={setup,attempt,replay,exercise,report,attribution,sheet,settings,schedule,time}
+module.exports={setup,attempt,replay,exercise,report,attribution,sheet,settings,schedule,time,checkSchedule}
