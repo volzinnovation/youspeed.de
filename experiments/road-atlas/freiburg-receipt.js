@@ -224,13 +224,14 @@ function successorDesk(folder,original,request,terms,approval) {
     const {file,driver,initial} = reopen(folder,original,request,terms,approval)
     return transaction(file,driver,readOnly,(db,book)=>work(db,book,initial))
   }
-  function read() {
+  function read(id=randomUUID()) {
+    check(validId(id))
     return run(true,(db,book,copy)=>{
       const snapshot = book.verify(db,copy)
       lab.checkSchedule(snapshot.job,terms)
       const view = summary(snapshot)
       const remaining = view.state==='open'?teams.filter((_,i)=>view.outcomes[i]===null):[]
-      const next = snapshot.cancellation?null:ticket(randomUUID(),snapshot.prior,approval)
+      const next = snapshot.cancellation?null:ticket(id,snapshot.prior,approval)
       return {...view,remaining,request:next}
     })
   }

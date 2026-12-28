@@ -2312,3 +2312,32 @@ If they disagree, including after an interruption between commits, stop
 for review. Preserve all records. Restoring the gate alone can lose an early
 refusal that had no effect in either book. Coordinated rollback, operator
 authentication, further drivers and real dispatch are outside this model.
+
+### A3/A5 · Which ticket can recover the stop decision?
+
+Run `node freiburg-supervisors.js --bericht` for eight examples, or use
+`--json`. A registers the job and C asks for North's first claim. Before
+either step the desk gives X and Y different stop tickets for the same
+approval. Lose all replies and read the records with each ticket.
+
+| Order | North | X | Y |
+| --- | --- | --- | --- |
+| ACXY at 8 s | Released | Too late | Other ticket |
+| ACYX at 8 s | Released | Other ticket | Too late |
+| AXCY | Already stopped | Cancelled | Other ticket |
+| CYAX | Too early | Other ticket | Cancelled |
+
+The first committed stop owns the decision, even if a booking already
+stands. The other ticket reports a conflict. That answer is possible
+even before the second submission, so it proves nothing about delivery.
+A missing, damaged or unrelated ticket gives no answer. A read cannot
+place a stop. A blocked registration leaves the first ID in the occupied
+slot. After registration the driver record binds the cancellation to
+that ID. Check both against the gate before using a recovered answer.
+
+Run `node check-freiburg-supervisors.js` for 24 orderings under each
+of three schedules and two races with duplicate submissions. The paired
+exercise uses a fresh gate and pre-issued IDs. Keep the roster private.
+This model assumes cooperative local writers and current records.
+It cannot authenticate a person, detect joint rollback or confirm
+delivery. The one-supervisor exercise still uses its own gate.
