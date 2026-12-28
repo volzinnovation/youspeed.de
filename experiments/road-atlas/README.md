@@ -996,6 +996,47 @@ an accepted cancellation. If their currency is uncertain, stop for
 independent review. The exercise issues no further route, sends no
 message and carries no charge.
 
+### A3/A5 · A new job after cancellation
+
+Can the desk offer another job with the same driver and deadline?
+Run `node freiburg-reissue.js --bericht` for the [German exercise](freiburg-reissue.js)
+or `node freiburg-reissue.js --json` for the seven histories above.
+Only cases 1, 3, 4 and 6 have a confirmed cancellation. In the other
+three cases the first handoff still counts, so the desk refuses a
+replacement.
+
+Each replacement starts a separate simulation with the same timing
+rules and its own time origin. Even when the first deadline has passed,
+the second job can reach its own target at 8 s. North tries at exactly
+4.244000 s and loses the reply. A delayed copy of the old request still
+says `cancelled` on the original. The replacement rejects it as `stale`
+both before the first attempt and after reopening. A fresh request on
+the replacement comes back `too-late`. The new handoff stands.
+
+For the private two-file fixture, keep one trusted directory per
+original job. Save its original sheet and exact request separately.
+
+- `retry(file,driver,copy,request)` in [the receipt module](freiburg-receipt.js)
+  checks both records in a read-only transaction. It can recover a
+  committed answer. It cannot register a pending cancellation.
+- Only a separate operator action, `reissue(folder,original,request)`,
+  can reserve a successor. It checks the original decision, reserves
+  one private file by exclusive creation, creates the second pair of
+  records and saves the binding to the new sheet. A second writer
+  cannot claim that slot.
+- After a lost reply use `reopen(folder,original,request)`. It checks
+  both pairs against the saved binding. An interrupted creation, missing
+  file or mismatched history calls for review. Keep the reservation in
+  place even if it is empty.
+
+Run `node check-freiburg-reissue.js` for crossed records, identical
+decisions on different jobs, two competing writers, a lost reply in
+another process and a briefly locked driver file. The existing five-second
+SQLite wait now applies when attaching the driver book too.
+These checks assume current private files on one local filesystem.
+Copying or jointly rewinding the entire directory can still allow a
+second release. No power-loss guarantee, actual trip or charge.
+
 ## Second study · A5 · Woladen handoff
 
 Open [Wenn der Ladestopp ausfällt](woladen.html) from disk. Switch from

@@ -143,8 +143,9 @@ function transaction(file,driver,readOnly,work) {
   const db = new DatabaseSync(file,{readOnly})
   try {
     const book = journal(driver)
-    book.attach(db,readOnly)
+    // Attaching the second file can already encounter a competing writer.
     db.exec('PRAGMA busy_timeout=5000')
+    book.attach(db,readOnly)
     db.exec(readOnly?'PRAGMA query_only=ON; BEGIN':'PRAGMA synchronous=FULL; BEGIN IMMEDIATE')
     const result = work(db,book)
     db.exec('COMMIT')
@@ -163,6 +164,23 @@ function review(file,driver,copy) {
 function cancel(file,driver,copy,request) {
   check(typeof request==='string' && request.length<=4096)
   return transaction(file,driver,false,(db,book)=>book.stop(db,copy,request))
+}
+
+// A delayed retry is a read, never the first decision on a second job.
+// Even when both sheets have the same visible details, compare assignment
+// identity before asking whether the current job has had any attempts.
+function retry(file,driver,copy,request) {
+  check(typeof request==='string' && request.length<=4096)
+  let parsed
+  try {parsed = JSON.parse(request)} catch {throw RangeError('Ungültiger Stornoantrag')}
+  check(validId(parsed?.id) && validId(parsed?.prior?.job?.id))
+  check(request===ticket(parsed.id,parsed.prior))
+  return transaction(file,driver,true,(db,book)=>{
+    const {prior,cancellation} = book.verify(db,copy)
+    if (parsed.prior.job.id!==prior.job.id) return 'stale'
+    check(cancellation && request===ticket(cancellation.id,prior))
+    return cancellation.decision
+  })
 }
 
 function inspect(file,driver,copy) {
@@ -230,7 +248,7 @@ function report({checks,weak,missing,twin,joint,attribution}) {
     'Nur Modellentscheidungen. Kein Empfangsnachweis, keine Navigation oder Abrechnung.',attribution].join('\n')
 }
 
-module.exports={setup,inspect,register,matrix,report,review,cancel,timings}
+module.exports={setup,inspect,register,matrix,report,review,cancel,retry,timings}
 
 if (require.main===module) {
   const [mode='--bericht',...rest] = process.argv.slice(2)

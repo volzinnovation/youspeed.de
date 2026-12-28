@@ -74,8 +74,9 @@ function attempt(file,copy,team,clock,driver=null) {
   const db = new DatabaseSync(file)
   try {
     const book = driver===null?null:require('./freiburg-receipt').register(driver)
+    db.exec('PRAGMA busy_timeout=5000')
     if (book) book.attach(db)
-    db.exec('PRAGMA busy_timeout=5000; PRAGMA synchronous=FULL; BEGIN IMMEDIATE')
+    db.exec('PRAGMA synchronous=FULL; BEGIN IMMEDIATE')
     // Enrolled jobs must use their separate driver record, even on retry.
     if (!book) check(db.prepare('PRAGMA main.user_version').get().user_version===0)
     const receipt = book?.verify(db,copy)
