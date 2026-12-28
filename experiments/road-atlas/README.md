@@ -835,6 +835,48 @@ process loss or rollback can defeat the single-release guarantee. This
 is a serial simulation with controlled interleavings. It establishes no
 physical departure, route safety, delivery, reservation or fee.
 
+### A3/A5 · Restart with an old desk copy
+
+The [restart exercise](freiburg-restart.js) starts after the change to
+driver 2. North and south have one attempt each for the same synthetic
+job. The desk file may be restored from an earlier copy. The independent
+SQLite register must stay current. Uses the built-in `node:sqlite`
+module (tested on Node 23.10, which prints an experimental warning).
+
+```sh
+node freiburg-restart.js --bericht
+node freiburg-restart.js --json
+node check-freiburg-restart.js
+```
+
+Each attempt opens the register, acquires the write lock and checks the
+desk file against the job and its recorded prefixes. A release consumes
+the job before a reply can leave. A missing reply gives no route or ETA.
+A retry after a refused first attempt reconstructs the earlier checks
+from their times and the fixed event schedule. It samples the clock under
+the lock and compares both entrances again. An observed withdrawal
+changes the trusted issue 300 ms before the notice arrives.
+
+Try `replay({atUs:4099999,secondUs:4244000})` in the module. The correction
+is missing at the first check. On restart A just meets 8 s. Another
+microsecond misses. For B use
+`replay({withdrawUs:4244000,reserveUs:4244001,deadlineUs:9000000,secondUs:4380000})`.
+One more microsecond would exceed both the target and the evidence
+horizon, so the model reports insufficient evidence first. The default
+first operator is `north`. Use `first:'south'` to reverse order, `lost:false`
+for a confirmed first release, or `rollback:false` to keep the current
+copy. The aggregate `released` count belongs to the test observer.
+
+The [controls](check-freiburg-restart.js) compare 112 two-attempt runs
+with independent windows from the frozen road lengths. Two separate
+processes competing on one database release once. A process that commits
+and exits without replying still consumes its claim. A failed insert
+leaves no release. Restoring both records or trusting two unrelated
+registers permits two departures. All files are disposable. The model
+assumes a trusted local directory, register, operators and clock. The
+recorded instant is the simulated decision time. No claim about power
+loss, wall-clock commit time, vehicle movement, fees or navigation.
+
 ## Second study · A5 · Woladen handoff
 
 Open [Wenn der Ladestopp ausfällt](woladen.html) from disk. Switch from
