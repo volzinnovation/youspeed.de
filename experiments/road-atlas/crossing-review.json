@@ -1,0 +1,12 @@
+{
+  "schema":"road-crossing-review/1",
+  "synthetic":true,
+  "scheduleUs":[657000000,658000000,659000000,660000000],
+  "messages":[
+    {"issuedUs":657000000,"receivedUs":657000000,"value":"open"},
+    {"issuedUs":658000000,"receivedUs":700000000,"value":"closed"},
+    {"issuedUs":659000000,"receivedUs":659000000,"value":"open"},
+    {"issuedUs":660000000,"receivedUs":660000000,"value":"open"}
+  ],
+  "queriesUs":[659627999,659628000,699999999,700000000,900000000,900000001]
+}

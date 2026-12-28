@@ -1,0 +1,22 @@
+{
+  "schema": "road-incident-timing/1",
+  "synthetic": true,
+  "schedule": [500,523,541,546,550,563,620],
+  "queries": [499,500,522,523,524,527,528,541,542,543,546,550,561,562,563,564,565,566,619,620,621,625,626,900,901],
+  "messages": [
+    {"issued":500, "received":500, "source":"feed", "value":"holiday"},
+    {"issued":500, "received":500, "source":"road", "value":"open"},
+    {"issued":523, "received":523, "source":"feed", "value":"holiday"},
+    {"issued":523, "received":528, "source":"road", "value":"closed"},
+    {"issued":541, "received":541, "source":"feed", "value":"outage"},
+    {"issued":541, "received":542, "source":"road", "value":"closed"},
+    {"issued":546, "received":546, "source":"feed", "value":"outage"},
+    {"issued":546, "received":621, "source":"road", "value":"closed"},
+    {"issued":550, "received":550, "source":"feed", "value":"outage"},
+    {"issued":550, "received":562, "source":"road", "value":"open"},
+    {"issued":563, "received":563, "source":"road", "value":"open"},
+    {"issued":563, "received":566, "source":"feed", "value":"silence"},
+    {"issued":620, "received":620, "source":"feed", "value":"holiday"},
+    {"issued":620, "received":620, "source":"road", "value":"open"}
+  ]
+}

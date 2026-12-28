@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Woladen · Drei Wege durch Karlsruhe</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--mute:#b8ced3;--green:#80f0cd;--line:#35535f;--gold:#ffce85}
+body{margin:0;background:#0c1a21;color:#eef8fc;font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1060px,92%);margin:24px auto}
+a{color:var(--green);text-underline-offset:4px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+nav,.controls,footer{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+nav,footer,.muted,label,small{font-size:14px;color:var(--mute)}
+h1,h2,p{margin:0}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.04;letter-spacing:-.04em;margin:28px 0 12px}
+h2{font-size:22px;letter-spacing:-.02em;color:var(--green)}
+.controls{justify-content:flex-start;gap:16px 30px;margin:20px 0;padding:16px 0;border-block:1px solid var(--line)}
+label{display:flex;align-items:center;gap:8px;cursor:pointer}
+select,button{font:inherit;color:inherit;background:#172e38;border:1px solid #587480;border-radius:5px;padding:8px}
+input{width:20px;height:20px;accent-color:var(--green)}
+.layout{display:grid;grid-template-columns:1fr 1.45fr;gap:24px}
+#options{display:grid;gap:8px;margin-top:12px}
+button{text-align:left;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:4px 8px;padding:12px}
+button small{grid-column:1 / -1}
+button:disabled{background:transparent;cursor:auto;color:var(--mute);border-style:dashed}
+button[aria-pressed=true]{border-color:var(--green);background:#143c3c}
+button b{color:var(--gold)}
+figure{margin:0}canvas{width:100%;display:block;height:260px;background:#122831;border-radius:6px}
+figcaption{margin:10px 0}
+#bars{height:11px;display:flex;gap:1px;margin:16px 0 7px}
+#bars span:first-child,.in{color:var(--green)}
+#bars span:nth-child(2),.stop{color:var(--gold)}
+#bars span:last-child,.out{color:#92bdff}
+#bars span{background:currentColor}
+footer{border-top:1px solid var(--line);margin-top:24px;padding-top:16px}
+footer p{max-width:84ch}
+@media(max-width:800px){.layout{grid-template-columns:1fr}.controls{gap:12px}nav{gap:4px}canvas{height:215px}}
+@media(max-width:480px){main{margin:14px auto}.controls label{width:100%;justify-content:space-between}.controls label:last-child{justify-content:flex-start}select{max-width:76%}button{padding:9px}h1{margin-top:18px}}
+</style>
+<main>
+<nav><a href="failures.html">← Robuste Routen</a><span>Karlsruhe · Woladen · Offline-Simulation</span></nav>
+<h1>Wenn der Ladestopp ausfällt</h1>
+<p>Wie verändert ein Ausfall die Ankunft? Vergleiche drei erfundene Stationen auf einem Kartenausschnitt. Keine Navigation.</p>
+<div class="controls">
+<label>Fall <select id="scene">
+<option value="holiday">Ferienbetrieb</option>
+<option value="outage">Mitte fällt aus</option>
+<option value="disruption">Ausfall und Belegung</option>
+<option value="silence">Meldelücke</option>
+</select></label>
+<label>Datenalter <select id="age">
+<option value="60">1 Minute</option><option value="600">10 Minuten</option>
+<option value="780">13 Minuten</option><option value="960">16 Minuten</option>
+</select></label>
+<label><input id="closure" type="checkbox">Kaiserallee gesperrt</label>
+</div>
+<div class="layout">
+<section><div role="status"><h2 id="verdict"></h2><p class="muted" id="basis"></p></div>
+<div id="options" aria-label="Routen anzeigen"></div></section>
+<figure><canvas id="roads" role="img"></canvas>
+<figcaption aria-live="polite" id="route"></figcaption><div id="bars" aria-hidden="true"></div>
+<p id="durations"></p></figure>
+</div>
+<footer>
+<p>Sonntag, 27.12.2026 · Berlin. Das Datenfenster endet um 00:00 Uhr. Beim Start und bei Ankunft an der Station dürfen höchstens 15 Minuten vergangen sein. Diese Grenze ist eine Annahme. Der Zustand kann sich während der Fahrt ändern.</p>
+<p>Geladen werden 30 kWh bei höchstens 180 kW. Gestrichelte Linie und Bernstein markieren die erfundene Zufahrt. Sie misst 80 m je Richtung. Der Zeitaufschlag von Woladen deckt Zufahrt und Wartezeit ab. Der Unsicherheitszuschlag verlängert die mögliche Wartezeit.</p>
+<span>Straßenstand 13.09.2026 · © OpenStreetMap-Mitwirkende · ODbL 1.0</span>
+</footer>
+</main>
+<script src="karlsruhe.js"></script>
+<script src="graph.js"></script>
+<script src="journey.js"></script>
+<script src="departures.js"></script>
+<script src="fleet-samples.js"></script>
+<script src="fleet-routes.js"></script>
+<script src="fleet-view.js"></script>
+</html>

@@ -1,0 +1,24 @@
+{
+  "schema": "road-commitment/1",
+  "synthetic": true,
+  "initialMilliWh": 4430120,
+  "feedThroughUs": 899715200,
+  "roadThroughS": 550,
+  "withdrawnAtS": {"feed": null, "road": 545},
+  "timing": {
+    "schema": "road-incident-timing/1",
+    "synthetic": true,
+    "schedule": [540, 541, 544, 546],
+    "queries": [540, 541, 542, 543, 544, 545, 546],
+    "messages": [
+      {"issued":540, "received":540, "source":"feed", "value":"outage"},
+      {"issued":540, "received":540, "source":"road", "value":"open"},
+      {"issued":541, "received":541, "source":"feed", "value":"outage"},
+      {"issued":541, "received":542, "source":"road", "value":"closed"},
+      {"issued":544, "received":544, "source":"feed", "value":"holiday"},
+      {"issued":544, "received":544, "source":"road", "value":"open"},
+      {"issued":546, "received":546, "source":"feed", "value":"holiday"},
+      {"issued":546, "received":546, "source":"road", "value":"open"}
+    ]
+  }
+}

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Abfahrt mit Ladestopp · Straßenatlas Karlsruhe</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--teal:#79ebd3;--orange:#ffc776;--muted:#bad0d7;--line:#354d58}
+body{margin:0;color:#eaf3f7;background:#0c1a21;font:15px/1.48 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1120px,92%);margin:24px auto}
+a,:focus-visible{color:var(--teal);text-underline-offset:4px}
+:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+header,footer,.controls{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+header,footer,.hint,label,small{font-size:13px;color:var(--muted)}
+h1,h2,p{margin:0}
+h1{font-size:clamp(29px,4.2vw,48px);line-height:1.08;letter-spacing:-.04em;margin:28px 0 12px}
+h2{font-size:20px;letter-spacing:-.025em;line-height:1.25}
+p{max-width:76ch}
+.controls{margin:22px 0 30px;padding:14px 0;border-block:1px solid var(--line);justify-content:flex-start;gap:12px 24px}
+select,button{cursor:pointer;font:inherit;color:#eaf3f7;background:#152934;border:1px solid #53656e;border-radius:4px}
+select{display:block;font-size:15px;margin-top:4px;padding:8px;max-width:100%}
+article{display:grid;grid-template-columns:1.55fr 1fr;gap:5%}
+#axis{position:relative;height:20px;margin:26px 0 6px 72px;font-size:12px;color:var(--muted)}
+#axis span,#axis b{position:absolute}#axis b{left:37.5%;transform:translateX(-50%)}#axis span:nth-child(3){left:75%;transform:translateX(-50%)}#axis span:last-child{right:0}#axis b,#event{color:var(--orange)}
+#rows button{display:grid;align-items:center;grid-template-columns:72px 1fr;width:100%;padding:12px 0;gap:5px 0;border:1px solid transparent;background:none}
+#rows button:hover,#rows [aria-pressed=true]{background:#152934;border-color:var(--teal)}
+#rows b{font-size:17px}
+#rows small{grid-column:2;text-align:left}
+.track{position:relative;height:22px;background:#1a303a}
+.track:before{content:'';position:absolute;left:37.5%;top:-6px;bottom:-6px;border-left:1px dashed var(--orange)}
+.track i{position:absolute;background:#7d9ca8;top:8px;height:6px}
+.track em{position:absolute;top:3px;width:16px;height:16px;border:2px solid #0c1a21;background:var(--teal);border-radius:50%;transform:translateX(-50%);transition:left .2s ease}
+aside{border-left:1px solid var(--line);padding-left:9%}
+output{display:block;color:var(--teal);font-size:clamp(30px,3.8vw,48px);letter-spacing:-.03em}
+dl{margin:8px 0 18px;display:grid;grid-template-columns:1fr auto}
+dt,dd{margin:0;padding:7px 0;border-bottom:1px solid var(--line)}
+dd{text-align:right}
+footer{border-top:1px solid var(--line);padding:16px 0;margin-top:30px}
+#event{font-size:14px}
+@media(max-width:820px){article{display:block}aside{padding:18px 0 0;margin-top:14px;border:0;border-top:1px solid var(--line)}.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:15px 0}select{font-size:14px;width:100%}main{margin:15px auto}h1{margin-top:20px}header{gap:4px}#axis{margin-left:60px;font-size:11px}#rows button{grid-template-columns:60px 1fr;padding:8px 0}#rows b{font-size:15px}}
+@media(prefers-reduced-motion:reduce){.track em{transition:none}}
+</style>
+<main>
+<header><a href="journey.html">← Fahrzeit im Vergleich</a><a href="failures.html">Drei Ladestopps vergleichen →</a><span>Karlsruhe · Simulation mit fiktiver Ladesäule · Keine Navigation</span></header>
+<h1>Reicht die Zeit bis 22&nbsp;Uhr?</h1>
+<p>Am Montagabend ändert sich das Tempo auf der Moltkestraße. Vergleichen Sie vier Abfahrten mit einem Ladestopp. Nach dem Laden berechnet das Modell den weiteren Weg neu.</p>
+<div class="controls">
+<label>Akku beim Start<select id="initial"><option>30 kWh</option><option>39 kWh</option></select></label>
+<label>Ladekurve<select id="curve"><option>Konstant</option><option selected>Abgestuft</option></select></label>
+<label>Warten<select id="queue"><option>0 min</option><option>5 min</option><option>Unbekannt</option></select></label>
+<label>Weg 334699573<select id="closure"><option>Offen</option><option>Gesperrt</option></select></label>
+</div>
+<article>
+<section>
+<h2>Abfahrt und Ankunft</h2>
+<p class="hint">Wählen Sie links die Abfahrtszeit. Der Punkt zeigt die ausgewählte Variante. Der Balken umfasst alle 16 berechneten Fälle je Abfahrt.</p>
+<div id="axis"><span>21:45</span><b>22:00</b><span>22:15</span><span>22:25</span></div>
+<div id="rows" role="group" aria-label="Abfahrtszeit wählen"></div>
+</section>
+<aside aria-live="polite">
+<h2 id="start"></h2>
+<output id="arrival"></output>
+<p id="event"></p><dl id="detail"></dl>
+<p class="hint">Der Akku fasst 60 kWh. Das Ziel sind 48 kWh für die Weiterfahrt. Die Ladesäule liefert im Modell bis zu 100 kW. Ab 60 % Ladestand sinkt die Leistung bei der abgestuften Kurve auf 60 kW.</p>
+</aside>
+</article>
+<footer><p>Die Zufahrt ist frei erfunden. Bei keinem der 71 untersuchten Standorte ist die Einfahrt belegt. Die Balken zeigen ausgewählte Modellfälle. Bei unbekannter Wartezeit bleibt die Ankunft offen.</p><span>Straßenstand 13.09.2026 · © OpenStreetMap-Mitwirkende · ODbL 1.0</span></footer>
+</main>
+<script src="karlsruhe.js"></script>
+<script src="graph.js"></script>
+<script src="journey.js"></script>
+<script src="departures.js"></script>
+<script>
+'use strict'
+const get=id=>document.getElementById(id)
+const demo=demonstration(region)
+const clock=sec=>new Date(Math.round(sec)*1000).toISOString().slice(11,19)
+const number=n=>n.toFixed(2).replace('.',',')
+const place=t=>(t-(21*3600+45*60))/24+'%'
+const seconds=n=>number(n)+' s'
+let selected=0
+for(const [i,row] of demo.windows.entries()){
+  const button=document.createElement('button')
+  button.innerHTML='<b></b><span class="track" aria-hidden="true"><i></i><em></em></span><small></small>'
+  const [lo,hi]=row.arrivalRange
+  button.querySelector('b').textContent=clock(row.start).slice(0,5)
+  button.querySelector('small').textContent=clock(lo)+' – '+clock(hi)
+  Object.assign(button.querySelector('i').style,{left:place(lo),width:(hi-lo)/24+'%'})
+  button.onclick=()=>{selected=i;render()}
+  get('rows').append(button)
+}
+function render(){
+  const index=id=>get(id).selectedIndex
+  const choice=demo.cases.findIndex(c=>c.initialKWh===[30,39][index('initial')]&&
+    c.queueSeconds===[0,300][index('queue')]&&c.closures.length===index('closure')&&
+    (c.curve.length>1)===Boolean(index('curve')))
+  const rows=demo.windows.map(row=>row.outcomes[choice]??null)
+  for(const [i,button] of [...get('rows').children].entries()){
+    button.setAttribute('aria-pressed',String(i===selected))
+    const marker=button.querySelector('em')
+    const arrival=rows[i]?clock(rows[i].arrival):'offen'
+    button.setAttribute('aria-label','Abfahrt '+button.querySelector('b').textContent+
+      ', Ankunft '+arrival+', Modellbereich '+button.querySelector('small').textContent)
+    marker.hidden=!rows[i]
+    if(rows[i])marker.style.left=place(rows[i].arrival)
+  }
+  get('start').textContent='Abfahrt '+clock(demo.windows[selected].start).slice(0,5)+' Uhr'
+  const r=rows[selected]
+  get('detail').replaceChildren()
+  get('arrival').textContent=r?clock(r.arrival)+' Uhr':'Ankunft offen'
+  get('event').textContent=!r?'Die Wartezeit fehlt. Ohne eine Obergrenze ist keine Schätzung möglich.':
+    r.outbound.changes.length?'Um 22 Uhr sinkt das Modelltempo während der Fahrt von 50 auf 30 km/h.':
+    r.arrival<=79200?'Ankunft vor dem Tempowechsel.':'Ankunft nach dem Tempowechsel.'
+  if(!r)return
+  for(const [label,value] of [
+    ['Fahrt bis zur Zufahrt',seconds(r.inbound.seconds)],['Hin- und Rückweg zur Säule',seconds(r.connectorSeconds)],
+    ['Warten',seconds(r.wait)],['Laden · '+number(r.charge.addedKWh)+' kWh',seconds(r.charge.seconds)],
+    ['Weiterfahrt',seconds(r.outbound.seconds)],['Akku am Ziel',number(r.finalKWh)+' kWh']]){
+    const term=document.createElement('dt'),data=document.createElement('dd')
+    term.textContent=label;data.textContent=value;get('detail').append(term,data)
+  }
+}
+for(const select of document.querySelectorAll('select'))select.onchange=render
+render()
+</script>
+</html>

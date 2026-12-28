@@ -1,0 +1,9 @@
+{
+  "schema": "road-fork-provider/1",
+  "synthetic": true,
+  "idleWatts": 0,
+  "bridgeUs": 603419700,
+  "bypassUs": 603420001,
+  "body": {"issuedUs": 600000000, "receivedUs": 603419600, "case": "outage"},
+  "clearance": {"issuedUs": 600000000, "receivedUs": 603420001, "case": "outage", "basis": "one-only", "energyKWh": 21}
+}

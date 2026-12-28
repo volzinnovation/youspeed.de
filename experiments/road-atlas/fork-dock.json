@@ -1,0 +1,10 @@
+{
+  "schema": "road-fork-dock/1",
+  "synthetic": true,
+  "branch": "bypass",
+  "histories": [
+    {"lostUs": 899999700, "restoredUs": 899999800},
+    {"lostUs": 899999800, "restoredUs": 899999900},
+    {"lostUs": 899999900, "restoredUs": null}
+  ]
+}

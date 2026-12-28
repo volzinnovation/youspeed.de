@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fahrzeit im Vergleich · Straßenatlas Karlsruhe</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--teal:#79ebd3;--orange:#ffc776;--pink:#ffadbe;--muted:#bad0d7;--line:#354d58;--ink:#0c1a21}
+body{margin:0;color:#eaf3f7;background:var(--ink);font:15px/1.48 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1450px;margin:auto;padding:20px clamp(14px,3vw,48px)}
+a{color:var(--teal);text-underline-offset:4px}
+header,footer,.controls,nav,figcaption,.title,.capture{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+header,footer,small,.hint,details{font-size:13px;color:var(--muted)}
+h1{font-size:clamp(28px,3.8vw,46px);letter-spacing:-.04em;line-height:1.12;margin:0}
+.title{margin:17px 0}
+h2{font-size:21px;line-height:1.24;margin:0 0 8px;letter-spacing:-.02em}
+button,input,select{background:#152934;border:1px solid #53656e;border-radius:4px;color:inherit;padding:8px 10px;font:inherit;cursor:pointer}
+button:hover,select:hover,:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+button:disabled{opacity:.55;cursor:default}
+input{accent-color:var(--teal)}
+.controls{border-block:1px solid var(--line);justify-content:flex-start;padding:12px 0;gap:10px 24px;margin-bottom:20px;font-size:14px}
+label{cursor:pointer;display:flex;align-items:center;gap:9px}
+label:last-child{margin-left:auto}
+select{max-width:100%;min-width:0}
+#pair{color:var(--teal);border-color:#529e94;font-weight:600;min-width:min(100%,290px)}
+#strict{width:17px;height:17px;margin:0}
+article{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(380px,1fr);gap:clamp(20px,3vw,52px)}
+figure,aside{margin:0;min-width:0}
+canvas{display:block;width:100%;height:clamp(300px,38vh,470px);background:#10232d;border-radius:6px}
+figcaption{justify-content:flex-start;font-size:13px;gap:8px 18px;margin:9px 0}
+i{display:inline-block;width:16px;height:4px;vertical-align:middle;background:currentColor;margin-right:5px}
+.fixed{color:var(--orange)}.same{color:#ceddeb}.timed{color:var(--teal)}
+p{margin:6px 0 12px}
+#results{display:grid;gap:3px;margin:12px 0}
+.run{display:grid;grid-template-columns:1fr auto;align-items:center;text-align:left;background:transparent;border:1px solid transparent;padding:8px 10px;gap:4px 12px}
+.run[aria-pressed=true]{border-color:currentColor;background:#172b34}
+.run b{font-size:23px;line-height:1.3;letter-spacing:-.03em}
+.run small{grid-column:1/3}
+.run .track{grid-column:1/3;background:#233942;height:6px;overflow:hidden;border-radius:2px}
+.run .bar{display:block;height:100%;background:currentColor}
+#effect{font-weight:550;margin-top:12px}
+#warning{color:var(--pink);font-size:14px}
+#warning:empty,#effect:empty{display:none}
+#inspect{border-top:1px solid var(--line);padding:11px 0 0;margin-top:10px}
+#stageTitle{font-size:17px;margin:0}
+#stageText{margin:6px 0;font-size:14px}
+#raw{font-size:12px;overflow-wrap:anywhere;color:var(--muted)}
+nav{gap:7px;flex-wrap:nowrap}
+nav button{padding:4px 10px;font-size:17px;min-width:36px}
+section,footer,details{border-top:1px solid var(--line);padding-top:16px;margin-top:17px}
+section .capture{margin-bottom:12px}
+section h2{margin:0}
+table{width:100%;border-collapse:collapse;font-size:14px;text-align:right}
+th{font-size:12px;color:var(--muted);font-weight:500}
+th,td{border-bottom:1px solid #253b46;padding:7px 10px}
+th:nth-child(-n+2),td:nth-child(-n+2),th:last-child,td:last-child{text-align:left}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:#1b333f}
+tbody tr.active{background:#21453f}
+td button{min-width:50px;padding:4px}
+td button[aria-pressed=true]{color:var(--teal);border-color:currentColor}
+td.alert{color:var(--pink)}
+td.event{color:var(--teal)}
+summary{cursor:pointer;color:#eaf3f7}
+[hidden]{display:none!important}
+@media(max-width:980px){
+  article{display:flex;flex-direction:column;gap:10px}
+  canvas{height:clamp(200px,32vh,340px)}
+  .controls{gap:9px 14px}
+  label:last-child{margin-left:0}
+  header{font-size:12px}
+}
+@media(max-width:760px){
+  h1{font-size:29px}
+  main{padding-top:12px}
+  .title{margin:12px 0}
+  .controls{margin-bottom:13px;font-size:13px}
+  .run{font-size:14px;padding:7px}
+  .run b{font-size:20px}
+  figcaption{font-size:12px;gap:5px 10px}
+  .capture{gap:5px}
+  #stageTitle{font-size:16px}
+  thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  table,tbody{display:block}
+  tbody tr{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);padding:8px}
+  td,td:nth-child(-n+2){display:block;text-align:left;border:0;padding:2px 0;font-size:13px}
+  td:nth-child(2){align-self:center;overflow-wrap:anywhere}
+  td:nth-child(n+3)::before{content:attr(data-label);display:block;font-size:11px;color:var(--muted)}
+  td:last-child{grid-column:1/3}
+}
+</style>
+<main>
+<header><a href="index.html">← Straßenatlas Karlsruhe</a><a href="departures.html">Abfahrt mit Ladestopp →</a><span>Lokale Simulation · Keine Navigation</span></header>
+<div class="title">
+  <h1>Was ändert sich unterwegs?</h1>
+  <select id="pair" aria-label="Modellfahrt wählen"></select>
+</div>
+<div class="controls">
+  <label>Tag<select id="day"></select></label>
+  <label>Start<input id="start" type="time" step="1" required></label>
+  <label>Fahrbahn<select id="weather">
+    <option value="dry">Trocken</option><option value="rain">Nass nach 8 s</option>
+    <option value="wet">Nass</option><option value="clear">Trocken nach 8 s</option>
+  </select></label>
+  <label><input id="strict" type="checkbox">Nur vollständige Werte</label>
+</div>
+<article>
+  <figure>
+    <canvas id="map" role="img" aria-label="Verlauf der beiden Modellwege"></canvas>
+    <figcaption><span class="fixed"><i></i>Startweg</span><span class="timed"><i></i>Neu berechnet</span><span><i></i>Gewählte Etappe</span></figcaption>
+    <div id="inspect">
+      <div class="capture">
+        <h2 id="stageTitle"></h2>
+        <nav aria-label="Etappen durchgehen"><button id="prev" aria-label="Vorige Etappe">←</button><button id="next" aria-label="Nächste Etappe">→</button></nav>
+      </div>
+      <div aria-live="polite"><p id="stageText"></p><div id="raw"></div></div>
+    </div>
+  </figure>
+  <aside>
+    <h2>Fahrzeit im Vergleich</h2>
+    <p class="hint">Wählen Sie einen Lauf für die Etappen. Alle drei starten zur selben Zeit. Im ersten bleiben Tempo und Wetter auf dem Stand bei Abfahrt.</p>
+    <div id="results" role="group" aria-label="Lauf für Etappen auswählen"></div>
+    <div aria-live="polite"><p id="effect"></p><p id="warning"></p></div>
+    <p class="hint" id="explain"></p>
+  </aside>
+</article>
+<section id="stages">
+  <div class="capture"><h2 id="heading"></h2><small>Eine Zeile wählen, um die Etappe auf der Karte zu sehen.</small></div>
+  <table aria-labelledby="heading">
+    <thead><tr><th>Etappe</th><th>Straße</th><th>Beginn</th><th>Ende</th><th>Dauer (s)</th><th>Länge (m)</th><th>km/h</th><th>Modellwert</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</section>
+<details><summary>Wie entstehen diese Zeiten?</summary>
+  <p>Die Uhr läuft im zweiten und dritten Lauf weiter. Ändert sich eine ausgewertete Bedingung mitten im Abschnitt, teilen wir ihn am Übergang. Der neue Wert gilt nur für die Reststrecke. Die Buchstaben a und b markieren solche Teilstücke. Die Berechnung verwendet ungerundete Werte, die Anzeige rundet jede Zahl einzeln.</p>
+  <p>Die Abfahrtszeit ist eine gedachte Ortszeit. Ein Tag dauert 24 Stunden, ohne Feiertage oder Zeitumstellung. Ein Wetterwechsel gilt gleichzeitig im ganzen Ausschnitt und nur dort, wo eine Nässebedingung hinterlegt ist. Wetter und Uhrzeiten sind frei gewählte Annahmen.</p>
+  <p>Ohne Grundwert rechnen wir mit 30 km/h, in einem verkehrsberuhigten Bereich mit 7 km/h. Unbekannte Bedingungen bleiben offen. Dann verwenden wir den Grundwert oder seinen Ersatz. „Nur vollständige Werte“ entfernt jede Richtung ohne Grundwert oder mit unbekannter Bedingung für die ganze Fahrt.</p>
+  <p>Das Modell vergleicht Wege auf einem begrenzten Straßenausschnitt. Es kennt keine Ampeln, Staus, Beschleunigung oder gesicherten Abbiegeverbote. Die Zeiten sind weder Messungen noch Prognosen. Keine Aussage zu zulässiger Geschwindigkeit oder Befahrbarkeit.</p>
+</details>
+<footer><span>© OpenStreetMap-Mitwirkende · ODbL 1.0 · openstreetmap.org/copyright</span><span>Baden-Württemberg · 13.09.2026</span></footer>
+</main>
+<script src="karlsruhe.js"></script>
+<script src="graph.js"></script>
+<script src="journey.js"></script>
+<script src="journey-view.js"></script>
+</html>

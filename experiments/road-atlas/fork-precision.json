@@ -1,0 +1,8 @@
+{
+  "schema": "road-fork-precision/1",
+  "synthetic": true,
+  "idleWatts": 0,
+  "quantumUs": 1000,
+  "bridgeUs": 603420000,
+  "bypassUs": 603420000
+}
