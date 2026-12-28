@@ -68,11 +68,17 @@ function setup(folder,deadlineUs=8000000,withdrawUs=null,reserveUs=null) {
 
 // Both teams have one claim after the change from driver 1 to 2. Acquire
 // the register first. A waiting worker cannot use the time it joined the queue.
-function attempt(file,copy,team,clock) {
+function attempt(file,copy,team,clock,driver=null) {
   check(teams.includes(team) && typeof clock==='function' && fs.lstatSync(file).isFile())
+  if (driver!==null) check(!(fs.lstatSync(file).mode & 0o077))
   const db = new DatabaseSync(file)
   try {
+    const book = driver===null?null:require('./freiburg-receipt').register(driver)
+    if (book) book.attach(db)
     db.exec('PRAGMA busy_timeout=5000; PRAGMA synchronous=FULL; BEGIN IMMEDIATE')
+    // Enrolled jobs must use their separate driver record, even on retry.
+    check(db.prepare('PRAGMA main.user_version').get().user_version===(book?1:0))
+    if (book) book.verify(db,copy)
     const jobs = db.prepare('SELECT * FROM job').all()
     const rows = db.prepare('SELECT * FROM log ORDER BY n').all()
     check(jobs.length===1 && rows.every((r,i)=>r.n===i+1))
@@ -98,6 +104,7 @@ function attempt(file,copy,team,clock) {
     const result = submit(team,atUs)
     db.prepare('INSERT INTO log VALUES(?,?,?,?)').run(rows.length+1,team,atUs,result.reason)
     rows.push({team,atUs,reason:result.reason})
+    if (book) book.advance(db,copy)
     return send(result)
   } finally {
     // SQLite rolls an uncommitted transaction back on close.

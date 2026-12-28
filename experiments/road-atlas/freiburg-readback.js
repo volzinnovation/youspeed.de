@@ -28,23 +28,28 @@ function recover(file,copy) {
   const db = new DatabaseSync(file,{readOnly:true})
   try {
     db.exec('PRAGMA query_only=ON; BEGIN')
-    const jobs = db.prepare('SELECT * FROM job LIMIT 2').all()
-    const rows = db.prepare('SELECT * FROM log ORDER BY n LIMIT 3').all()
-    check(jobs.length===1 && rows.length<=2)
-    const [job] = jobs
-    check(typeof job.id==='string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(job.id))
-    schedule(job.deadlineUs,job.withdrawUs,job.reserveUs)
-    let last = null
-    for (const [i,r] of rows.entries()) {
-      check(r.n===i+1 && time(r.atUs) && ['north','south'].includes(r.team) &&
-        r.team!==rows[i-1]?.team && last!=='released')
-      check(r.reason===expected(job,r.atUs,rows[i-1]?.atUs??0))
-      last = r.reason
-    }
-    const prefix = [0,1,2].find(i=>i<=rows.length && sheet(job,rows.slice(0,i))===copy)
-    check(prefix!==undefined)
-    return {state:last==='released'?'spent':'open',last,stale:prefix<rows.length}
+    check(db.prepare('PRAGMA main.user_version').get().user_version===0)
+    return readSnapshot(db,copy).view
   } finally {db.close()}
+}
+
+function readSnapshot(db,copy) {
+  const jobs = db.prepare('SELECT * FROM job LIMIT 2').all()
+  const rows = db.prepare('SELECT * FROM log ORDER BY n LIMIT 3').all()
+  check(jobs.length===1 && rows.length<=2)
+  const [job] = jobs
+  check(typeof job.id==='string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(job.id))
+  schedule(job.deadlineUs,job.withdrawUs,job.reserveUs)
+  let last = null
+  for (const [i,r] of rows.entries()) {
+    check(r.n===i+1 && time(r.atUs) && ['north','south'].includes(r.team) &&
+      r.team!==rows[i-1]?.team && last!=='released')
+    check(r.reason===expected(job,r.atUs,rows[i-1]?.atUs??0))
+    last = r.reason
+  }
+  const prefix = [0,1,2].find(i=>i<=rows.length && sheet(job,rows.slice(0,i))===copy)
+  check(prefix!==undefined)
+  return {job,rows,view:{state:last==='released'?'spent':'open',last,stale:prefix<rows.length}}
 }
 
 function temporary(root,work) {
@@ -131,4 +136,4 @@ if (require.main===module) {
     console.log(mode==='--json'?JSON.stringify(result):report(result))
   }
 }
-module.exports={recover,replay,exercise,report}
+module.exports={recover,replay,exercise,report,readSnapshot}

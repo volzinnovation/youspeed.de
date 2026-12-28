@@ -917,6 +917,45 @@ is ignored whether lost or received. Try a batch of 1–256 jobs with
 Run `node check-freiburg-readback.js` for the paired cases, concurrent
 read, unchanged database bytes, invalid evidence and joint rewind.
 
+### A3/A5 · Compare the driver's record with a restored register
+
+Run `node freiburg-receipt.js` for the German supervisor exercise,
+`node freiburg-receipt.js --json` for the seven histories, or
+`node check-freiburg-receipt.js` for the independent controls.
+
+North's reply is lost. A copy showing one attempt by North looks
+identical whether it came from an on-time release at 4.244000 s or a
+miss at 4.244001 s. In two other histories South receives the same
+decision at the same instant, but North's earlier failed checks differ
+by one microsecond. Both decisions must be accounted for on reopening.
+
+Each row of `checks` selects one active register. Each column selects
+a separately retained driver's book. All seven jobs fork from the same
+pre-claim copy. Of 49 pairs, 25 match on the team list alone. Only seven
+agree on the independently retained record. Even a twin check at the
+same clock reading receives a different edition. A missing or mismatched
+book leaves the result unknown and blocks another attempt.
+
+The [fixture](freiburg-receipt.js) creates both files with `setup(folder)`.
+Pass its `driver` path as the fifth argument to the existing `attempt`.
+Enrolled jobs refuse the earlier single-file writer and reader. Each
+new decision adds a unique edition. The second file holds the job,
+schedule and ordered decisions with their editions. Both files update
+in one SQLite transaction with rollback journals on local disk. Keep
+the retained file independent of the desk restoration.
+
+For this synthetic fixture, `node freiburg-receipt.js --lesen authority.db driver.db < desk.json`
+reads the exact saved string. It returns job state and each recorded
+decision in North, South order. Null means no recorded decision for that
+team. An unknown result withholds both. The check returns no route,
+estimated arrival or new authorization.
+
+A receipt here means that a model decision was recorded. It cannot
+establish who received a reply or whether a driver departed. The files,
+operators and clock are trusted. Rewinding both files together can still
+hide the release and permit a second claim. No network, distributed
+transaction, physical vehicle, power failure or real billing is modeled.
+
 ## Second study · A5 · Woladen handoff
 
 Open [Wenn der Ladestopp ausfällt](woladen.html) from disk. Switch from
