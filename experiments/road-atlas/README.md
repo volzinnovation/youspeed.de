@@ -682,6 +682,61 @@ in integer microseconds for all six node and approach pairs. Tests cover
 records. The snapshot lacks turn restrictions and live traffic. These
 precise thresholds describe the synthetic replay alone.
 
+### A4/A5 · How long can a caller wait for a new answer?
+
+The [decision replay](freiburg-buffer.js) starts after the same 24.9 m
+prefix at 1.792800 s. Compare choosing immediately with a preselected
+later decision in an imaginary waiting area. There is no evidence of a
+real waiting place or charger. Run these offline in this directory.
+
+```sh
+node freiburg-buffer.js --bericht
+node freiburg-buffer.js --bericht 831200 4244000
+node freiburg-buffer.js --bericht 831201 4244000
+node freiburg-buffer.js --luecke
+node freiburg-buffer.js --luecke 4100000
+node check-freiburg-return.js
+node check-freiburg-buffer.js
+```
+
+The optional numbers after `--bericht` or `--json` give the delay of the
+new A reply, decision time at 397 and target arrival, in integer
+microseconds. The latter two count from the original departure. The
+first decision loses A and chooses B. At 398 the withdrawal of B and
+the long loop back to A remove the eight-second option. Waiting until
+3.412800 s at 397 instead yields direct A at 7.168800 s when the reply
+arrives without delay. A delay of 831,200 µs leaves exactly one possible
+release instant. Another microsecond eliminates it.
+
+In `--luecke` the replacement loses support at 4 s. An identical end time
+returns at 4.1 s. The interrupted estimate stays withdrawn. A caller who
+chose 4.1 s for a fresh comparison at 397 can use the replacement.
+The model permits one more comparison at 398 after taking B. A loss
+between nodes clears the estimate until that comparison. After the last
+choice even a loss at the finish counts. This checks support for the
+committed suffix, without modeling more turns or a physical stop.
+
+For a separate private, synthetic comparison, pipe one JSON object into
+`node freiburg-buffer.js --stdin`. Use exactly `synthetic: true`, `events`,
+`releaseUs` (1,792,800–17,928,000) and `deadlineUs`. Each of up to 32
+complete notices specifies `entrance` (A or B), `issuedUs`, `receivedUs`,
+`state` (open or withheld) and `throughUs` (inclusive end or null when
+withheld). Times use the same integer clock up to 180 seconds. Only the
+latest received issue for that entrance counts. Equal-issue disagreement
+withholds the option. The model assumes a trusted source and clock.
+Silence cannot reveal a withdrawal that never arrived. There is no API,
+permission check, accounting event or evidence of real availability here.
+
+The two decisions use only observations available at each step. The
+separate `surviving` list looks back over the **entire** event history.
+It lists inclusive release intervals with uninterrupted guidance and a
+supported finish by the deadline. The certified constant-speed paths
+make each node and finish time a fixed offset from release. Between
+shifted message, expiry and target boundaries all relevant comparisons
+are constant. The [checks](check-freiburg-buffer.js) compare every interval
+against a separate formula for 2,408 histories and exercise 60 adjacent
+release times with two changes of preferred entrance.
+
 ## Second study · A5 · Woladen handoff
 
 Open [Wenn der Ladestopp ausfällt](woladen.html) from disk. Switch from

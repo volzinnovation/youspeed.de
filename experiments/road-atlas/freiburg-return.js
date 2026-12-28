@@ -187,4 +187,4 @@ if (require.main===module) {
   console.log(mode==='--bericht' ? report(result) : JSON.stringify(result,null,2))
 }
 
-module.exports={exercise,messages,report}
+module.exports={exercise,messages,report,build,evidence,ways:Object.freeze(ways)}
