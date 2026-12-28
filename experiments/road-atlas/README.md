@@ -509,6 +509,87 @@ replays directed sections with the one-second reference, and also tries
 the original A3 exits. This checks these routes only. Commercial receipts
 establish neither the synthetic observations nor an actual reservation.
 
+### A3/A5 · When clearing the queue earlier hurts the second car
+
+[Stagger the departures](queue-stagger.js) and change only car 2's
+initial charge from 30 to 39 kWh. Both still charge to 48 kWh. Enter
+road status, inquiry delay, signed gap, B backlog bound, two deadlines
+in seconds after 22:00 and optionally A's bound. A positive gap means
+car 2 leaves later. A negative gap means car 1 leaves later. The first
+departure is at 21:48, plus the inquiry delay if both wait for replies.
+
+```sh
+node queue-stagger.js --nur-b offen 23 6 6 229 60
+node queue-stagger.js --nur-b offen 23 -7 6 229 60
+node queue-stagger.js --probe offen 23 6 6 59 60 33
+node queue-stagger.js --bericht
+node queue-stagger.js --json
+node check-queue-stagger.js
+```
+
+As above, `--nur-b` removes A and C, the other numeric limits still
+apply and the gap ranges from −120 to +120 whole seconds. A and C have
+standing observations from 21:48. New individual B replies are observed
+at the end of the inquiry. Each observation must still be valid when
+its car reaches the dock. A reply is evidence about modeled external
+work only. The integer backlog at each used site runs from zero to
+its bound, measured when the first assigned car reaches that dock.
+Each site has one plug. Once free, it serves a waiting car immediately
+until completion. Arriving exactly at clearance counts as waiting.
+On a split each site has its own backlog.
+
+**Only B available, both replies at 23 s, car 2 six seconds behind.**
+At B the charges take 438.71712 and 222.71712 seconds respectively.
+Under shortest-service priority, a one-second drop in backlog changes
+which vehicle gets served first.
+
+| Work left when car 1 docks | First | Margin for car 1 | Margin for car 2 |
+| ---: | ---: | ---: | ---: |
+| 6 s | 2 | +0.465 s | +270.182 s |
+| 5 s | 1 | +224.182 s | −167.535 s |
+
+The six-second endpoint alone would accept both deadlines. Car 2
+cannot interrupt a charge that started a second before it arrived.
+Move car 2 earlier to see which rules cover both deadlines across the
+whole interval. These are the latest feasible signed gaps within the
+tested range, with all earlier gaps feasible.
+
+| Rule | Last gap | Interpretation |
+| --- | ---: | --- |
+| `unknown` | −7 s | Either present car may go first |
+| `fifo` | −1 s | Earliest arrival first, either order on a tie |
+| `short` | 0 s | Shorter charge first among those present |
+| `upperOnly` | +6 s | Deliberately unsafe shortcut for `short` using just the upper endpoint |
+
+**Why the small list of orders works.** The solver confirms identical
+approach times on these routes, so the dock gap equals the start gap.
+Before the later car arrives, the earlier one must go first. At and
+after that boundary the applicable policy decides. Within a fixed
+order both releases are nondecreasing in backlog. FIFO travel times
+therefore make the latest backlog for each possible order sufficient.
+When the order flips, the last integer before the flip also matters.
+The JSON retains each needed witness in `worlds` and recomputes the
+exit from each release. Fractional backlogs, new arrivals, idle holds
+and preemption would require a new analysis.
+
+**All three sites open, deadlines 59 and 60, A bound 33 s.** With
+both replies assured, the minimum worst sum favors waiting for BA
+over immediate CA by 3.69008 seconds. Car 1's latest arrival improves
+by 26.69008 seconds while car 2's worsens by 23 seconds. The
+`protection` comparison searches every assignment again with the
+immediate plan's two personal upper arrivals as extra constraints.
+Here it keeps CA. With an A bound of 64 s it still favors leaving now.
+At 65 s it allows waiting for BC. These comparisons concern upper
+arrivals. They cannot establish a saving on every realized trip.
+A sum uses a single feasible order, even when the personal maxima
+occur in different orders.
+
+The [check](check-queue-stagger.js) enumerates integer backlog and
+order combinations for selected open, closed and unknown road cases,
+replays reported roads with the one-second reference and sweeps all
+241 signed gaps in the B example. Synthetic stops only. No live
+queue, commercial delivery, map entrance or reservation is verified.
+
 ## Second study · A4 · An independent routing comparison
 
 Run `node check-reference.js` here first. The [small-network reference](path-reference.js)
