@@ -2279,3 +2279,36 @@ every table cell. The split waits count timed cases delayed relative to
 the earliest feasible pulse for these specific partitions. Other minimum
 partitions could have different waits. These are synthetic cases with
 trusted inputs, no evidence of delivery or actual charger access.
+
+### A3/A5 · Can the stop arrive before registration?
+
+Run `node freiburg-cutoff.js --bericht` for the [supervisor exercise](freiburg-cutoff.js)
+or use `--json` for all 18 histories. Unlike a request to cancel a specific
+snapshot, this stop applies to one reviewed approval even if its registration
+is still queued. A registers, C asks for North's first attempt, X stops.
+Each operation has one identity for this approval. After losing every reply,
+read them again in the order X, C, A, X.
+
+| Commit order | North's recorded answer | Registration |
+| --- | --- | --- |
+| ACX | Release, deadline or missing evidence | Completed |
+| AXC | Already stopped | Completed |
+| CAX | Too early | Completed |
+| CXA | Too early | Blocked |
+| XAC or XCA | Already stopped | Blocked |
+
+At 4.244000 s only ACX samples the clock. The release for the 8 s target
+stands even after X. Take one microsecond off the target or withdraw A
+before B is ready and the stop succeeds. A retry of C after an early refusal
+never becomes an attempt. A later registration reply is a historical fact,
+never clearance to depart.
+
+Run `node check-freiburg-cutoff.js` for simultaneous workers, lost replies,
+crossed approvals and interrupted writes. All participants must use the
+same private gate. Its SQLite write lock orders the decisions. Before
+registration X occupies the single successor slot. After registration the
+existing two books govern the stop. The gate and books commit separately.
+If they disagree, including after an interruption between commits, stop
+for review. Preserve all records. Restoring the gate alone can lose an early
+refusal that had no effect in either book. Coordinated rollback, operator
+authentication, further drivers and real dispatch are outside this model.
