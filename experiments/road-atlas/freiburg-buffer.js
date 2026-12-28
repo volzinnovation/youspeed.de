@@ -137,6 +137,20 @@ function windows(map,events,deadlineUs) {
   return groups
 }
 
+// Inspection at the first fork only. No leg, future loss or retrospective
+// window is available to the dispatcher checking a saved sheet.
+function inspectFork() {
+  const map = network()
+  return input=>{
+    const {releaseUs,deadlineUs} = input
+    const events = read(input).filter(e=>e.receivedUs<=releaseUs)
+    const frame = evaluate(map.start,397,releaseUs,events,deadlineUs)
+    const options = frame.alternatives.map(row=>({...row,
+      issuedUs:evidence(events,ways[row.entrance],releaseUs).issuedUs??null}))
+    return {options,attribution:map.attribution}
+  }
+}
+
 function create() {
   const map = network()
   return input=>{
@@ -186,4 +200,4 @@ if (require.main===module) {
   console.log(['--bericht','--luecke'].includes(mode)?report(result):JSON.stringify(result))
 }
 
-module.exports={create,fixture,lapse,report}
+module.exports={create,fixture,lapse,report,inspectFork}

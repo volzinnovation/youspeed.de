@@ -737,6 +737,56 @@ are constant. The [checks](check-freiburg-buffer.js) compare every interval
 against a separate formula for 2,408 histories and exercise 60 adjacent
 release times with two changes of preferred entrance.
 
+### A4/A5 · Reopen a dispatch sheet after an interruption
+
+The [dispatch sheet](freiburg-dispatch.js) keeps the job, deadline and
+last observed revision number per entrance. It never saves an instruction,
+arrival estimate, response body or charge. Keep this synthetic file private.
+The revision numbers themselves reveal timing. Each named example supplies
+a separate, simulated update. Reopening without one defaults to offline.
+
+```sh
+umask 077
+sheet=$(mktemp)
+node freiburg-dispatch.js --save > "$sheet"
+node freiburg-dispatch.js --open < "$sheet"
+node freiburg-dispatch.js --open luecke < "$sheet"
+node freiburg-dispatch.js --open widerruf < "$sheet"
+node freiburg-dispatch.js --open neu < "$sheet"
+node freiburg-dispatch.js --save 9 | node freiburg-dispatch.js --open wechsel
+node check-freiburg-dispatch.js
+```
+
+The caller is still at 397. At 3.9 s (`luecke`) the current revision
+has changed but the old positive response is the only one available.
+The old time is withheld immediately. The withdrawal itself arrives at
+4.2 s alongside a replay of the older response. That leaves no proposal
+in `widerruf`. In `neu` the replacement issued at 4 s arrived at 4.1 s,
+so both delayed messages are already obsolete. Choosing A at 4.244 s
+gives exactly 8 s. Try `genau` and `spaet` for delivery at the decision
+and one microsecond later. Try `alt` for an old cache, `kurz` for a
+short horizon and `streit` for conflicting copies of the latest issue.
+Only the separate nine-second job accepts `wechsel`, where B receives
+new evidence and finishes at 8.864 s while A remains withdrawn.
+
+For the private comparison, `create()(query, savedText)` accepts the
+previous buffer input plus a separate trusted `witness`. This is null
+offline, otherwise `{atUs, A, B}` gives the observation time and latest
+issue times **including withdrawals**. The clock must match this decision.
+For each entrance independently, the issue must reach the saved floor,
+equal the latest received issue, and have unambiguous coverage through
+arrival. Reordering and repeating older receipts cannot revive an earlier
+choice. Only the current proposal is returned. The [checks](check-freiburg-dispatch.js)
+compare 1,320 schedules against direct travel times and replay every prefix
+with reversed, doubled messages. The earlier journey replay covers what
+happens after a choice. Fees provide no evidence for either entrance.
+
+This assumes one authoritative history per entrance, unique issue times,
+a common trusted clock and a separately retained current observation.
+The canonical file check detects format drift only. If all observations
+roll back together and are falsely stamped current, the caller cannot
+detect an unseen revocation. No actual service, billing or navigation.
+
 ## Second study · A5 · Woladen handoff
 
 Open [Wenn der Ladestopp ausfällt](woladen.html) from disk. Switch from
