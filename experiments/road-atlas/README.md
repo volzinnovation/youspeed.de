@@ -1083,6 +1083,52 @@ writers competing for one slot. These synthetic checks assume the trusted
 operator and current files above. Checksums cannot establish identity or
 detect complete rollback. No navigation, actual dispatch or charge.
 
+### A3/A5 · Who can still try after a lost reply?
+
+Run `node freiburg-close.js --bericht` for the [German exercise](freiburg-close.js)
+or `node freiburg-close.js --json` for its six histories. The supervisor
+can close a replacement before the first attempt, after either failure
+or after both failures. A release always stands, even when nobody saw
+the reply.
+
+| Case | What the supervisor reads | Remaining attempts | Cancellation |
+| --- | --- | --- | --- |
+| 1 | Open before North tries | North and South | Accepted |
+| 2 | Open after A is withdrawn, B still pending | South | Accepted |
+| 3 | South got B at 4.244001 s | None | Too late |
+| 4 | Open after B misses the 8.864000 s deadline by 1 µs | None | Accepted |
+| 5 | Open after two refusals without B | None | Accepted |
+| 6 | North got A at 4.244000 s | None | Too late |
+
+**„Offen“ bedeutet nur, dass noch keine Vergabe eingetragen ist.**
+In Fall 4 und 5 haben beide Teams ihren Versuch verbraucht. Die Aufsicht
+kann den Auftrag noch stornieren. Ein dritter Versuch ist ausgeschlossen.
+
+For the approved replacement above, use
+`const desk = require('./freiburg-receipt').successorDesk(...params)`.
+Each `desk.read()` checks the original decision and binding, then reads
+both successor records in one transaction. It returns the historical
+`state`, team `outcomes` in North and South order, and `remaining` team
+names. A remaining attempt can still fail the route checks. After an
+answer to a cancellation it also returns `cancellation` and a null
+`request`. Until then each read creates its own private request.
+
+Save the exact `request` from the chosen review before explicitly calling
+`desk.submit(saved)`. A new attempt makes that review `stale`. Crossed
+requests and competing submissions with different IDs conflict. The
+operator must check the current records again. On restart supply the
+same five parameters. Use `desk.recover(saved)` for a read-only check.
+It refuses an uncommitted request. Submitting the identical request
+again returns the recorded answer. The new request includes the approval,
+so it cannot double as an original request to issue another job.
+
+Run `node check-freiburg-close.js` for process exits, interrupted writes,
+competing claims, crossed reviews, reversed team order and restoring each
+record separately. The original slot stays occupied. The exercise assumes
+trusted current storage, including the original binding throughout each
+operation. Rewinding both journals together can still hide a decision.
+No actual dispatch, navigation or charge.
+
 ## Second study · A5 · Woladen handoff
 
 Open [Wenn der Ladestopp ausfällt](woladen.html) from disk. Switch from

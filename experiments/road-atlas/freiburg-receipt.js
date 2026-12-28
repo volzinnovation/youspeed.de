@@ -31,9 +31,12 @@ function decision(snapshot) {
 
 // Keep the request private. The checksum catches accidental mixing of an
 // identifier and a different review. It does not authenticate the reviewer.
-function ticket(id,prior) {
-  const checksum = createHash('sha256').update(JSON.stringify({id,prior})).digest('hex')
-  return JSON.stringify({id,prior,checksum})
+function ticket(id,prior,approval) {
+  // An absent approval leaves the original ticket bytes unchanged. The
+  // successor's ticket cannot itself act as a request for a further job.
+  const body = {id,prior,approval}
+  const checksum = createHash('sha256').update(JSON.stringify(body)).digest('hex')
+  return JSON.stringify({...body,checksum})
 }
 
 function journal(driver) {
@@ -58,7 +61,9 @@ function journal(driver) {
     let paper = JSON.stringify(prior)
     if (version===2) {
       const entries = db.prepare('SELECT id FROM main.cancellation LIMIT 2').all()
-      check(snapshot.rows.length && entries.length===1 && validId(entries[0].id))
+      // An approved successor may close even before its first attempt.
+      // Its empty history must still match the separate driver receipt.
+      check(entries.length===1 && validId(entries[0].id))
       snapshot.cancellation = {id:entries[0].id,decision:decision(snapshot)}
       if (snapshot.view.state==='open') snapshot.view.state='cancelled'
       paper = JSON.stringify({...prior,cancellation:snapshot.cancellation})
@@ -87,18 +92,24 @@ function journal(driver) {
 
   // Compare exact bytes inside the same write lock as a competing departure.
   // Even an identical decision at the same time has its own edition.
-  function stop(db,copy,request) {
+  function stop(db,copy,request,approved,readOnly=false) {
     let id
     try {id = JSON.parse(request)?.id} catch {throw RangeError('Ungültiger Stornoantrag')}
     check(validId(id))
     const snapshot = verify(db,copy)
     const {prior,cancellation} = snapshot
-    check(prior.attempts.length)
-    if (request!==ticket(id,prior)) {
-      const prefix = {...prior,attempts:prior.attempts.slice(0,1)}
-      return prior.attempts.length===2 && request===ticket(id,prefix)?'stale':'conflict'
+    if (approved) lab.checkSchedule(snapshot.job,approved.terms)
+    const minimum = approved?0:1
+    check(prior.attempts.length>=minimum)
+    if (request!==ticket(id,prior,approved?.approval)) {
+      for (let n=minimum;n<prior.attempts.length;n++) {
+        const prefix = {...prior,attempts:prior.attempts.slice(0,n)}
+        if (request===ticket(id,prefix,approved?.approval)) return 'stale'
+      }
+      return 'conflict'
     }
     if (cancellation) return cancellation.id===id?cancellation.decision:'conflict'
+    check(!readOnly)
 
     // Older readers reject version 2. A closed assignment can never look
     // open to them, including when neither team got a release.
@@ -183,20 +194,51 @@ function retry(file,driver,copy,request) {
   })
 }
 
+const teams = ['north','south']
+function summary({view,rows,cancellation}) {
+  const outcomes = teams.map(team=>rows.find(r=>r.team===team)?.reason??null)
+  const result = {state:view.state,outcomes}
+  if (cancellation) result.cancellation = cancellation.decision
+  return result
+}
+
 function inspect(file,driver,copy,terms=undefined) {
   try {
     return transaction(file,driver,true,(db,book)=>{
-      const {job,view,rows,cancellation} = book.verify(db,copy)
-      if (terms!==undefined) lab.checkSchedule(job,terms)
-      const outcomes = ['north','south'].map(team=>rows.find(r=>r.team===team)?.reason??null)
-      const result = {state:view.state,outcomes}
-      if (cancellation) result.cancellation = cancellation.decision
-      return result
+      const snapshot = book.verify(db,copy)
+      if (terms!==undefined) lab.checkSchedule(snapshot.job,terms)
+      return summary(snapshot)
     })
   } catch {
     // No reliable answer if either source is absent, unavailable or inconsistent.
     return {state:'unknown',outcomes:null}
   }
+}
+
+// Revalidate the original cancellation and saved successor binding on
+// every operation. Within the successor transaction, pin both journals
+// and the approved schedule before showing a choice or committing it.
+function successorDesk(folder,original,request,terms,approval) {
+  const {reopen} = require('./freiburg-reissue')
+  function run(readOnly,work) {
+    const {file,driver,initial} = reopen(folder,original,request,terms,approval)
+    return transaction(file,driver,readOnly,(db,book)=>work(db,book,initial))
+  }
+  function read() {
+    return run(true,(db,book,copy)=>{
+      const snapshot = book.verify(db,copy)
+      lab.checkSchedule(snapshot.job,terms)
+      const view = summary(snapshot)
+      const remaining = view.state==='open'?teams.filter((_,i)=>view.outcomes[i]===null):[]
+      const next = snapshot.cancellation?null:ticket(randomUUID(),snapshot.prior,approval)
+      return {...view,remaining,request:next}
+    })
+  }
+  function answer(saved,readOnly) {
+    check(typeof saved==='string' && saved.length<=4096)
+    return run(readOnly,(db,book,copy)=>book.stop(db,copy,saved,{terms,approval},readOnly))
+  }
+  return {read,submit:saved=>answer(saved,false),recover:saved=>answer(saved,true)}
 }
 
 function timings() {
@@ -249,7 +291,7 @@ function report({checks,weak,missing,twin,joint,attribution}) {
     'Nur Modellentscheidungen. Kein Empfangsnachweis, keine Navigation oder Abrechnung.',attribution].join('\n')
 }
 
-module.exports={setup,inspect,register,matrix,report,review,cancel,retry,timings}
+module.exports={setup,inspect,register,matrix,report,review,cancel,retry,timings,successorDesk}
 
 if (require.main===module) {
   const [mode='--bericht',...rest] = process.argv.slice(2)
