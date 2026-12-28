@@ -2377,3 +2377,41 @@ gate and books together. Restoring a gate from just before the second
 submission can erase the sole receipt for that ticket. An unconfirmed
 result leaves arrival open. The exercise assumes trusted local writers
 and does not authenticate supervisors or control a real dispatch.
+
+### A3/A5 · Can a supervisor detect a restored gate?
+
+Run `node freiburg-witness.js --bericht` or `--json`. A supervisor keeps a
+private checkpoint outside the desk after the first stop and again after
+the second. Both submitters lose their replies. Try restoring the closed
+desk files from before either stop, from between the stops and from after
+both. Each ticket is submitted once.
+
+Call `checkpoint(pair, other)` with the exact competing ticket after the
+first decision. Keep the returned string separately. A failed read returns
+`null`. Retain the last good checkpoint for review. Use
+`compare(pair, other, saved)` to check a local copy without changing it.
+
+| Independent checkpoint | Current desk for the same permit | Result |
+| --- | --- | --- |
+| First stop only | Same first stop only | unconfirmed |
+| First stop only | Same first stop and a competing receipt | advanced |
+| Both | Same first stop and competing receipt | confirmed |
+| Both | Same first stop only | disputed |
+| Either | Missing or different first decision in an otherwise valid history | disputed |
+| Missing, damaged or for a different ticket | Any | unknown |
+| Either | Unreadable or inconsistent papers | unknown |
+
+A single read of the gate checks both receipts against the roster and
+the first decision against the books. The checkpoint covers the permit,
+the ordered tickets, the history through the first stop and whether the
+second receipt was present. A later blocked registration or refused
+claim cannot change that history. A repeated clock reading on a different
+booking still has a distinct edition. Keep both copies for investigation
+on disagreement. Neither operation retries a stop or replaces a checkpoint.
+
+Run `node check-freiburg-witness.js` for 72 histories, a worker exiting
+without a reply, three alternative histories under one permit and damaged
+records. The model assumes trusted local writers and an independently
+retained checkpoint. Its checksum detects accidental edits. It cannot
+authenticate people, detect joint rollback of both copies, establish
+arrival before a checkpoint observed it or prove anyone received a reply.

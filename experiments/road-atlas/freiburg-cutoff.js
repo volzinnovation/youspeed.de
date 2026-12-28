@@ -113,7 +113,7 @@ function secondReceipt(db,approval,tickets,seen) {
   return true
 }
 
-function operate(job,task,clock,tickets,id,readOnly=false,withReceipt=false) {
+function operate(job,task,clock,tickets,{id,readOnly=false,withReceipt=false,snapshot=false}={}) {
   check(actions.includes(task) && Array.isArray(job) && job.length===5)
   const [folder,,,,approval] = job
   const file = ledger(folder)
@@ -135,6 +135,15 @@ function operate(job,task,clock,tickets,id,readOnly=false,withReceipt=false) {
     const prior = rows()
     const seen = audit(job,prior,tickets)
     let recorded = withReceipt && secondReceipt(db,approval,tickets,seen)
+    if (snapshot) {
+      // Pin the first decision and the competing receipt in one gate read.
+      // A or C after the first stop cannot change that decision.
+      check(readOnly && withReceipt && task==='X')
+      const end = prior.findIndex(row=>row.task==='X')+1
+      const prefix = prior.slice(0,end).map(({task,answer,receipt})=>[task,answer,receipt])
+      db.exec('COMMIT')
+      return {owner:seen.owner,decision:seen.X,prefix,recorded}
+    }
     let answer = seen[task], receipt = null
     if (task==='X' && tickets && seen.X && seen.owner!==id) answer = 'conflict'
     if (!answer && readOnly) answer = 'unknown'
@@ -190,12 +199,22 @@ function deliveryDesk(pair) {
   return paired(pair,true)
 }
 
-function paired({job,tickets},withReceipt) {
+function checkTickets(tickets) {
   check(Array.isArray(tickets) && tickets.length===2 && tickets[0]!==tickets[1] &&
     Array.from(tickets).every(id=>typeof id==='string' && id.length===36))
+}
+
+// Private desk observation. Never include the raw prefix in a report.
+function stopSnapshot({job,tickets}) {
+  checkTickets(tickets)
+  return operate(job,'X',undefined,tickets,{readOnly:true,withReceipt:true,snapshot:true})
+}
+
+function paired({job,tickets},withReceipt) {
+  checkTickets(tickets)
   function answer(id,readOnly) {
     check(tickets.includes(id))
-    return operate(job,'X',undefined,tickets,id,readOnly,withReceipt)
+    return operate(job,'X',undefined,tickets,{id,readOnly,withReceipt})
   }
   return {
     register:()=>operate(job,'A',undefined,tickets),
@@ -245,7 +264,7 @@ function report({rows,attribution}) {
     'Nur Modellentscheidungen. Keine Fahrtbestätigung, Navigation oder Abrechnung.',attribution].join('\n')
 }
 
-module.exports={prepare,act,preparePair,pairDesk,deliveryDesk,trial,exercise,report}
+module.exports={prepare,act,preparePair,pairDesk,deliveryDesk,stopSnapshot,trial,exercise,report}
 if (require.main===module) {
   const [mode='--bericht',...rest] = process.argv.slice(2)
   check(!rest.length && ['--bericht','--json'].includes(mode))

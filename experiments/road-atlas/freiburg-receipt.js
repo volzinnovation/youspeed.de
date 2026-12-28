@@ -20,7 +20,8 @@ function privateFile(file) {
 // The retained book contains the ordered decisions and their individual
 // editions. Two identical clock readings can still denote separate commits.
 function record(db,{job,rows}) {
-  const ids = db.prepare('SELECT n,edition FROM main.editions ORDER BY n LIMIT 3').all()
+  const ids = db.prepare(`SELECT n,CASE WHEN instr(edition,char(0))=0 THEN edition END AS edition
+    FROM main.editions ORDER BY n LIMIT 3`).all()
   check(ids.length===rows.length && ids.every((id,i)=>id.n===i+1 && validId(id.edition)))
   return {driver:2,job,attempts:rows.map((r,i)=>({...r,edition:ids[i].edition}))}
 }
@@ -60,7 +61,8 @@ function journal(driver) {
     const prior = record(db,snapshot)
     let paper = JSON.stringify(prior)
     if (version===2) {
-      const entries = db.prepare('SELECT id FROM main.cancellation LIMIT 2').all()
+      const entries = db.prepare(`SELECT CASE WHEN instr(id,char(0))=0 THEN id END AS id
+        FROM main.cancellation LIMIT 2`).all()
       // An approved successor may close even before its first attempt.
       // Its empty history must still match the separate driver receipt.
       check(entries.length===1 && validId(entries[0].id))
@@ -68,8 +70,9 @@ function journal(driver) {
       if (snapshot.view.state==='open') snapshot.view.state='cancelled'
       paper = JSON.stringify({...prior,cancellation:snapshot.cancellation})
     }
-    const saved = db.prepare('SELECT paper FROM driver.receipt LIMIT 2').all()
-    check(saved.length===1 && saved[0].paper===paper)
+    // Compare in SQLite before a text read can truncate an embedded NUL.
+    const saved = db.prepare('SELECT paper=? AS matches FROM driver.receipt LIMIT 2').all(paper)
+    check(saved.length===1 && saved[0].matches===1)
     checked = {db,count:snapshot.rows.length,paper,version}
     return {...snapshot,prior}
   }
