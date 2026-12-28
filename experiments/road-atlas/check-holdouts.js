@@ -91,3 +91,5 @@ function heldOut() {
       maxError:Math.max(...german.map(r=>r.maxError))}}
 }
 if (require.main===module) console.log(JSON.stringify(heldOut(),null,2))
+
+module.exports={sample,snapshot}

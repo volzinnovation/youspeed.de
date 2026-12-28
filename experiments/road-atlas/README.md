@@ -631,6 +631,57 @@ Days have 86,400 seconds, Monday is day zero and daylight saving is absent.
   Both adapters reject the opposite schema. Neither borrows rules across
   the border. Source attribution and limitations are in the regional section above.
 
+### A4/A5 · Withdrawing advice after the last turn
+
+Run the [German trip replay](freiburg-return.js) in this directory.
+
+```sh
+node freiburg-return.js --bericht
+node freiburg-return.js --bericht 102639600
+node freiburg-return.js --bericht 102639600 1792801
+node check-freiburg-return.js
+```
+
+This revisits Freiburg window 759 **after** examining the holdouts. It
+has two approaches to node 562 with the same street name, Kronenstraße.
+Only their final ways get synthetic status updates. All other sections
+retain the strict model. The departure clock is Monday 21:59:57, dry.
+Every number on the command line is an integer microsecond offset from
+departure. The first sets the inclusive end of the renewed confirmation
+for A, the second the receipt of the initial withdrawal for A.
+
+- At 24.9 m the withdrawal arrives at the turn, 1.792800 s after departure.
+  Replaying an older confirmation at that instant changes nothing.
+  The model replaces A with B. Arrival shifts from 5.5488 to 6.4128 s.
+- At 47.4 m, B loses support and A gets a new confirmation. The eight-node
+  window has no path back to A. From the same node the 890-node extract
+  does, with 48 sections and another 1,379.3 m. Starting over would conceal
+  that cost. The default confirmation ends one microsecond before arrival.
+  The model retains the traveled prefix and removes the proposal and time.
+  The second command covers the exact finish at 102.639600 s.
+- In the third command the first withdrawal arrives one microsecond after
+  the turn. The model has entered A's last section. The estimate disappears
+  during that section. There is no intervening node at which to switch to B.
+
+Use `--json` in place of `--bericht` for the messages, checkpoint comparisons
+and last `decision`. Local and regional section numbers index their respective
+graphs. Only the regional model advances the prefix. Issue times order
+complete per-way reports. Conflicting latest reports withhold that option.
+All arrivals at a node are considered together. Loss of support between
+nodes cancels the estimate until a new comparison. The exercise ends with
+the comparison at 398 or on the final direct section. It never simulates
+driving the return loop. A withdrawal says nothing about a physical closure.
+
+The two ways are the only incoming arcs at the goal. The earliest path via
+each suffices because the evidence must cover its finish. The [check](check-freiburg-return.js)
+enumerates local paths independently. On the larger graph it computes a
+lower bound by relaxing even unsupported conditions at the fastest tagged
+or base speed. Raw unconditional directed paths attain that bound exactly
+in integer microseconds for all six node and approach pairs. Tests cover
+72 timing pairs in two delivery representations plus missing and conflicting
+records. The snapshot lacks turn restrictions and live traffic. These
+precise thresholds describe the synthetic replay alone.
+
 ## Second study · A5 · Woladen handoff
 
 Open [Wenn der Ladestopp ausfällt](woladen.html) from disk. Switch from
