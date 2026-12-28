@@ -787,6 +787,54 @@ The canonical file check detects format drift only. If all observations
 roll back together and are falsely stamped current, the caller cannot
 detect an unseen revocation. No actual service, billing or navigation.
 
+### A3/A5 · Two dispatchers, one departure
+
+Try the [shift exercise](freiburg-shift.js) after reopening a sheet.
+The callers are north and south. Both see the same saved job and remain
+at fork 397 until the register records a departure. No trip is operated.
+
+```sh
+node freiburg-shift.js --bericht
+node freiburg-shift.js --json
+node check-freiburg-shift.js
+```
+
+A driver change retires outstanding claims, even on a return to driver 1.
+The issue number changes at 3.9 s. The withdrawal itself arrives at 4.2 s,
+after a replacement received at 4.1 s. Direct A still reaches the 8 s
+deadline from a release at 4.244 s. North records it once. South cannot
+release another vehicle even if the acknowledgement to north was lost.
+
+Two independent alternative jobs lose A again at 4.244 s. The first
+attempt fails before the notice arrives. B becomes usable one microsecond
+later. Its two sections take 4.62 s, so the first possible arrival is
+8.864001 s. The eight-second job misses. The nine-second job can release
+B as late as 4.38 s. Both the deadline and the stated horizon include
+equality. The [checks](check-freiburg-shift.js) compare both dispatcher
+orders against separate windows over 2,176 pairs of attempts. In 754
+pairs each attempt alone would qualify. Exactly one succeeds in each.
+In another 448 pairs the second caller can go after the first is refused.
+
+For independent exercises, call `create()` once and use its returned
+factory once per job with a fixed deadline in microseconds (default
+8,000,000). Share that register across both desks. Use `prepare(team)`
+with `north` or `south` and optionally the original saved sheet. The
+private attempt travels with that assignment. `assign(1)` and `assign(2)`
+make a new assignment. Pass the original attempt to
+`depart(team, ticket, observation)` with a trusted current dispatch input
+as defined above. A callback returning this observation can model a
+competing action during the read. The register checks the assignment
+and intervening reads again before recording the result. A failed
+attempt consumes its ticket. A later one still needs its own observation.
+A disagreement about the same issue survives a retry. Another entrance
+can qualify independently. `spent()` records a release even without a reply.
+
+The job table, driver assignment, issue authority and clock are trusted.
+A saved sheet alone cannot prove current authority. Two separate tables,
+process loss or rollback can defeat the single-release guarantee. This
+is a serial simulation with controlled interleavings. It establishes no
+physical departure, route safety, delivery, reservation or fee.
+
 ## Second study · A5 · Woladen handoff
 
 Open [Wenn der Ladestopp ausfällt](woladen.html) from disk. Switch from
