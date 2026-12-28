@@ -1,0 +1,50 @@
+{
+  "identifier": "71626BD7-39A2-43AF-95CA-D859BD0123EF",
+  "nonRenewingSubscriptions": [],
+  "products": [],
+  "settings": {
+    "_askToBuyEnabled": false,
+    "_billingGracePeriodEnabled": true,
+    "_billingIssuesEnabled": false,
+    "_failTransactionsEnabled": false,
+    "_interruptedPurchasesEnabled": false,
+    "_locale": "de_DE",
+    "_storefront": "DEU",
+    "_storeKitErrors": [],
+    "_timeRate": 0
+  },
+  "subscriptionGroups": [
+    {
+      "id": "10001",
+      "localizations": [],
+      "name": "YouSpeed local tests",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "14.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "10002",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Lokaler Test mit erfundenen Fahrten.",
+              "displayName": "YouSpeed Jahresberichte · Test",
+              "locale": "de_DE"
+            }
+          ],
+          "productID": "test.youspeed.speed-ios.year",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "YouSpeed reports test year",
+          "subscriptionGroupID": "10001",
+          "type": "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}
