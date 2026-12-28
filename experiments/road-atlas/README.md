@@ -956,6 +956,46 @@ operators and clock are trusted. Rewinding both files together can still
 hide the release and permit a second claim. No network, distributed
 transaction, physical vehicle, power failure or real billing is modeled.
 
+### A3/A5 · A cancellation arrives after the decision
+
+The [Freiburg exercise](freiburg-cancel.js) discards both replies. The
+desk reopens its empty sheet and compares the two independent records.
+Run `node freiburg-cancel.js` for the German supervisor exercise,
+`node freiburg-cancel.js --json` for the seven histories and
+`node check-freiburg-cancel.js` for the recovery and concurrency checks.
+
+| What the records show when the request arrives | Answer | Later departure attempt |
+| --- | --- | --- |
+| North was refused at 4.099999 s and South has yet to try | `cancelled` | Both teams are blocked, even at 4.244000 s. |
+| North obtained a release at 4.244000 s | `too-late` | The job remains spent. |
+| South has since tried, even if South also missed the deadline | `stale` | Neither record changes. Review both decisions together. |
+| An independent check produced the same decision at the same instant | `conflict` | Stop and establish which edition was reviewed. |
+
+With the [two-file fixture](freiburg-receipt.js), use
+`review(file,driver,copy)` after a decision. A desk copy only identifies
+the job. Review reads both current journals, pins the ordered decisions
+with their editions and creates a fresh request ID. Keep the returned
+string private and save it exactly before calling
+`cancel(file,driver,copy,request)`. Its checksum detects accidental
+mixing of a request ID and another review. The reviewer is trusted.
+
+The first current request records its decision in the same transaction
+as the update to the driver's book. Both journals keep the earlier
+decisions. A byte-for-byte retry returns that first answer. A different
+request ID for the same review conflicts. A genuine older prefix is
+stale. A fresh review requires at least one decision and a job without
+a recorded cancellation request. The earlier reader and writer reject
+the updated register format. The current `inspect` also returns
+`cancellation` once an answer has been recorded. Divergent journals
+withhold the result and block both writes.
+
+Four of the seven assignments close. Three remain spent. Neither a
+missing reply nor an accepted cancellation proves that a person received
+the message or a vehicle stopped. Rewinding both files together can hide
+an accepted cancellation. If their currency is uncertain, stop for
+independent review. The exercise issues no further route, sends no
+message and carries no charge.
+
 ## Second study · A5 · Woladen handoff
 
 Open [Wenn der Ladestopp ausfällt](woladen.html) from disk. Switch from

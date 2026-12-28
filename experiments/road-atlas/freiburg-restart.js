@@ -77,8 +77,8 @@ function attempt(file,copy,team,clock,driver=null) {
     if (book) book.attach(db)
     db.exec('PRAGMA busy_timeout=5000; PRAGMA synchronous=FULL; BEGIN IMMEDIATE')
     // Enrolled jobs must use their separate driver record, even on retry.
-    check(db.prepare('PRAGMA main.user_version').get().user_version===(book?1:0))
-    if (book) book.verify(db,copy)
+    if (!book) check(db.prepare('PRAGMA main.user_version').get().user_version===0)
+    const receipt = book?.verify(db,copy)
     const jobs = db.prepare('SELECT * FROM job').all()
     const rows = db.prepare('SELECT * FROM log ORDER BY n').all()
     check(jobs.length===1 && rows.every((r,i)=>r.n===i+1))
@@ -91,6 +91,7 @@ function attempt(file,copy,team,clock,driver=null) {
     }
     // A previous release retires every outstanding claim, even after
     // process loss. Do not fetch, recompute or return its old route.
+    if (receipt?.view.state==='cancelled') return send(hidden('cancelled'))
     if (rows.some(r=>r.reason==='released')) return send(hidden('spent'))
     if (rows.some(r=>r.team===team)) return send(hidden('invalid'))
     make ??= create()
