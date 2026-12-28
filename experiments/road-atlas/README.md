@@ -436,6 +436,79 @@ joint queue endpoints and reply assignments. The schedules are hypothetical.
 A commercial admission, quota balance or old receipt alone provides no
 fresh route evidence. No service is contacted or real trip advised.
 
+### A3/A5 · Two cars, one plug per site
+
+[Compare the four reply assignments](queue-shared.js) before committing
+either car to a site. In this experiment both cars leave together, either
+immediately or after the same wait at the origin. Vehicles, starting
+charge and routes to any given site are identical. If both choose B,
+they reach the dock together. Each needs its own fresh B observation.
+The queue estimate covers work already there. It excludes both new cars.
+
+```sh
+node queue-shared.js --probe offen 23 6 59 60
+node queue-shared.js --probe offen 23 6 59 60 33
+node queue-shared.js --nur-b offen 23 6 59 445
+node queue-shared.js --json
+node check-queue-shared.js
+```
+
+The arguments follow the earlier pair exercise. Deadlines now allow
+0–900 seconds after 22:00 to accommodate a second charge. Waits and
+external queue bounds remain whole seconds from 0 to 120. `--nur-b`
+makes A and C unavailable and omits the final A bound. `--bericht`
+prints the seven examples in German. BC assigns B to car 1 and C to car 2.
+
+**Open road, deadlines 59 and 60, external queue bounds 120 / 6 / 0.**
+With independent plugs immediate CC works. With one plug per site it
+fails, even though C starts empty. For a common departure after waiting,
+the table shows choices that cover both possible service orders.
+
+| Wait | Only 1 hears from B | Only 2 | Both | Neither |
+| ---: | --- | --- | --- | --- |
+| 22 s | BC | CB | BC | None |
+| 23 s | BC | None | BC | None |
+| 24 s | None | None | None | None |
+
+At 23 seconds two independent B plugs would put both arrivals at
+22:00:05.818 or earlier. One plug pushes the second upper arrival to
+22:07:24.535. C offers 22:00:59.057, just too late for car 1. Now
+tighten A's external bound to 33 seconds. Immediate AC covers both
+deadlines. If exactly one answer is assured, waiting and assigning B to
+its recipient reduces the worst sum of arrival times by 3.690 seconds.
+But A might have been empty at the earlier arrival and occupied for
+33 seconds at the later one. With a six-second queue at B, the same
+decision can lose 29.310 seconds in total. With A's bound at 34 seconds,
+waiting can miss a deadline and the model selects immediate AC.
+
+**Outage at A and C.** With both reports at 23 seconds and deadlines
+59 and 445, BB works only when car 1 charges first. Without a trusted
+order the desk declines. Tighten the second deadline to 444 and neither
+order works. At 445 for both, either order works through 23 seconds of
+delay, then fails at 24 seconds.
+
+The plug is occupied only during charging. Each car uses its own access
+and exit legs. No interruption, setup time, overtaking or further arrivals
+are modeled. The external queue clears once. The second car waits through
+the first charge and replans the road leg from its own release time.
+Immediate C illustrates why this matters. Charging takes 442.332 seconds
+but the changed road clock and route separate arrivals by 453.828 seconds.
+The queue upper endpoint remains worst under the FIFO road model.
+
+Each JSON case excludes B for callers without evidence and retains all
+other pairs. `independent` uses separate plugs, `ifFirst` and `ifSecond`
+assume a known priority, and `shared` requires both orders. The desk
+minimizes the worst sum across actual orders after checking each deadline.
+Alphabetical pair order breaks ties. Before the inquiry, `decisions`
+compares immediate departure with waiting under each set of possible
+replies. Assignments may adapt to the replies. Ties favor leaving now
+and null means neither strategy covers both deadlines.
+
+The [check](check-queue-shared.js) schedules each plug independently,
+replays directed sections with the one-second reference, and also tries
+the original A3 exits. This checks these routes only. Commercial receipts
+establish neither the synthetic observations nor an actual reservation.
+
 ## Second study · A4 · An independent routing comparison
 
 Run `node check-reference.js` here first. The [small-network reference](path-reference.js)
