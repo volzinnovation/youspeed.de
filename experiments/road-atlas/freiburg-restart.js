@@ -7,7 +7,8 @@ const os = require('node:os')
 const {randomUUID} = require('node:crypto')
 const {DatabaseSync} = require('node:sqlite')
 const {create,snapshot} = require('./freiburg-shift')
-const make = create()
+// A read-only recovery does not need the route solver.
+let make
 const teams = ['north','south']
 const firstUs = 3412800, cut = 4244000
 const hidden = reason=>({reason,selected:null,finishUs:null})
@@ -39,10 +40,14 @@ function sheet(job,rows) {
     tried:rows.map(r=>r.team)})
 }
 
-function setup(folder,deadlineUs=8000000,withdrawUs=null,reserveUs=null) {
+function schedule(deadlineUs,withdrawUs,reserveUs) {
   check(Number.isSafeInteger(deadlineUs) && deadlineUs>=0 && deadlineUs<=180000000)
   check(withdrawUs===null || (time(withdrawUs) && withdrawUs>4000000))
   check(reserveUs===null || (time(reserveUs) && reserveUs>firstUs && reserveUs<=9000000))
+}
+
+function setup(folder,deadlineUs=8000000,withdrawUs=null,reserveUs=null) {
+  schedule(deadlineUs,withdrawUs,reserveUs)
   const file = path.join(folder,'authority.db')
   fs.closeSync(fs.openSync(file,'wx',0o600))
   const db = new DatabaseSync(file)
@@ -82,6 +87,7 @@ function attempt(file,copy,team,clock) {
     // process loss. Do not fetch, recompute or return its old route.
     if (rows.some(r=>r.reason==='released')) return send(hidden('spent'))
     if (rows.some(r=>r.team===team)) return send(hidden('invalid'))
+    make ??= create()
     const current = make(job.deadlineUs)
     current.assign(2)
     const claims = Object.fromEntries(teams.map(t=>[t,current.prepare(t)]))
@@ -99,7 +105,7 @@ function attempt(file,copy,team,clock) {
   }
 }
 
-function replay(options={},root=os.tmpdir()) {
+function settings(options) {
   check(options && typeof options==='object' && !Array.isArray(options))
   const {first='north',atUs=cut,secondUs=cut+1,deadlineUs=8000000,
     withdrawUs=null,reserveUs=null,lost=true,rollback=true} = options
@@ -107,6 +113,12 @@ function replay(options={},root=os.tmpdir()) {
     'withdrawUs','reserveUs','lost','rollback'].includes(k)))
   check(teams.includes(first) && time(atUs) && time(secondUs) &&
     typeof lost==='boolean' && typeof rollback==='boolean')
+  schedule(deadlineUs,withdrawUs,reserveUs)
+  return {first,atUs,secondUs,deadlineUs,withdrawUs,reserveUs,lost,rollback}
+}
+
+function replay(options={},root=os.tmpdir()) {
+  const {first,atUs,secondUs,deadlineUs,withdrawUs,reserveUs,lost,rollback} = settings(options)
   const folder = fs.mkdtempSync(path.join(root,'atlas-restart-'))
   try {
     const {file,initial} = setup(folder,deadlineUs,withdrawUs,reserveUs)
@@ -155,4 +167,4 @@ if (require.main===module) {
   const result = exercise()
   console.log(mode==='--json'?JSON.stringify(result):report(result))
 }
-module.exports={setup,attempt,replay,exercise,report,attribution}
+module.exports={setup,attempt,replay,exercise,report,attribution,sheet,settings,schedule,time}

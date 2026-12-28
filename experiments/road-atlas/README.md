@@ -877,6 +877,46 @@ assumes a trusted local directory, register, operators and clock. The
 recorded instant is the simulated decision time. No claim about power
 loss, wall-clock commit time, vehicle movement, fees or navigation.
 
+### After a lost reply · read the decision without retrying
+
+Run `node freiburg-readback.js` for the German supervisor exercise or
+`node freiburg-readback.js --json` for its cases. Three histories fork
+from the same closed, empty register. Each saved page has exactly the
+same bytes, including the job, deadline, driver and one attempt by North.
+
+| First check | Register at inspection | Why |
+| --- | --- | --- |
+| 4.099999 s | Open | The correction is still in transit. |
+| 4.244000 s | Spent | Arrival exactly at the target was accepted. |
+| 4.244001 s | Open | The target was missed by one microsecond. |
+
+Use `recover(file,copy)` from [the reader](freiburg-readback.js) with
+the trusted local register path and the saved string. For a retained
+synthetic job, `node freiburg-readback.js --lesen authority.db < desk.json`
+reads that exact sheet without extra whitespace. The program reads one
+committed SQLite snapshot, checks the prefix and verifies each reason
+against the fixed timing rules. It returns only `state`, `last` and
+`stale`. The latter flags an incomplete team list. An earlier release
+remains the last recorded decision even if another team was turned
+away. The reader never submits a claim, requests a fresh comparison or
+returns an entrance or ETA. A concurrent change can supersede a reading
+immediately. Open means no release was recorded at that instant. It
+does not imply a remaining claim, a feasible trip or permission to act.
+
+A missing register, inconsistent history or incompatible copy stops
+the check. An older register that still agrees with the copy can pass.
+After joint rewind a previous release can even appear unattempted.
+Retain the register independently and stop for review if its currency
+is uncertain. A recorded release does not establish physical travel.
+
+For comparison, `replay(options)` runs the two original attempts and
+reads after each. With `rollback:true` each read uses the original
+empty sheet. Otherwise it uses the newly saved sheet. The reply itself
+is ignored whether lost or received. Try a batch of 1–256 jobs with
+`printf '%s' '[{},{"atUs":4099999,"secondUs":4244001}]' | node freiburg-readback.js --stdin`.
+Run `node check-freiburg-readback.js` for the paired cases, concurrent
+read, unchanged database bytes, invalid evidence and joint rewind.
+
 ## Second study · A5 · Woladen handoff
 
 Open [Wenn der Ladestopp ausfällt](woladen.html) from disk. Switch from
