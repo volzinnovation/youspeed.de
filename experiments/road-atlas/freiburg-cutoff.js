@@ -100,7 +100,20 @@ function act(job,task,clock) {
   return operate(job,task,clock)
 }
 
-function operate(job,task,clock,tickets,id,readOnly=false) {
+// A conflict can be inferred from just the winning record. Only a separate
+// submission gives us evidence for the other ticket. Keep this optional
+// receipt in the same gate transaction, apart from the decision history.
+function secondReceipt(db,approval,tickets,seen) {
+  const entry = db.prepare("SELECT type FROM sqlite_schema WHERE name='second_stop' COLLATE NOCASE").get()
+  if (!entry) return false
+  check(entry.type==='table' && seen.X)
+  const rows = db.prepare('SELECT approval=? AND winner=? AND other=? AS matches FROM second_stop LIMIT 2')
+    .all(approval,seen.owner,tickets.find(t=>t!==seen.owner))
+  check(rows.length===1 && rows[0].matches===1)
+  return true
+}
+
+function operate(job,task,clock,tickets,id,readOnly=false,withReceipt=false) {
   check(actions.includes(task) && Array.isArray(job) && job.length===5)
   const [folder,,,,approval] = job
   const file = ledger(folder)
@@ -110,10 +123,18 @@ function operate(job,task,clock,tickets,id,readOnly=false) {
   try {
     db.exec('PRAGMA busy_timeout=10000')
     db.exec(readOnly?'PRAGMA query_only=ON; BEGIN':'PRAGMA synchronous=FULL; BEGIN IMMEDIATE')
-    check(db.prepare('SELECT paper FROM permit WHERE id=1').get()?.paper===identity(job,tickets))
-    const rows = ()=>db.prepare('SELECT * FROM history ORDER BY n LIMIT 4').all()
+    // Node's SQLite reader can truncate TEXT at an embedded NUL. Compare
+    // exact papers in SQL and reject such suffixes before decoding history.
+    check(db.prepare('SELECT 1 FROM permit WHERE id=1 AND paper=?').get(identity(job,tickets)))
+    const rows = ()=>{
+      const entries = db.prepare(`SELECT *, instr(task || answer || coalesce(receipt,''),char(0)) AS nul
+        FROM history ORDER BY n LIMIT 4`).all()
+      check(entries.every(row=>row.nul===0))
+      return entries
+    }
     const prior = rows()
     const seen = audit(job,prior,tickets)
+    let recorded = withReceipt && secondReceipt(db,approval,tickets,seen)
     let answer = seen[task], receipt = null
     if (task==='X' && tickets && seen.X && seen.owner!==id) answer = 'conflict'
     if (!answer && readOnly) answer = 'unknown'
@@ -141,8 +162,16 @@ function operate(job,task,clock,tickets,id,readOnly=false) {
       db.prepare('INSERT INTO history VALUES(?,?,?,?)').run(prior.length+1,task,answer,receipt)
       check(audit(job,rows(),tickets)[task]===answer)
     }
+    if (withReceipt && answer==='conflict' && !readOnly && !recorded) {
+      db.exec(`CREATE TABLE second_stop (approval TEXT PRIMARY KEY, winner TEXT NOT NULL,
+        other TEXT NOT NULL CHECK(other<>winner)) STRICT`)
+      db.prepare('INSERT INTO second_stop VALUES(?,?,?)').run(approval,seen.owner,id)
+      recorded = secondReceipt(db,approval,tickets,seen)
+    }
     db.exec('COMMIT')
-    return answer
+    if (!withReceipt) return answer
+    if (answer==='unknown') return {answer:'unrecorded',receipt:'unconfirmed'}
+    return {answer,receipt:answer==='conflict' && !recorded?'unconfirmed':'recorded'}
   } finally {db.close()}
 }
 
@@ -153,19 +182,28 @@ function preparePair(folder,terms) {
   return {job:createGate(folder,terms,tickets),tickets}
 }
 
-function pairDesk({job,tickets}) {
+function pairDesk(pair) {
+  return paired(pair,false)
+}
+
+function deliveryDesk(pair) {
+  return paired(pair,true)
+}
+
+function paired({job,tickets},withReceipt) {
   check(Array.isArray(tickets) && tickets.length===2 && tickets[0]!==tickets[1] &&
     Array.from(tickets).every(id=>typeof id==='string' && id.length===36))
   function answer(id,readOnly) {
     check(tickets.includes(id))
-    return operate(job,'X',undefined,tickets,id,readOnly)
+    return operate(job,'X',undefined,tickets,id,readOnly,withReceipt)
   }
   return {
     register:()=>operate(job,'A',undefined,tickets),
     claim:clock=>operate(job,'C',clock,tickets),
     submit:id=>answer(id,false),
     recover:id=>{
-      try {return answer(id,true)} catch {return 'unknown'}
+      try {return answer(id,true)}
+      catch {return withReceipt?{answer:'unknown',receipt:'unknown'}:'unknown'}
     }
   }
 }
@@ -207,7 +245,7 @@ function report({rows,attribution}) {
     'Nur Modellentscheidungen. Keine Fahrtbestätigung, Navigation oder Abrechnung.',attribution].join('\n')
 }
 
-module.exports={prepare,act,preparePair,pairDesk,trial,exercise,report}
+module.exports={prepare,act,preparePair,pairDesk,deliveryDesk,trial,exercise,report}
 if (require.main===module) {
   const [mode='--bericht',...rest] = process.argv.slice(2)
   check(!rest.length && ['--bericht','--json'].includes(mode))

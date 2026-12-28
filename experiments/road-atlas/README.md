@@ -2341,3 +2341,39 @@ exercise uses a fresh gate and pre-issued IDs. Keep the roster private.
 This model assumes cooperative local writers and current records.
 It cannot authenticate a person, detect joint rollback or confirm
 delivery. The one-supervisor exercise still uses its own gate.
+
+### A3/A5 · Did the second stop reach the desk?
+
+Run `node freiburg-delivery.js --bericht` or `--json`. The two tickets
+belong to one approval. In ACXY North has already booked when X acts.
+In AXCY the stop blocks that booking. Y sees exactly the same conflict
+in both cases. Read Y before submitting it, lose the answer to the
+submission, then read Y again from a fresh desk.
+
+| What the desk has committed | Y's answer | Evidence for Y |
+| --- | --- | --- |
+| Neither ticket | unrecorded | unconfirmed |
+| X alone | conflict | unconfirmed |
+| X then Y through the earlier desk | conflict | unconfirmed |
+| X then Y through the new desk | conflict | recorded |
+| The same tickets again, in either order | conflict | recorded |
+| Damaged record or unrelated ticket | unknown | unknown |
+
+Use `deliveryDesk(pair).recover(id)` for a read and `.submit(id)` for a
+deliberate submission. Each returns `{answer, receipt}` on a valid request.
+Keep the roster with the desk and give each supervisor only their own
+ticket and reply. The original decision already proves the first ticket
+arrived. A competing submission records one additional receipt in the
+same gate transaction. It leaves the decision, claim and registration
+untouched. The earlier `pairDesk` still returns strings and keeps no
+record of a competing submission. A later deliberate retry can establish
+receipt at least once. Its record cannot date the original attempt or
+prove that any reply reached the supervisor.
+
+Run `node check-freiburg-delivery.js` for 72 histories, independently
+reopened desks, a process exit between writing and committing the
+second receipt, lost replies and duplicate submissions. Keep the current
+gate and books together. Restoring a gate from just before the second
+submission can erase the sole receipt for that ticket. An unconfirmed
+result leaves arrival open. The exercise assumes trusted local writers
+and does not authenticate supervisors or control a real dispatch.
